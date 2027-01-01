@@ -1,7 +1,7 @@
-//! One fresh position-zero pass, with no intermediate host synchronization.
+//! Ordered all-layer passes with a fresh arena per invocation.
 use super::*;
 use super::{
-    chunks as sequence,
+    cache as block_cache, chunks as sequence,
     layers::{Weight, Weights},
 };
 use block::block_bindings::Binding;
@@ -10,6 +10,8 @@ use layer_output::OutputPipelines;
 
 #[path = "../../../tests/support/layer_audit.rs"]
 mod layer_audit;
+#[path = "../../../tests/support/layer_integrity.rs"]
+mod layer_integrity;
 #[path = "../../../tests/support/layer_layout.rs"]
 mod layer_layout;
 #[path = "../../../tests/support/layer_output.rs"]
@@ -18,6 +20,8 @@ mod layer_output;
 mod layer_output_layout;
 #[path = "../../../tests/support/layer_provenance.rs"]
 mod layer_provenance;
+#[path = "../../../tests/support/layer_readback.rs"]
+mod layer_readback;
 #[path = "../../../tests/support/layer_schema.rs"]
 mod layer_schema;
 #[path = "../../../tests/support/output_bindings.rs"]
@@ -26,6 +30,8 @@ mod output_bindings;
 const RETAINED: [&str; 6] = ["q_norm", "k_norm", "q_rope", "k_rope", "v", "attention"];
 const GUARD: u8 = 0xa5;
 const POISON: u8 = 0xff;
+const EMBEDDING_ROWS: [u32; 2] = [0, 42];
+const EMBEDDING_IDS: [u32; 3] = [0, 1, 1];
 
 fn initial_arena(layout: &LayerLayout) -> Vec<u8> {
     let mut data = vec![POISON; layout.bytes()];
@@ -139,24 +145,95 @@ fn readback(layout: &LayerLayout, data: &[u8]) -> io::Result<Rows> {
     Ok(rows)
 }
 
-/// Caller verifies the manifest against these same bytes and parses the header.
-#[allow(dead_code)] // The release-gated test is wired separately.
-pub(in crate::inspect) fn run(file: &[u8], header: &Header) -> io::Result<Rows> {
-    let weights = Weights::new(file, header)?;
-    let plan = SequencePlan::new(1, 0, 3).map_err(invalid)?;
-    let layout = LayerLayout::new(plan, true).map_err(invalid)?;
+struct Embedding<'a> {
+    rows: &'a [&'a [u8]],
+    shape: PackedShape,
+    ids: &'a [u32],
+}
+
+/// Borrow only the registered embedding rows in remapped ID order.
+fn embedding_rows(table: PackedView<'_>) -> io::Result<([&[u8]; 2], PackedShape)> {
+    if table.encoding() != PackedType::Q4K {
+        return Err(invalid("expected Q4_K embedding"));
+    }
+    let [first, repeated] = EMBEDDING_ROWS.map(|id| {
+        table
+            .row(id)
+            .ok_or_else(|| invalid(format!("missing embedding row {id}")))
+    });
+    let rows = [first?, repeated?];
+    let shape = PackedShape::new(
+        PackedFormat::Q4K,
+        rows.len(),
+        table.k() as usize,
+        rows[0].len(),
+    )
+    .map_err(invalid)?;
+    Ok((rows, shape))
+}
+
+/// Write directly to the compact shared table without host concatenation.
+fn upload_embedding(
+    device: &ProtocolObject<dyn MTLDevice>,
+    embedding: &Embedding<'_>,
+) -> io::Result<Buffer> {
+    let bytes = embedding.shape.weight_span();
+    let stride = embedding
+        .rows
+        .first()
+        .ok_or_else(|| invalid("missing embedding rows"))?
+        .len();
+    if stride.checked_mul(embedding.rows.len()) != Some(bytes)
+        || embedding.rows.iter().any(|row| row.len() != stride)
+    {
+        return Err(invalid(
+            "embedding row payload disagrees with compact shape",
+        ));
+    }
+    let buffer = device
+        .newBufferWithLength_options(
+            bytes,
+            MTLResourceOptions::StorageModeShared | MTLResourceOptions::HazardTrackingModeTracked,
+        )
+        .ok_or_else(|| io::Error::other("Metal embedding allocation failed"))?;
+    for (index, row) in embedding.rows.iter().enumerate() {
+        // SAFETY: these copies initialize disjoint, in-bounds rows of a fresh
+        // shared allocation. The buffer has not been submitted to Metal.
+        unsafe {
+            std::ptr::copy_nonoverlapping(
+                row.as_ptr(),
+                buffer.contents().as_ptr().cast::<u8>().add(index * stride),
+                stride,
+            );
+        }
+    }
+    Ok(buffer)
+}
+
+fn execute(
+    weights: &Weights<'_>,
+    embedding: Embedding<'_>,
+    plans: &[(SequencePlan, LayerLayout)],
+    mut on_complete: impl FnMut(&LayerLayout, SequencePlan, &[u8]) -> io::Result<()>,
+) -> io::Result<Buffer> {
+    let (_, first) = plans
+        .first()
+        .ok_or_else(|| invalid("empty layer schedule"))?;
+    if plans.iter().any(|(plan, layout)| {
+        layout.bytes() != first.bytes() || plan.positions().end > embedding.ids.len()
+    }) {
+        return Err(invalid(
+            "chunk layout disagrees with shared arena or embedding IDs",
+        ));
+    }
     let device =
         MTLCreateSystemDefaultDevice().ok_or_else(|| io::Error::other("no Metal device"))?;
     let embeddings = PackedEmbeddings::new(&device).map_err(io::Error::other)?;
     let blocks = SequencePipelines::new_with_key_tap(&device).map_err(io::Error::other)?;
     let output = OutputPipelines::new(&device).map_err(io::Error::other)?;
-    let arena = upload(&device, &initial_arena(&layout))?;
-    let embedding = upload(&device, weights.embedding.bytes)?;
-    let shape = weights
-        .embedding
-        .packed
-        .ok_or_else(|| invalid("missing embedding shape"))?;
-    let input = span(&layout, 0, "input")?;
+    // The temporary host initialization is released before immutable uploads.
+    let arena = upload(&device, &initial_arena(first))?;
+    let embedding_buffer = upload_embedding(&device, &embedding)?;
     let buffers = weights
         .layers
         .iter()
@@ -169,106 +246,211 @@ pub(in crate::inspect) fn run(file: &[u8], header: &Header) -> io::Result<Rows> 
         .collect::<io::Result<Vec<_>>>()?;
     let gain = upload(&device, weights.final_gain.bytes)?;
     let projection = upload(&device, weights.output_weight.bytes)?;
-    let outputs = [
-        activation("residual", &arena, span(&layout, LAYERS - 1, "residual")?),
-        coefficient(&weights.final_gain, &gain),
-        activation("final_norm", &arena, layout.final_norm()),
-        coefficient(&weights.output_weight, &projection),
-        activation("logits", &arena, layout.logits()),
-    ];
-    let describe = |b: &NamedBinding<'_>| Binding {
-        name: b.name,
-        buffer: std::ptr::from_ref(b.buffer).addr(),
-        offset: b.offset,
-        extent: b.extent,
-        capacity: b.buffer.length(),
-        packed: b.packed,
-    };
-    let portable = outputs.each_ref().map(describe);
-    layer_output_layout::validate_layout_bindings(
-        &layout,
-        plan,
-        std::ptr::from_ref(&*arena).addr(),
-        &portable,
-    )
-    .map_err(invalid)?;
-    let sizes = layer_schema::spans(plan, true);
-    let mut groups = Vec::with_capacity(LAYERS);
-    for (index, (group, storage)) in weights.layers.iter().zip(&buffers).enumerate() {
-        let mut bindings: Vec<_> = group
-            .iter()
-            .zip(storage)
-            .map(|(w, b)| coefficient(w, b))
-            .collect();
-        for (&name, &size) in &sizes {
-            let range = span(&layout, index, name)?;
-            if range.len() != size {
-                return Err(invalid(format!("layer {index} wrong extent for {name}")));
-            }
-            bindings.push(activation(name, &arena, range));
-        }
-        let spans = bindings.iter().map(describe).collect::<Vec<_>>();
-        layer_provenance::validate_layer_bindings(
-            &layout,
-            plan,
-            index,
-            std::ptr::from_ref(&*arena).addr(),
-            &spans,
-        )
-        .map_err(invalid)?;
-        groups.push(bindings);
-    }
     let queue = device
         .newCommandQueue()
         .ok_or_else(|| io::Error::other("no Metal queue"))?;
-    let command = queue
-        .commandBuffer()
-        .ok_or_else(|| io::Error::other("no command buffer"))?;
-    let encoder = command
-        .computeCommandEncoder()
-        .ok_or_else(|| io::Error::other("no compute encoder"))?;
-    // SAFETY: all uploads have separate tracked storage. The audited arena
-    // aliases only ordered producer/consumer spans and retired scratch. A single
-    // serial encoder writes the embedding, then the 28 residuals in order and
-    // finally the projection. No CPU access or release until successful completion.
-    let encoded = unsafe {
-        embeddings
-            .encode_rows(
-                &encoder,
-                shape,
-                BufferBinding {
-                    buffer: &embedding,
-                    offset: 0,
-                },
-                &[0],
-                BufferBinding {
-                    buffer: &arena,
-                    offset: input.start,
-                },
+    for (plan, layout) in plans {
+        let plan = *plan;
+        let input = span(layout, 0, "input")?;
+        let outputs = [
+            activation("residual", &arena, span(layout, LAYERS - 1, "residual")?),
+            coefficient(&weights.final_gain, &gain),
+            activation("final_norm", &arena, layout.final_norm()),
+            coefficient(&weights.output_weight, &projection),
+            activation("logits", &arena, layout.logits()),
+        ];
+        let describe = |b: &NamedBinding<'_>| Binding {
+            name: b.name,
+            buffer: std::ptr::from_ref(b.buffer).addr(),
+            offset: b.offset,
+            extent: b.extent,
+            capacity: b.buffer.length(),
+            packed: b.packed,
+        };
+        let portable = outputs.each_ref().map(describe);
+        layer_output_layout::validate_layout_bindings(
+            layout,
+            plan,
+            std::ptr::from_ref(&*arena).addr(),
+            &portable,
+        )
+        .map_err(invalid)?;
+        let sizes = layer_schema::spans(plan, true);
+        let mut groups = Vec::with_capacity(LAYERS);
+        for (index, (group, storage)) in weights.layers.iter().zip(&buffers).enumerate() {
+            let mut bindings: Vec<_> = group
+                .iter()
+                .zip(storage)
+                .map(|(w, b)| coefficient(w, b))
+                .collect();
+            for (&name, &size) in &sizes {
+                let range = span(layout, index, name)?;
+                if range.len() != size {
+                    return Err(invalid(format!("layer {index} wrong extent for {name}")));
+                }
+                bindings.push(activation(name, &arena, range));
+            }
+            let spans = bindings.iter().map(describe).collect::<Vec<_>>();
+            layer_provenance::validate_layer_bindings(
+                layout,
+                plan,
+                index,
+                std::ptr::from_ref(&*arena).addr(),
+                &spans,
             )
-            .map_err(|e| e.to_string())
-            .and_then(|()| {
-                groups
-                    .iter()
-                    .try_for_each(|group| blocks.encode_named(&encoder, plan, group))
-            })
-            .and_then(|()| output.encode_named(&encoder, plan, &outputs))
-    };
-    encoder.endEncoding();
-    encoded.map_err(io::Error::other)?;
-    command.commit();
-    command.waitUntilCompleted();
-    if command.status() != MTLCommandBufferStatus::Completed {
-        return Err(io::Error::other(format!(
-            "all-layer command failed: {:?}",
-            command.error()
-        )));
+            .map_err(invalid)?;
+            groups.push(bindings);
+        }
+        let command = queue
+            .commandBuffer()
+            .ok_or_else(|| io::Error::other("no command buffer"))?;
+        let encoder = command
+            .computeCommandEncoder()
+            .ok_or_else(|| io::Error::other("no compute encoder"))?;
+        // SAFETY: all uploads have separate tracked storage. The audited arena
+        // aliases only ordered producer/consumer spans and retired scratch. A single
+        // serial encoder writes the embedding, then the 28 residuals in order and
+        // finally the projection. No CPU access or release until successful completion.
+        let encoded = unsafe {
+            embeddings
+                .encode_rows(
+                    &encoder,
+                    embedding.shape,
+                    BufferBinding {
+                        buffer: &embedding_buffer,
+                        offset: 0,
+                    },
+                    &embedding.ids[plan.positions()],
+                    BufferBinding {
+                        buffer: &arena,
+                        offset: input.start,
+                    },
+                )
+                .map_err(|e| e.to_string())
+                .and_then(|()| {
+                    groups
+                        .iter()
+                        .try_for_each(|group| blocks.encode_named(&encoder, plan, group))
+                })
+                .and_then(|()| output.encode_named(&encoder, plan, &outputs))
+        };
+        encoder.endEncoding();
+        encoded.map_err(io::Error::other)?;
+        command.commit();
+        command.waitUntilCompleted();
+        if command.status() != MTLCommandBufferStatus::Completed {
+            return Err(io::Error::other(format!(
+                "all-layer command failed: {:?}",
+                command.error()
+            )));
+        }
+
+        // SAFETY: this chunk completed successfully. No subsequent command
+        // starts until the callback returns and the shared view is dropped.
+        let data = unsafe {
+            std::slice::from_raw_parts(arena.contents().as_ptr().cast::<u8>(), arena.length())
+        };
+        on_complete(layout, plan, data)?;
     }
-    // SAFETY: the completed shared arena is initialized and still owned here.
-    let data = unsafe {
-        std::slice::from_raw_parts(arena.contents().as_ptr().cast::<u8>(), layout.bytes())
+    Ok(arena)
+}
+
+/// Caller verifies the manifest against these same bytes and parses the header.
+#[allow(dead_code)] // The release-gated test is wired separately.
+pub(in crate::inspect) fn run(file: &[u8], header: &Header) -> io::Result<Rows> {
+    let weights = Weights::new(file, header)?;
+    let plan = SequencePlan::new(1, 0, 3).map_err(invalid)?;
+    let layout = LayerLayout::new(plan, true).map_err(invalid)?;
+    let embedding = Embedding {
+        rows: &[weights.embedding.bytes],
+        shape: weights
+            .embedding
+            .packed
+            .ok_or_else(|| invalid("missing embedding shape"))?,
+        ids: &[0],
     };
-    readback(&layout, data)
+    let mut rows = Vec::new();
+    execute(&weights, embedding, &[(plan, layout)], |layout, _, data| {
+        rows = readback(layout, data)?;
+        Ok(())
+    })?;
+    Ok(rows)
+}
+
+/// Run the pinned three-position schedule with one fresh arena per invocation.
+/// Caller verifies the manifest against these same bytes and parses the header.
+#[allow(dead_code)] // Worker and supervisor are wired separately.
+pub(in crate::inspect) fn run_sequence(
+    file: &[u8],
+    header: &Header,
+    chunks: &[usize],
+) -> io::Result<Rows> {
+    layer_readback::validate_partition(chunks).map_err(invalid)?;
+    let mut start = 0;
+    let mut plans = Vec::with_capacity(chunks.len());
+    for &tokens in chunks {
+        let plan = SequencePlan::new(tokens, start, 3).map_err(invalid)?;
+        plans.push((plan, LayerLayout::new(plan, true).map_err(invalid)?));
+        start += tokens;
+    }
+    let (_, final_layout) = plans
+        .last()
+        .ok_or_else(|| invalid("empty layer schedule"))?;
+    let weights = Weights::new(file, header)?;
+    let descriptor = Descriptor::from_header(header)?;
+    let table = PackedView::from_tensor(file, &header.tensors[descriptor.embedding])?;
+    let (rows, shape) = embedding_rows(table)?;
+    let embedding = Embedding {
+        rows: &rows,
+        shape,
+        ids: &EMBEDDING_IDS,
+    };
+
+    let mut saved: Option<Vec<u8>> = None;
+    let arena = execute(&weights, embedding, &plans, |layout, plan, data| {
+        let positions = plan.positions();
+        if let Some(prefix) = saved.take() {
+            layer_integrity::verify_prefix(layout, positions.start, data, &prefix)
+                .map_err(invalid)?;
+        }
+        layer_integrity::check_chunk(layout, plan, data).map_err(invalid)?;
+        if positions.end < 3 {
+            saved = Some(layer_integrity::snapshot(layout, positions.end, data).map_err(invalid)?);
+        }
+        Ok(())
+    })?;
+    // SAFETY: all chunks retired successfully. No GPU work remains and the
+    // shared, initialized arena is still owned here.
+    let data = unsafe {
+        std::slice::from_raw_parts(arena.contents().as_ptr().cast::<u8>(), arena.length())
+    };
+    layer_readback::read_rows(final_layout, data).map_err(invalid)
+}
+
+#[test]
+fn compact_embeddings_borrow_only_registered_payloads() {
+    let stride = 160;
+    let mut file = vec![0xa5; 43 * stride];
+    for (i, row) in file.chunks_exact_mut(stride).enumerate() {
+        row[..144].fill(i as u8);
+    }
+    let table = PackedView::new(&file, 0, 43, 256, stride as u64, PackedType::Q4K).unwrap();
+    let (rows, shape) = embedding_rows(table).unwrap();
+    assert_eq!(shape.weight_span(), 288);
+    assert_eq!(rows, [&file[..144], &file[42 * stride..42 * stride + 144]]);
+    assert!(std::ptr::eq(rows[0], &file[..144]));
+    assert!(std::ptr::eq(rows[1], &file[42 * stride..42 * stride + 144]));
+    assert_eq!(
+        EMBEDDING_IDS.map(|id| u32::from(rows[id as usize][0])),
+        sequence::TOKENS
+    );
+    let missing = PackedView::new(&file, 0, 42, 256, stride as u64, PackedType::Q4K).unwrap();
+    assert!(
+        embedding_rows(missing)
+            .unwrap_err()
+            .to_string()
+            .contains("42")
+    );
 }
 
 #[test]

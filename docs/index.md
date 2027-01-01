@@ -30,6 +30,10 @@ The [host adapter](../crates/tetanus-cli/src/inspect/metal_zero/all_layers.rs) u
 
 The [offline comparator](../experiments/qwen3-reference/layer-sequence-compare.md) requires four Metal schedules to agree on all captured F32 bits before reporting per-position differences from the independent F64 archive. Synthetic controls only. Parity remains Unchecked.
 
+## 2027-01-01 · E10 three-position Metal adapter
+
+The [all-layer sequence adapter](../experiments/qwen3-reference/all-layer-sequence.md) processes the registered partitions of token IDs `[0,42,42]` in one fresh arena per invocation. It checks cache and retained-prefix integrity before returning three token-major rows for the residuals, final normalization and raw logits. Physical calibration remains pending.
+
 ## 2027-01-01 · First-position archive replay
 
 The [offline comparison helper](../experiments/qwen3-reference/layer-compare.md) checks two archived controls before comparing three residuals, final normalization and full logits. Synthetic checks only. No model run or parity decision.
