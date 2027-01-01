@@ -290,7 +290,7 @@ mod apple {
         tetanus_engine::greedy(row, tetanus_engine::TokenFilter::ExcludeEog(&[]))
             .map_err(|_| "invalid logit row".into())
     }
-    impl Decoder for MetalSession<'_> {
+    impl Decoder for MetalSession {
         fn reset(&mut self) {
             MetalSession::reset(self)
         }
@@ -324,6 +324,7 @@ mod apple {
             .map_err(|e| e.to_string())?;
         let mut model =
             MetalSession::new(&bytes, &header, options.context).map_err(|e| e.to_string())?;
+        drop(bytes);
         if model.position() != 0 {
             return Err("expected empty cache".into());
         }
