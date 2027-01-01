@@ -1,0 +1,160 @@
+use std::{collections::BTreeMap, ptr};
+
+use objc2::{Message, rc::Retained, runtime::ProtocolObject};
+use objc2_metal::{MTLBuffer, MTLCommandEncoder, MTLComputeCommandEncoder, MTLDevice, MTLResource};
+use tetanus_cli::{
+    metal_attention::{self as attn, AttentionBuffers, MetalAttention},
+    metal_decode::{self as decode, PackedDecode},
+    metal_norm::{RmsNorm, RmsShape},
+    metal_pointwise::{Operation, Pointwise},
+    metal_prompt,
+    metal_rope::{MetalRope, RopeBuffers},
+};
+
+pub use super::super::block::metal::NamedBinding;
+use super::super::block::{EPSILON, FF, H, STEPS, Step::*, block_bindings::Binding};
+use super::{SequencePlan, validate};
+
+pub struct SequencePipelines {
+    device: Retained<ProtocolObject<dyn MTLDevice>>,
+    norm: RmsNorm,
+    projection: PackedDecode,
+    rope: MetalRope,
+    attention: MetalAttention,
+    pointwise: Pointwise,
+}
+
+impl SequencePipelines {
+    pub fn new(device: &ProtocolObject<dyn MTLDevice>) -> Result<Self, String> {
+        Ok(Self {
+            device: device.retain(),
+            norm: RmsNorm::new(device)?,
+            projection: PackedDecode::new(device).map_err(|e| e.to_string())?,
+            rope: MetalRope::new(device)?,
+            attention: MetalAttention::new(device)?,
+            pointwise: Pointwise::new(device).map_err(|e| e.to_string())?,
+        })
+    }
+
+    /// Record a contiguous chunk of the named synthetic block.
+    ///
+    /// # Safety
+    /// Use an active serial encoder and tracked, live resources. Distinct
+    /// Metal objects must not alias storage. Initialize operator inputs and
+    /// the cache prefix before this chunk. Preserve ordered lifetimes through
+    /// completion, discard the command buffer on error and read outputs
+    /// only after successful completion.
+    pub unsafe fn encode_named(
+        &self,
+        encoder: &ProtocolObject<dyn MTLComputeCommandEncoder>,
+        plan: SequencePlan,
+        bindings: &[NamedBinding<'_>],
+    ) -> Result<(), String> {
+        if !ptr::eq(&*encoder.device(), &*self.device)
+            || bindings
+                .iter()
+                .any(|binding| !ptr::eq(&*binding.buffer.device(), &*self.device))
+        {
+            return Err("sequence bindings use different Metal devices".into());
+        }
+        let spans: Vec<_> = bindings
+            .iter()
+            .map(|binding| Binding {
+                name: binding.name,
+                buffer: ptr::from_ref(binding.buffer).addr(),
+                offset: binding.offset,
+                extent: binding.extent,
+                capacity: binding.buffer.length(),
+                packed: binding.packed,
+            })
+            .collect();
+        validate(plan, &spans)?;
+        let by_name: BTreeMap<_, _> = bindings.iter().map(|b| (b.name, b)).collect();
+        let dense = |name: &str| metal_prompt::BufferBinding {
+            buffer: by_name[name].buffer,
+            offset: by_name[name].offset,
+        };
+        let packed = |name: &str| decode::BufferBinding {
+            buffer: by_name[name].buffer,
+            offset: by_name[name].offset,
+        };
+        let cache = |name: &str| attn::BufferBinding {
+            buffer: by_name[name].buffer,
+            byte_offset: by_name[name].offset,
+        };
+        let tokens = plan.positions().len();
+        // SAFETY: the whole named layout, device, cache bounds and absolute
+        // positions were checked. Caller provides ordered cache visibility.
+        unsafe {
+            for step in STEPS {
+                match step {
+                    Norm(x, g, y, rows, width) => self.norm.encode(
+                        encoder,
+                        RmsShape {
+                            rows: rows * tokens,
+                            width,
+                            input_stride: width,
+                            output_stride: width,
+                        },
+                        EPSILON,
+                        dense(x),
+                        dense(g),
+                        dense(y),
+                    )?,
+                    Project(x, w, y, ..) => self
+                        .projection
+                        .encode_prompt(
+                            encoder,
+                            by_name[w].packed.ok_or("missing packed shape")?,
+                            tokens,
+                            packed(w),
+                            packed(x),
+                            packed(y),
+                        )
+                        .map_err(|e| e.to_string())?,
+                    Rope => self.rope.encode(
+                        encoder,
+                        plan.rope(),
+                        RopeBuffers {
+                            q_norm: cache("q_norm"),
+                            k_norm: cache("k_norm"),
+                            value: cache("v"),
+                            q_rope: cache("q_rope"),
+                            key_cache: cache("k_cache_f16"),
+                            value_cache: cache("v_cache_f16"),
+                        },
+                    )?,
+                    Attention => self.attention.encode(
+                        encoder,
+                        plan.attention(),
+                        AttentionBuffers {
+                            query: cache("q_rope"),
+                            key: cache("k_cache_f16"),
+                            value: cache("v_cache_f16"),
+                            output: cache("attention"),
+                        },
+                    )?,
+                    Add(x, b, y) => self
+                        .pointwise
+                        .encode(
+                            encoder,
+                            Operation::Residual,
+                            tokens * H,
+                            [packed(x), packed(b), packed(y)],
+                        )
+                        .map_err(|e| e.to_string())?,
+                    SwiGlu => self
+                        .pointwise
+                        .encode(
+                            encoder,
+                            Operation::SwiGlu,
+                            tokens * FF,
+                            [packed("gate"), packed("up"), packed("post_swiglu")],
+                        )
+                        .map_err(|e| e.to_string())?,
+                }
+            }
+        }
+        Ok(())
+    }
+}
