@@ -155,6 +155,8 @@ The [Phase 2B protocol](../experiments/phase2b/protocol.md) specifies matched-wi
 
 The Rust planner consumes aggregate scores and returns one ordered keep list per layer. Synthetic checks cover width rounding, seeded random masks, score direction and matching rows and columns across the three SwiGLU projections. Physical compaction, model accuracy and model timing remain unmeasured. [Prior work](prior-art.md#phase-2b-structured-swiglu-masks--2027-01-01)
 
+A [synthetic held-out check](../experiments/phase2b/synthetic-activation.md) derives activations from fixed SwiGLU weights and compares matched-width masks. The activation-ranked mask reduced the normalized squared residual from 520 to 122 on matched rows. The shifted rows reversed the comparison, with residuals of 10 for magnitude and 6728 for activation.
+
 ## 2027-01-01 · US model extension
 
 [Protocol](../experiments/baseline/us-protocol.md) · [Pinned files](../experiments/baseline-models.lock). Test IBM Granite and Google Gemma with the original warm Metal workloads. Meta Muse Glimmer exceeds physical memory even at IQ2_XXS, so use a separate bounded CPU mapping test.
