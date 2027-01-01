@@ -9,6 +9,12 @@
 - Check model downloads against the manifest before timing. Record system swap-out deltas around each inference run and flag increases even if every layer is offloaded. Keep raw diagnostic logs local.
 - Keep [SECURITY.md](SECURITY.md) current when reporting routes, supported versions, model verification or local execution trust boundaries change.
 
+## Local build space
+
+- Before a build wave, check free space on the actual Cargo target, build and temporary volumes with `df -h` on their nearest existing parents. Allow for concurrent builds and queued jobs. If headroom is uncertain or a write fails for lack of space, pause new builds, coordinate with the other owners and recheck before resuming. Stagger full checks.
+- After a task or review finishes, its owner should retire disposable Cargo caches in that inactive worktree. Confirm the effective target and build directories, including environment and Cargo configuration overrides. Inspect their contents and verify exclusive ownership and no remaining consumers, including queued runs and prebuilt screens. Skip shared, symlinked, external or uncertain paths. Preserve worktrees, sources, models, traces and other local data.
+- For a verified private default layout containing only generated development artifacts, preview `cargo clean --offline --profile dev --target-dir "$PWD/target" --dry-run --verbose` from the worktree root. Inspect the paths before repeating without `--dry-run --verbose`. Recheck free space. Never automate deletion.
+
 ## Pull requests
 
 - Give each implementation agent its own worktree and topic branch. Run independent tasks in parallel when they can make progress without waiting on each other. Each implementation agent runs the relevant checks in its worktree and opens its own PR when the change is ready.
