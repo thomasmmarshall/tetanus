@@ -1,0 +1,262 @@
+{
+  "device": "Apple M2, 8 GB, macOS 27.3.1 (26C91)",
+  "provenance": {
+    "model": {
+      "repo": "ggml-org/Qwen3-1.7B-GGUF",
+      "revision": "daeb8e2d528a760970442092f6bf1e55c3b659eb",
+      "filename": "Qwen3-1.7B-Q4_K_M.gguf",
+      "bytes": 1282439264,
+      "sha256": "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5"
+    },
+    "hashes": {
+      "receipt_sha256": "d3b5925e845816ce7c2bc78ca21853099fa7889a573d513f9b2421bf883f0f89"
+    },
+    "initial_token": 0,
+    "positions": [
+      0,
+      1,
+      2
+    ],
+    "partitions": [
+      "1+1+1"
+    ],
+    "pool": false,
+    "monitor_mode": "correctness",
+    "reference_precision": "f64",
+    "metal_precision": "metal-f32-f16-kv",
+    "warmups": 0,
+    "build_command": [
+      "cargo",
+      "test",
+      "--locked",
+      "--release",
+      "--bin",
+      "tetanus",
+      "--no-run",
+      "--message-format=json"
+    ],
+    "command": [
+      "<locked release test binary>",
+      "--exact",
+      "inspect::joined_zero::observed_greedy_rollout",
+      "--ignored"
+    ],
+    "build_timeout_seconds": 120,
+    "worker_timeout_seconds": 420,
+    "binary_sha256": "6a1d62d9a300c7219c99b42374eba678d26e75b39ff51e8d823cc4975e1b51aa",
+    "host": "macOS-27.3.1-arm64-arm-64bit-Mach-O",
+    "commit": "09844a0777a79b79afce6dc6b9ff1126fab61cbc",
+    "working_tree": ""
+  },
+  "seed": null,
+  "worker_exit": 0,
+  "supervisor_exit": 0,
+  "host": {
+    "pressure_levels": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      2,
+      1
+    ],
+    "max_gap_ns": 1064911000,
+    "max_probe_ns": 12143458
+  },
+  "page_bytes": 16384,
+  "swapouts_pages_all_samples": 3603008,
+  "swap_bytes": 0,
+  "phase_columns": [
+    "phase",
+    "chunk_end",
+    "pressure_level",
+    "phys_footprint_bytes",
+    "lifetime_max_phys_footprint_bytes",
+    "metal_current_allocated_bytes"
+  ],
+  "phase_rows": [
+    [
+      "baseline",
+      null,
+      1,
+      3572168,
+      3572168,
+      65536
+    ],
+    [
+      "verified_source",
+      null,
+      1,
+      1286882648,
+      1286882648,
+      65536
+    ],
+    [
+      "uploaded",
+      null,
+      2,
+      2397391056,
+      2397391056,
+      1104723968
+    ],
+    [
+      "completed",
+      1,
+      2,
+      2398259408,
+      2398259408,
+      1104723968
+    ],
+    [
+      "completed",
+      2,
+      2,
+      2399111376,
+      2399111376,
+      1104723968
+    ],
+    [
+      "completed",
+      3,
+      2,
+      2399897808,
+      2399897808,
+      1104723968
+    ],
+    [
+      "released",
+      null,
+      2,
+      2301151392,
+      2399914192,
+      3489792
+    ],
+    [
+      "serialized",
+      null,
+      2,
+      1362249288,
+      2399914192,
+      524288
+    ],
+    [
+      "final",
+      null,
+      2,
+      1362249288,
+      2399914192,
+      524288
+    ]
+  ],
+  "comparison": {
+    "parity": "Unchecked",
+    "model": {
+      "repo": "ggml-org/Qwen3-1.7B-GGUF",
+      "revision": "daeb8e2d528a760970442092f6bf1e55c3b659eb",
+      "filename": "Qwen3-1.7B-Q4_K_M.gguf",
+      "bytes": 1282439264,
+      "sha256": "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5"
+    },
+    "precision": "metal-f32-f16-kv",
+    "hashes": {
+      "receipt_sha256": "d3b5925e845816ce7c2bc78ca21853099fa7889a573d513f9b2421bf883f0f89",
+      "metal_trace_sha256": "c2ec65b0929530431849b5c30f4942825a7150460829d677cc3b13eb7beb83ea"
+    },
+    "selected": [
+      74592,
+      25,
+      576
+    ],
+    "positions": [
+      {
+        "position": 0,
+        "token": 0,
+        "selected": 74592,
+        "metal_vs_f64": {
+          "000.residual": {
+            "max_abs": 0.0002865555275235465,
+            "rms_abs": 5.5650814781385614e-05
+          },
+          "013.residual": {
+            "max_abs": 0.09986636027315399,
+            "rms_abs": 0.0026558329397702862
+          },
+          "027.residual": {
+            "max_abs": 0.04428272985296644,
+            "rms_abs": 0.0019091144309437125
+          },
+          "final_norm": {
+            "max_abs": 0.0008155137817631442,
+            "rms_abs": 7.108474154296309e-05
+          },
+          "logits": {
+            "max_abs": 0.0005570024693510867,
+            "rms_abs": 0.00011981088722900849,
+            "candidate_argmax": 74592,
+            "reference_argmax": 74592
+          }
+        }
+      },
+      {
+        "position": 1,
+        "token": 74592,
+        "selected": 25,
+        "metal_vs_f64": {
+          "000.residual": {
+            "max_abs": 0.0012368383879772793,
+            "rms_abs": 0.00012949560446925344
+          },
+          "013.residual": {
+            "max_abs": 0.006152425769831105,
+            "rms_abs": 0.001406910873906042
+          },
+          "027.residual": {
+            "max_abs": 0.31381516630062833,
+            "rms_abs": 0.019136318794834524
+          },
+          "final_norm": {
+            "max_abs": 0.007253638574603372,
+            "rms_abs": 0.00045809988530891006
+          },
+          "logits": {
+            "max_abs": 0.004212176376676702,
+            "rms_abs": 0.000700909299282478,
+            "candidate_argmax": 25,
+            "reference_argmax": 25
+          }
+        }
+      },
+      {
+        "position": 2,
+        "token": 25,
+        "selected": 576,
+        "metal_vs_f64": {
+          "000.residual": {
+            "max_abs": 0.00038962599044012336,
+            "rms_abs": 7.951124710567405e-05
+          },
+          "013.residual": {
+            "max_abs": 0.008588874951479752,
+            "rms_abs": 0.00187699895879176
+          },
+          "027.residual": {
+            "max_abs": 0.22892888634305564,
+            "rms_abs": 0.02152044519330143
+          },
+          "final_norm": {
+            "max_abs": 0.0034706073900103718,
+            "rms_abs": 0.0004597487156893284
+          },
+          "logits": {
+            "max_abs": 0.005572793790550534,
+            "rms_abs": 0.0007408842222058589,
+            "candidate_argmax": 576,
+            "reference_argmax": 576
+          }
+        }
+      }
+    ]
+  }
+}

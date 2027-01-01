@@ -312,7 +312,7 @@ The [Metal sequence supervisor](../experiments/qwen3-reference/layer_sequence.py
 
 ## 2027-01-01 · Three greedy draws
 
-The [greedy feedback protocol](../experiments/qwen3-reference/greedy-rollout.md) selects from all 151,936 raw F32 scores and checks the winner against an independent F64 prefix before each append. Three positions, no template or EOG filtering. Numerical parity remains Unchecked.
+The [greedy feedback protocol](../experiments/qwen3-reference/greedy-rollout.md) selects from all 151,936 raw F32 scores and checks the winner against an independent F64 prefix before each append. On M2 the three draws 74592, 25 and 576 matched the frozen reference. Both feedback steps ran with retained KV and zero additional system swap. Numerical parity remains Unchecked.
 
 ## 2027-01-01 · Observed 28-layer sequence
 
