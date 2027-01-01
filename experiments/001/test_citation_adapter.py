@@ -1,6 +1,10 @@
 from dataclasses import asdict
 import signal
+import subprocess
+import sys
+import time
 import unittest
+from unittest.mock import patch
 
 import citation
 import citation_adapter as adapter
@@ -82,6 +86,47 @@ class CitationAdapterTests(unittest.TestCase):
                          (None, "timeout", None))
         self.assertEqual(signal.alarm(0), 0)
         self.assertEqual(signal.getsignal(signal.SIGALRM), handler)
+
+    def test_alarm_kills_and_reaps_stuck_dispatcher(self):
+        original = subprocess.Popen
+        processes = []
+
+        def start(*args, **kwargs):
+            proc = original(*args, **kwargs)
+            processes.append(proc)
+            return proc
+
+        class ExpiringBackend:
+            def generate(self, messages, remaining):
+                signal.raise_signal(signal.SIGALRM)
+
+        args = [sys.executable, "-c", "import time; time.sleep(10)"]
+        started = time.monotonic()
+        with patch("citation.command", return_value=args), patch("subprocess.Popen", side_effect=start):
+            row = adapter.run_episode(ExpiringBackend(), self.job)
+        self.assertEqual(row["failure"], "timeout")
+        self.assertEqual(processes[0].returncode, -signal.SIGKILL)
+        self.assertLess(time.monotonic() - started, 5)
+
+    def test_alarm_preserves_dispatcher_failure(self):
+        original = subprocess.Popen
+        processes = []
+
+        def start(*args, **kwargs):
+            proc = original(*args, **kwargs)
+            processes.append(proc)
+            return proc
+
+        class ExpiringBackend:
+            def generate(self, messages, remaining):
+                processes[0].wait(timeout=5)
+                signal.raise_signal(signal.SIGALRM)
+
+        args = [sys.executable, "-c", "raise SystemExit(7)"]
+        with patch("citation.command", return_value=args), patch("subprocess.Popen", side_effect=start):
+            with self.assertRaises(subprocess.CalledProcessError) as error:
+                adapter.run_episode(ExpiringBackend(), self.job)
+        self.assertEqual(error.exception.returncode, 7)
 
     def test_infrastructure_failure_propagates(self):
         with self.assertRaisesRegex(TimeoutError, "socket"):

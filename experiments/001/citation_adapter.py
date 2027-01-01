@@ -46,20 +46,35 @@ def run_episode(engine: pilot.Backend, job: citation.Job):
     start = time.monotonic()
     previous_handler = signal.signal(signal.SIGALRM, expire)
     signal.alarm(60)
+    tool = None
     try:
-        with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as tool:
-            try:
-                pilot.episode(CheckedBackend(engine), row, job.prompt, tool, grade=capture)
-            except pilot.ContextLimit:
-                row["failure"] = "context"
-        if tool.returncode:
+        tool = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        try:
+            pilot.episode(CheckedBackend(engine), row, job.prompt, tool, grade=capture)
+        except pilot.ContextLimit:
+            row["failure"] = "context"
+        tool.stdin.close()
+        if tool.wait():
             raise subprocess.CalledProcessError(tool.returncode, args)
     except EpisodeDeadline:
+        if tool is not None:
+            tool.kill()
+            status = tool.wait()
+            if status not in (0, -signal.SIGKILL):
+                raise subprocess.CalledProcessError(status, args)
         row.update(failure="timeout", tokens=None)
         reply = None
+    except BaseException:
+        if tool is not None:
+            tool.kill()
+            tool.wait()
+        raise
     finally:
         signal.alarm(0)
         signal.signal(signal.SIGALRM, previous_handler)
+        if tool is not None:
+            tool.stdin.close()
+            tool.stdout.close()
 
     return {
         **asdict(job),
