@@ -76,6 +76,27 @@ class ObservationTests(unittest.TestCase):
         self.launch.assert_not_called()
         self.probe.finish.assert_called_once()
 
+    def test_spawn_and_terminal_failures_are_both_preserved(self):
+        self.launch.side_effect = OSError("spawn failed")
+        self.probe.finish.side_effect = ValueError("terminal failed")
+        with self.assertRaisesRegex(ValueError, "terminal failed"):
+            self.run_case()
+        result = json.loads((self.output / "resources.json").read_text())
+        self.assertEqual(result["primary_error"], "spawn failed")
+        self.assertEqual(result["error"], "terminal failed")
+        self.assertIsNone(result["worker_exit_status"])
+        self.validate.assert_not_called()
+
+    def test_log_open_and_terminal_failures_are_both_preserved(self):
+        (self.output / "worker.log").touch()
+        self.probe.finish.side_effect = ValueError("terminal failed")
+        with self.assertRaisesRegex(ValueError, "terminal failed"):
+            self.run_case()
+        result = json.loads((self.output / "resources.json").read_text())
+        self.assertIn("worker.log", result["primary_error"])
+        self.assertEqual(result["error"], "terminal failed")
+        self.launch.assert_not_called()
+
     def test_aborted_worker_records_status_before_terminal_failure(self):
         self.launch.side_effect = first_token.ProcessStopped("probe", -9)
         self.probe.finish.side_effect = ValueError("latched")
