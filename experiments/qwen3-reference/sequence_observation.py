@@ -40,9 +40,12 @@ def observe(command, output, env, commit, timeout):
                         command, timeout, check_stop, poll_worker=poll,
                         env=env, stdout=log, stderr=subprocess.STDOUT,
                     )
-            except (first_token.ProcessStopped, subprocess.CalledProcessError) as error:
-                resources["worker_exit_status"] = error.returncode
-                resources["worker_error"] = str(error)
+            except Exception as error:
+                # Terminal sampling may itself fail and replace this exception.
+                resources["primary_error"] = str(error)
+                if isinstance(error, (first_token.ProcessStopped, subprocess.CalledProcessError)):
+                    resources["worker_exit_status"] = error.returncode
+                    resources["worker_error"] = str(error)
                 raise
             finally:
                 probe.finish()
