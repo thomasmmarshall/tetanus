@@ -16,6 +16,11 @@ pub enum TapError {
         name: &'static str,
         index: usize,
     },
+    KeyRounding {
+        index: usize,
+        source_bits: u32,
+        stored_bits: u16,
+    },
     ValueRounding {
         index: usize,
         source_bits: u32,
@@ -74,24 +79,58 @@ pub fn extract_position_zero<'a>(
 /// Check the stored cache against the exact value obtained by converting
 /// the same execution's F32 V tap to binary16, including the sign of zero.
 pub fn check_value_cache<'a>(lookup: impl Fn(&str) -> Option<&'a [u8]>) -> Result<(), TapError> {
-    let source = bytes(&lookup, "v", KV * 4)?;
-    let cache = bytes(&lookup, "v_cache_f16", KV * 2)?;
-    for (index, (&value, &stored)) in source
+    check_cache(lookup, Cache::Value)
+}
+
+/// At position zero K rotation is the identity. Compare rounded K with the
+/// key cache, allowing either sign of zero.
+pub fn check_key_cache<'a>(lookup: impl Fn(&str) -> Option<&'a [u8]>) -> Result<(), TapError> {
+    check_cache(lookup, Cache::Key)
+}
+
+#[derive(Clone, Copy)]
+enum Cache {
+    Key,
+    Value,
+}
+
+fn check_cache<'a>(
+    lookup: impl Fn(&str) -> Option<&'a [u8]>,
+    cache: Cache,
+) -> Result<(), TapError> {
+    let (source_name, cache_name) = match cache {
+        Cache::Key => ("k_norm", "k_cache_f16"),
+        Cache::Value => ("v", "v_cache_f16"),
+    };
+    let source = bytes(&lookup, source_name, KV * 4)?;
+    let stored = bytes(&lookup, cache_name, KV * 2)?;
+    for (index, (&value, &half)) in source
         .as_chunks::<4>()
         .0
         .iter()
-        .zip(cache.as_chunks::<2>().0)
+        .zip(stored.as_chunks::<2>().0)
         .enumerate()
     {
-        let value = finite("v", index, f32::from_le_bytes(value))?;
-        let stored_bits = u16::from_le_bytes(stored);
-        let widened = finite("v_cache_f16", index, widen_half(stored_bits))?;
-        if round_to_half_lattice(value).to_bits() != widened.to_bits() {
-            return Err(TapError::ValueRounding {
-                index,
-                source_bits: value.to_bits(),
-                stored_bits,
-            });
+        let value = finite(source_name, index, f32::from_le_bytes(value))?;
+        let stored_bits = u16::from_le_bytes(half);
+        let widened = finite(cache_name, index, widen_half(stored_bits))?;
+        let rounded = round_to_half_lattice(value);
+        match cache {
+            Cache::Key if rounded != widened => {
+                return Err(TapError::KeyRounding {
+                    index,
+                    source_bits: value.to_bits(),
+                    stored_bits,
+                });
+            }
+            Cache::Value if rounded.to_bits() != widened.to_bits() => {
+                return Err(TapError::ValueRounding {
+                    index,
+                    source_bits: value.to_bits(),
+                    stored_bits,
+                });
+            }
+            _ => {}
         }
     }
     Ok(())

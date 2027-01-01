@@ -4,7 +4,7 @@ pub mod block;
 mod cache;
 
 use block::{BlockFixture, TAPS};
-use cache::{TapError, check_value_cache, extract_position_zero};
+use cache::{TapError, check_key_cache, check_value_cache, extract_position_zero};
 
 fn lookup<'a>(fixture: &'a BlockFixture, data: &'a [u8]) -> impl Fn(&str) -> Option<&'a [u8]> {
     move |name| {
@@ -64,6 +64,7 @@ fn extracts_raw_f32_position_zero_and_widened_cache_taps() {
     assert_eq!(taps["k_cache_f16"][128], 1.0);
     assert_eq!(taps["v"][1023], -0.5);
     assert_eq!(taps["v_cache_f16"][1023], -0.5);
+    assert_eq!(check_key_cache(&read), Ok(()));
     assert_eq!(check_value_cache(read), Ok(()));
 }
 

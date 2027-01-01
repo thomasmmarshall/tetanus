@@ -40,7 +40,8 @@ pub fn expected() -> BTreeMap<&'static str, Vec<f64>> {
     let q = norm(&projection(&a, 2048, 1), 128, 4);
     let k = norm(&projection(&a, 1024, 2), 128, 5);
     let keys = k.iter().copied().map(stored).collect();
-    let values: Vec<_> = projection(&a, 1024, 3).into_iter().map(stored).collect();
+    let v = projection(&a, 1024, 3);
+    let values: Vec<_> = v.iter().copied().map(stored).collect();
     // Position zero is the identity rotation. With one visible key each
     // query's softmax has exactly one weight of 1.
     let attention: Vec<_> = (0..2048)
@@ -66,6 +67,7 @@ pub fn expected() -> BTreeMap<&'static str, Vec<f64>> {
         ("q_norm", q.clone()),
         ("q_rope", q),
         ("k_norm", k),
+        ("v", v),
         ("k_cache_f16", keys),
         ("v_cache_f16", values),
         ("attention", attention),
