@@ -56,6 +56,7 @@ fn packed(view: PackedView<'_>) -> io::Result<PackedShape> {
     .map_err(invalid)
 }
 
+#[cfg(test)]
 fn upload(
     device: &ProtocolObject<dyn MTLDevice>,
     bytes: &[u8],

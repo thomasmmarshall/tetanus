@@ -8,7 +8,7 @@ Tetanus is a research project on an 8 GB Apple M2. We want to find out whether a
 
 We build the experiments and the inference engine together. The experiments tell us which behaviours survive a change to the weights. We use Rust and Metal to inspect the computation and measure what a smaller model actually saves.
 
-[Research log](docs/index.md) · [Engine design](docs/engine.md) · [Run locally](docs/running.md) · [Prior work](docs/prior-art.md)
+[M2 chat results and next steps](docs/handover-2027-01-01.md) · [Research log](docs/index.md) · [Engine design](docs/engine.md) · [Run locally](docs/running.md) · [Prior work](docs/prior-art.md)
 
 ## Chat on Apple Silicon
 

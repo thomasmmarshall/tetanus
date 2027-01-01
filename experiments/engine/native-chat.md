@@ -58,3 +58,16 @@ handshake, hash the model in process and retain only packed embedding rows
 on the host after weight upload. Check the real vocabulary startup from
 the end of the opened model file. Then run the same three smoke commands
 and stops on the new revision. No change to benchmark inputs or timing.
+
+## Shared-image startup
+
+At 5c7d403 the tiled CLI produced its first greeting but stopped on sustained
+warning pressure with 47,448,064 bytes of system swap-outs. No timing was
+collected. For the next revision, read the model once into tracked shared Metal
+storage, hash that exact image and bind its checked tensor spans directly.
+The prior source and uploaded parameters overlapped during construction.
+This removes the duplicate payload without establishing the cause of the stop.
+
+Require the same smoke controls and stops from the release binary, then the
+registered four-token battery comparison. Compare the new build as a whole.
+A change in speed cannot be attributed to tiling alone.

@@ -58,3 +58,32 @@ critical pressure, warning sustained ≥3 s, invalid or missing telemetry,
 gap >3 s, probe ≥2 s, 60 s per child or 1200 s overall. Kill and reap on
 cancellation or failure. Any failure, invalid receipt or incomplete pair
 precludes inference. Keep private traces local. No measurement yet.
+
+## Battery run amendment and results
+
+Before collecting data the operator requested battery power. For that run
+only, the runner required Battery Power at both endpoints. All other rules
+were unchanged. See the [handover and results](../../docs/handover-2027-01-01.md)
+and [all 12 pairs](cli-pair/battery.csv). To reproduce the runner from the
+repository root at a9aca43, create a local copy and use the same arguments.
+
+```sh
+mkdir -p runs/battery
+sed -e 's/AC Power/Battery Power/g' -e 's/AC required/Battery required/' -e 's/lost AC/lost battery power/' experiments/engine/cli_pair.py > runs/battery/cli_pair.py
+export PYTHONPATH="$PWD/experiments/engine"
+```
+
+The local runner SHA-256 was `2b4941eee90a508683cee347476df437e4ed4d2c4a03b68ea66032f6b90e121d`.
+Use a fresh output directory. The AC protocol remains unmeasured.
+
+## Four-token prompt integration
+
+Repeat the battery protocol once after enabling the [tested Q4_K and
+Q6_K tiles](e07/packed-tile.md) in the CLI session for chunks longer
+than one token. Expect less time to first selection by sharing weight
+decoding. Keep the one-token kernel and final projection unchanged.
+Repeat the installed conversation, reset and two calibration checks
+before timing. Use a fresh 12-pair order and the same sign test, interval,
+inputs, stops, clocks and power requirement. Report all pairs, swap-outs
+and token agreement. Compare prompt times between runs descriptively
+only, since the earlier revision was measured in a separate session.
