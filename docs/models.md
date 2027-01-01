@@ -41,3 +41,13 @@ See the dated [prior-art search log](prior-art.md#study-001-model-and-export-sea
 ## Phase 1 artifacts
 
 [Model lock](../experiments/baseline-models.lock) records the exact Hub revisions resolved on 2027-01-01, filenames, byte sizes and published LFS SHA-256 values. These supersede illustrative file links above for reproducing runs. Run `scripts/models fetch` to resume missing downloads and verify content, or `scripts/models verify` for an offline check. Only move completed downloads into service after verification. Keep these files out of Git.
+
+## US text models · 2027-01-01
+
+| Model | GGUF type | File size | Role |
+|---|---|---:|---|
+| [IBM Granite 4.1 3B](https://huggingface.co/ibm-granite/granite-4.1-3b-GGUF) | Q4_K_M | 2.100 GB | Resident comparison |
+| [Google Gemma 4 E2B](https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF) | Q4_K_M | 3.107 GB | Resident comparison |
+| [Meta Muse Glimmer 30B](https://huggingface.co/unsloth/Muse-Glimmer-30B-GGUF) | UD-IQ2_XXS | 10.746 GB | Out-of-core CPU feasibility |
+
+By default the download script populates the repository's ignored models directory. Set TETANUS_MODELS_DIR to override the directory for downloads, verification and CLI use. Chat and benchmarks use different context and workload settings. See the [extension protocol](../experiments/baseline/us-protocol.md).

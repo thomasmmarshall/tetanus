@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+root=$(mktemp -d)
+trap 'rm -rf "$root"' EXIT
+mkdir -p "$root/baseline/m2"
+cp experiments/baseline/report.py "$root/baseline/"
+grep '^granite-4.1-3b ' experiments/baseline-models.lock > "$root/baseline-models.lock"
+sed 's/"n_gpu_layers": -1/"n_gpu_layers": 0/g' experiments/baseline/m2/granite-4.1-3b.json > "$root/baseline/m2/granite-4.1-3b.json"
+if python3 "$root/baseline/report.py" > /dev/null 2> "$root/error"; then
+    echo 'Warm chart accepted CPU-only settings' >&2
+    exit 1
+fi
+grep -q 'expected full Metal offload settings' "$root/error"

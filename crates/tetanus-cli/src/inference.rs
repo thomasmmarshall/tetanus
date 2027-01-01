@@ -1,6 +1,6 @@
 use std::fs;
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::PathBuf;
 use std::process::Command;
 
 const USAGE: &str = "usage: tetanus models list | tetanus benchmark <model-id>";
@@ -9,17 +9,13 @@ const MODEL_LOCK: &str = include_str!("../../../experiments/baseline-models.lock
 
 pub(super) struct Model {
     pub(super) id: &'static str,
-    path: String,
+    pub(super) path: PathBuf,
     pub(super) expected_size: u64,
 }
 
 impl Model {
-    fn check_file(&self) -> Result<(), String> {
-        self.check_path(Path::new(&self.path))
-    }
-
-    pub(super) fn check_path(&self, path: &Path) -> Result<(), String> {
-        let metadata = fs::metadata(path).map_err(|error| match error.kind() {
+    pub(super) fn check_file(&self) -> Result<(), String> {
+        let metadata = fs::metadata(&self.path).map_err(|error| match error.kind() {
             io::ErrorKind::NotFound => "missing".into(),
             _ => error.to_string(),
         })?;
@@ -37,6 +33,13 @@ impl Model {
     }
 }
 
+fn models_dir() -> PathBuf {
+    std::env::var_os("TETANUS_MODELS_DIR")
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("models"))
+}
+
 pub(super) fn locked_models() -> impl Iterator<Item = Result<Model, String>> {
     MODEL_LOCK.lines().enumerate().map(|(index, line)| {
         let invalid_row = || format!("invalid baseline-models.lock row {}", index + 1);
@@ -49,7 +52,7 @@ pub(super) fn locked_models() -> impl Iterator<Item = Result<Model, String>> {
             .ok_or_else(invalid_row)?;
         Ok(Model {
             id,
-            path: format!("models/{id}.gguf"),
+            path: models_dir().join(format!("{id}.gguf")),
             expected_size,
         })
     })
@@ -71,7 +74,7 @@ fn list_models() -> Result<(), String> {
             Ok(()) => "present".into(),
             Err(error) => error,
         };
-        writeln!(output, "{}\t{}\t{}", model.id, model.path, status)
+        writeln!(output, "{}\t{}\t{}", model.id, model.path.display(), status)
             .map_err(|error| format!("writing model list: {error}"))?;
     }
     Ok(())
@@ -89,9 +92,39 @@ fn find_model(id: &str) -> Result<Model, String> {
 
 fn benchmark_command(model: &Model) -> Command {
     let mut command = Command::new("llama-bench");
+    command.arg("--model").arg(&model.path);
+    if model.id == "muse-glimmer-30b" {
+        // The 10.75 GB IQ2 model exceeds 8 GB physical RAM. Never request full offload.
+        command.args([
+            "--offline",
+            "--n-prompt",
+            "0",
+            "--n-gen",
+            "4",
+            "--n-depth",
+            "0",
+            "--repetitions",
+            "1",
+            "--threads",
+            "4",
+            "--device",
+            "none",
+            "--n-gpu-layers",
+            "0",
+            "--load-mode",
+            "mmap",
+            "--lazy-mode",
+            "on",
+            "--repack",
+            "0",
+            "--no-warmup",
+            "--verbose",
+            "--output",
+            "json",
+        ]);
+        return command;
+    }
     command.args([
-        "--model",
-        &model.path,
         "--offline",
         "--n-prompt",
         "512",
@@ -123,28 +156,97 @@ fn benchmark_command(model: &Model) -> Command {
 }
 
 fn benchmark(model: Model) -> Result<(), String> {
-    model
-        .check_file()
-        .map_err(|error| format!("{}: {error}; provision the pinned GGUF", model.path))?;
-
-    let output = benchmark_command(&model).output().map_err(|error| {
-        if error.kind() == io::ErrorKind::NotFound {
-            "llama-bench is required on PATH".into()
-        } else {
-            format!("could not start llama-bench: {error}")
-        }
+    model.check_file().map_err(|error| {
+        format!(
+            "{}: {error}; provision the pinned GGUF",
+            model.path.display()
+        )
     })?;
-    io::stderr()
-        .lock()
-        .write_all(&output.stderr)
-        .map_err(|error| format!("writing llama-bench diagnostics: {error}"))?;
-    if !output.status.success() {
-        return Err(format!("llama-bench failed with {}", output.status));
+
+    #[cfg(target_os = "macos")]
+    {
+        run_monitored(&model)
     }
-    io::stdout()
-        .lock()
-        .write_all(&output.stdout)
-        .map_err(|error| format!("writing llama-bench results: {error}"))
+    #[cfg(not(target_os = "macos"))]
+    {
+        if model.id == "muse-glimmer-30b" {
+            return Err("Muse capacity probe requires macOS memory monitoring".into());
+        }
+        let status = benchmark_command(&model)
+            .status()
+            .map_err(|e| e.to_string())?;
+        if !status.success() {
+            return Err(format!("llama-bench failed with {status}"));
+        }
+        Ok(())
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn run_monitored(model: &Model) -> Result<(), String> {
+    use crate::hardware::swap_outs;
+    use objc2_foundation::{NSProcessInfo, NSProcessInfoThermalState};
+    use std::time::{Duration, Instant};
+
+    let muse = model.id == "muse-glimmer-30b";
+    let limit = Duration::from_secs(if muse { 120 } else { 300 });
+    let initial = swap_outs()?;
+    let start = Instant::now();
+    let check = || -> Result<(), String> {
+        if start.elapsed() >= limit {
+            return Err("benchmark time limit reached".into());
+        }
+        if muse && swap_outs()?.saturating_sub(initial) >= 32768 {
+            return Err("Muse swap-out limit reached".into());
+        }
+        if NSProcessInfo::processInfo().thermalState().0 >= NSProcessInfoThermalState::Serious.0 {
+            return Err("thermal warning".into());
+        }
+        let pressure = Command::new("/usr/sbin/sysctl")
+            .args(["-n", "kern.memorystatus_vm_pressure_level"])
+            .output()
+            .map_err(|error| error.to_string())?;
+        if !pressure.status.success() {
+            return Err("cannot check macOS memory pressure".into());
+        }
+        match String::from_utf8_lossy(&pressure.stdout).trim() {
+            "1" | "2" => Ok(()),
+            "4" => Err("critical memory pressure".into()),
+            _ => Err("unknown memory pressure level".into()),
+        }
+    };
+    check()?;
+    let mut child = benchmark_command(model)
+        .spawn()
+        .map_err(|e| format!("cannot start llama-bench: {e}"))?;
+    let outcome = wait_for_benchmark(&mut child, check);
+    if outcome.is_err() {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+    eprintln!(
+        "elapsed_s={:.3} initial_swapouts={initial} final_swapouts={}",
+        start.elapsed().as_secs_f64(),
+        swap_outs()?
+    );
+    outcome
+}
+
+#[cfg(any(target_os = "macos", test))]
+fn wait_for_benchmark(
+    child: &mut std::process::Child,
+    check: impl Fn() -> Result<(), String>,
+) -> Result<(), String> {
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) if status.success() => return check(),
+            Ok(Some(status)) => return Err(format!("llama-bench failed with {status}")),
+            Ok(None) => (),
+            Err(e) => return Err(e.to_string()),
+        }
+        check()?;
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
 }
 
 #[cfg(test)]
@@ -152,15 +254,57 @@ mod tests {
     use super::*;
 
     #[test]
+    fn final_resource_check_can_reject_a_successful_process() {
+        let mut child = Command::new("true").spawn().unwrap();
+        assert!(child.wait().unwrap().success());
+        let result = wait_for_benchmark(&mut child, || Err("late pressure".into()));
+        assert_eq!(result, Err("late pressure".into()));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn forwards_non_utf8_paths_without_conversion() {
+        use std::os::unix::ffi::OsStringExt;
+        let mut model = find_model("granite-4.1-3b").unwrap();
+        model.path = std::ffi::OsString::from_vec(vec![b'/', 0xff]).into();
+        let command = benchmark_command(&model);
+        assert_eq!(command.get_args().nth(1), Some(model.path.as_os_str()));
+    }
+
+    #[test]
+    fn muse_uses_a_separate_out_of_core_probe() {
+        let model = find_model("muse-glimmer-30b").unwrap();
+        let command = benchmark_command(&model);
+        let args: Vec<_> = command
+            .get_args()
+            .skip(2)
+            .map(|s| s.to_str().unwrap())
+            .collect();
+        for pair in [
+            ["--device", "none"],
+            ["--load-mode", "mmap"],
+            ["--lazy-mode", "on"],
+            ["--n-gen", "4"],
+            ["--n-gpu-layers", "0"],
+        ] {
+            assert!(args.windows(2).any(|a| a == pair));
+        }
+        assert!(args.contains(&"--no-warmup"));
+    }
+
+    #[test]
     fn resolves_only_known_model_ids() {
-        assert_eq!(find_model("qwen3-4b").unwrap().path, "models/qwen3-4b.gguf");
+        assert_eq!(
+            find_model("qwen3-4b").unwrap().path,
+            models_dir().join("qwen3-4b.gguf")
+        );
         assert_eq!(
             find_model("qwen3-1.7b").unwrap().path,
-            "models/qwen3-1.7b.gguf"
+            models_dir().join("qwen3-1.7b.gguf")
         );
         assert_eq!(
             find_model("qwen3.5-0.8b").unwrap().path,
-            "models/qwen3.5-0.8b.gguf"
+            models_dir().join("qwen3.5-0.8b.gguf")
         );
         assert!(find_model("../qwen3-4b.gguf").is_err());
     }
@@ -177,7 +321,7 @@ mod tests {
         ));
         fs::write(&path, b"GGUF").unwrap();
         let mut model = find_model("qwen3-4b").unwrap();
-        model.path = path.display().to_string();
+        model.path = path.clone();
         let expected_size = model.expected_size;
         let error = benchmark(model).unwrap_err();
         fs::remove_file(path).unwrap();

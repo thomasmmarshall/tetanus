@@ -72,6 +72,7 @@ missing=none
 fn model_inventory_does_not_require_weights_or_an_engine() {
     let output = Command::new(env!("CARGO_BIN_EXE_tetanus"))
         .args(["models", "list"])
+        .env("TETANUS_MODELS_DIR", "missing model directory")
         .current_dir(env!("CARGO_MANIFEST_DIR"))
         .output()
         .unwrap();
@@ -79,7 +80,7 @@ fn model_inventory_does_not_require_weights_or_an_engine() {
     let list = String::from_utf8(output.stdout).unwrap();
     for row in include_str!("../../../experiments/baseline-models.lock").lines() {
         let id = row.split_whitespace().next().unwrap();
-        assert!(list.contains(&format!("{id}\tmodels/{id}.gguf\tmissing")));
+        assert!(list.contains(&format!("{id}\tmissing model directory/{id}.gguf\tmissing")));
     }
 }
 

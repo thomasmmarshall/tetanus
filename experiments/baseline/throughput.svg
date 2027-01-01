@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="780" height="274" viewBox="0 0 780 274">
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="382" viewBox="0 0 780 382">
 <rect width="100%" height="100%" fill="#101c2b" rx="12"/>
 <g font-family="system-ui,sans-serif" fill="#f4f6fa" font-size="15">
 <text x="22" y="30" font-size="19" font-weight="bold">Apple M2 · 8 GB · Q4_K_M · tokens per second</text>
@@ -9,14 +9,24 @@
 <text x="22" y="155">qwen3-1.7b</text>
 <rect x="188" y="138" width="96.64" height="22" fill="#72d9c1" rx="3"/>
 <text x="291.64" y="155">660.5</text>
-<text x="22" y="209">qwen3-4b</text>
-<rect x="188" y="192" width="38.42" height="22" fill="#72d9c1" rx="3"/>
-<text x="233.42" y="209">262.6</text>
+<text x="22" y="209">granite-4.1-3b</text>
+<rect x="188" y="192" width="41.61" height="22" fill="#72d9c1" rx="3"/>
+<text x="236.61" y="209">284.4</text>
+<text x="22" y="263">qwen3-4b</text>
+<rect x="188" y="246" width="38.42" height="22" fill="#72d9c1" rx="3"/>
+<text x="233.42" y="263">262.6</text>
+<text x="22" y="317">gemma-4-e2b</text>
+<rect x="188" y="300" width="136.74" height="22" fill="#72d9c1" rx="3"/>
+<text x="331.74" y="317">934.6</text>
 <text x="486" y="63" fill="#95baff">Decode · 128 tokens</text>
 <rect x="486" y="84" width="205.00" height="22" fill="#95baff" rx="3"/>
 <text x="698.00" y="101">99.1</text>
 <rect x="486" y="138" width="133.13" height="22" fill="#95baff" rx="3"/>
 <text x="626.13" y="155">64.4</text>
-<rect x="486" y="192" width="61.54" height="22" fill="#95baff" rx="3"/>
-<text x="554.54" y="209">29.8</text>
-<text x="22" y="259" fill="#becada" font-size="13">Mean of five warm samples per workload · independent scales · llama.cpp 7b923e60a</text></g></svg>
+<rect x="486" y="192" width="65.22" height="22" fill="#95baff" rx="3"/>
+<text x="558.22" y="209">31.5</text>
+<rect x="486" y="246" width="61.54" height="22" fill="#95baff" rx="3"/>
+<text x="554.54" y="263">29.8</text>
+<rect x="486" y="300" width="84.71" height="22" fill="#95baff" rx="3"/>
+<text x="577.71" y="317">41.0</text>
+<text x="22" y="367" fill="#becada" font-size="13">Mean of five warm samples per workload · independent scales · llama.cpp 7b923e60a</text></g></svg>
