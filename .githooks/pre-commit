@@ -48,6 +48,7 @@ set -- .github/workflows/codex-reviews.yml .githooks/pre-commit .githooks/pre-pu
     experiments/qwen3-reference/layer_compare.py experiments/qwen3-reference/test_layer_compare.py \
     experiments/qwen3-reference/block_zero.py experiments/qwen3-reference/test_block_zero.py \
     experiments/qwen3-reference/block_sequence.py experiments/qwen3-reference/test_block_sequence.py \
+    experiments/qwen3-reference/all_layers.py experiments/qwen3-reference/test_all_layers.py \
     experiments/qwen3-reference/run_gguf.py experiments/qwen3-reference/test_gguf_oracle.py \
     experiments/qwen3-reference/test_run_gguf.py
 # Required paths above are literal ASCII filenames. Git quotes unusual names
