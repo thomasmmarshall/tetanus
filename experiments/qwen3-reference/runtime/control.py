@@ -19,14 +19,14 @@ VOCAB = 151936
 FIXTURES = {"calibration": [0, 42, 42], "held-out": [151935, 271, 0, 271]}
 
 
-def verify(model):
+def verify(stream):
     entries = (ROOT / "experiments/baseline-models.lock").read_text().splitlines()
     [entry] = [s.split() for s in entries if s.startswith("qwen3-1.7b ")]
     h = hashlib.sha256()
-    with model.open("rb") as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            h.update(block)
-    if model.stat().st_size != int(entry[4]) or h.hexdigest() != entry[5]:
+    for block in iter(lambda: stream.read(1024 * 1024), b""):
+        h.update(block)
+    stream.seek(0)
+    if os.fstat(stream.fileno()).st_size != int(entry[4]) or h.hexdigest() != entry[5]:
         raise ValueError("GGUF does not match the pinned qwen3-1.7b manifest")
     return h.hexdigest()
 
@@ -68,18 +68,33 @@ def capture(directory):
                 HERE / "probe.c", *flags, "-o", exe], check=True)
         for name, tokens in FIXTURES.items():
             for mode in ("full", "step"):
-                digest = verify(model)
-                before = swap()
-                try:
-                    raw = sp.check_output([exe, model, mode, *map(str, tokens)])
-                finally:
-                    delta = swap() - before
-                    print(name, mode, "swap_pages", delta, "INCREASE" if delta > 0 else "",
-                          file=sys.stderr, flush=True)
+                with model.open("rb", buffering=0) as stream:
+                    digest = verify(stream)
+                    before = swap()
+                    try:
+                        raw = sp.check_output([exe, mode, *map(str, tokens)], stdin=stream)
+                    finally:
+                        delta = swap() - before
+                        print(name, mode, "swap_pages", delta, "INCREASE" if delta > 0 else "",
+                              file=sys.stderr, flush=True)
                 rows(raw, len(tokens))
-                (directory / f"{name}-{mode}.bin").write_bytes(raw)
+                path = directory / f"{name}-{mode}.bin"
+                path.write_bytes(raw)
+                path.with_suffix(".json").write_text(json.dumps(identity(tokens, mode, raw)))
                 print(json.dumps(dict(fixture=name, mode=mode, tokens=tokens, sha256=digest,
                                       swap_pages=delta)), flush=True)
+
+
+def identity(tokens, mode, raw):
+    return dict(tokens=tokens, mode=mode, byteorder=sys.byteorder,
+                digest=hashlib.sha256(raw).hexdigest())
+
+
+def read_capture(path, tokens, mode):
+    raw = path.read_bytes()
+    if json.loads(path.with_suffix(".json").read_text()) != identity(tokens, mode, raw):
+        raise ValueError("runtime capture does not match its metadata")
+    return rows(raw, len(tokens))
 
 
 def compare(directory, rust):
@@ -87,7 +102,7 @@ def compare(directory, rust):
         trace = json.loads((rust / f"rust-{name}.json").read_text())
         if trace["tokens"] != tokens or len(trace["logits"]) != len(tokens):
             raise ValueError("unexpected Rust trace tokens or row count")
-        full, step = [rows((directory / f"{name}-{m}.bin").read_bytes(), len(tokens))
+        full, step = [read_capture(directory / f"{name}-{m}.bin", tokens, m)
                       for m in ("full", "step")]
         for pos, ref in enumerate(full):
             for tag, row in [("step", step[pos]), ("rust", trace["logits"][pos])]:

@@ -1,8 +1,11 @@
+import json
 import math
+from pathlib import Path
+import tempfile
 import struct
 import unittest
 
-from control import metrics, rows
+from control import identity, metrics, read_capture, rows, verify
 
 
 class ControlTests(unittest.TestCase):
@@ -12,6 +15,16 @@ class ControlTests(unittest.TestCase):
         for broken in [data[:-1], data + b"x", struct.pack("=4f", 1, 2, math.nan, 4)]:
             with self.assertRaises(ValueError):
                 rows(broken, 2, 2)
+
+    def test_reject_unverified_file_and_swapped_modes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "row.bin"
+            path.write_bytes(b"fixture")
+            with path.open("rb") as stream, self.assertRaises(ValueError):
+                verify(stream)
+            path.with_suffix(".json").write_text(json.dumps(identity([1], "step", b"fixture")))
+            with self.assertRaisesRegex(ValueError, "metadata"):
+                read_capture(path, [1], "full")
 
     def test_rank_change_and_tie_policy(self):
         ref = [3, 3, 2, 1, 0, -1]

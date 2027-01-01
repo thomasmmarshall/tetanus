@@ -1,7 +1,6 @@
 // Minimal adapter for llama.cpp 1.2.0's public C interface. The Python driver
 // verifies the pinned model first. Write token-major native float rows to stdout.
 #include <llama.h>
-#include <ggml-backend.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -9,15 +8,15 @@
 enum { MAX_TOKENS = 16, VOCAB = 151936 };
 
 int main(int argc, char **argv) {
-    if (argc < 4 || argc > MAX_TOKENS + 3) return 2;
-    const int count = argc - 3;
-    const bool stepped = strcmp(argv[2], "step") == 0;
-    if (!stepped && strcmp(argv[2], "full") != 0) return 2;
+    if (argc < 3 || argc > MAX_TOKENS + 2) return 2;
+    const int count = argc - 2;
+    const bool stepped = strcmp(argv[1], "step") == 0;
+    if (!stepped && strcmp(argv[1], "full") != 0) return 2;
     llama_token ids[MAX_TOKENS];
     for (int i = 0; i < count; ++i) {
         char *end;
-        long token = strtol(argv[i + 3], &end, 10);
-        if (*end || end == argv[i + 3] || token < 0 || token >= VOCAB) return 2;
+        long token = strtol(argv[i + 2], &end, 10);
+        if (*end || end == argv[i + 2] || token < 0 || token >= VOCAB) return 2;
         ids[i] = (llama_token)token;
     }
 
@@ -28,7 +27,7 @@ int main(int argc, char **argv) {
     struct llama_model_params mp = llama_model_default_params();
     mp.n_gpu_layers = 0;
     mp.load_mode = LLAMA_LOAD_MODE_MMAP;
-    struct llama_model *model = llama_model_load_from_file(argv[1], mp);
+    struct llama_model *model = llama_model_load_from_file_ptr(stdin, mp);
     if (!model || llama_model_n_layer(model) != 28 ||
         llama_vocab_n_tokens(llama_model_get_vocab(model)) != VOCAB) goto done;
 
