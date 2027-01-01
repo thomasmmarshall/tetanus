@@ -46,11 +46,20 @@ class Calibration(unittest.TestCase):
 
     def test_warmup_swap_and_pressure(self):
         self.rows[0][6] = 3
+        for row in self.rows[1:]:
+            row[5:7] = [3, 3]
         self.rows[13][7] = "elevated"
         stats = self.report()["pp512"]
         self.assertEqual(stats["flags"][0]["swap_pages"], 3)
         self.assertEqual(stats["clean_blocks"], list(range(3, 11)))
         self.assertFalse(stats["ready"])
+
+    def test_counter_reset(self):
+        for boundary in (1, 6, 120):
+            for row in self.rows[:boundary]:
+                row[5:7] = [1000, 1000]
+            with self.assertRaises(ValueError):
+                self.report()
 
     def test_invalid_series(self):
         original = self.rows[0][:]

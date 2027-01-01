@@ -40,6 +40,7 @@ def analyze(stream):
         raise ValueError("unexpected header")
     times = {}
     flags = {}
+    previous_after = 0
     for key in schedule():
         row = next(reader, [])
         if len(row) != len(FIELDS) or tuple(row[:4]) != key:
@@ -47,8 +48,9 @@ def analyze(stream):
         workload, block, arm, request = key
         elapsed, before, after = map(int, row[4:7])
         pressure, status = row[7:]
-        if not (0 < elapsed < 2**63 and 0 <= before <= after < 2**64):
+        if not (0 < elapsed < 2**63 and previous_after <= before <= after < 2**64):
             raise ValueError(f"invalid duration or swap counters at {key}")
+        previous_after = after
         if pressure not in ("normal", "elevated") or status != "ok":
             raise ValueError(f"stopped at {key}")
         if after > before or pressure == "elevated":
