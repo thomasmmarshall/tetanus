@@ -56,6 +56,10 @@ The [download manifest](../experiments/baseline-models.lock) fixes three Q4_K_M 
 
 ![Warm prompt and decode throughput](../experiments/baseline/throughput.svg)
 
+## 2027-01-01 · Dense Qwen3 reference
+
+A dependency-free Rust CPU reference using invented weights matched the independent PyTorch oracle within `2.69e-8` maximum absolute logit error. Full-sequence, prefix and cached decode agreed exactly on the fixture. The [synthetic results](../experiments/qwen3-reference/results.md) and [Qwen3-1.7B parity plan](../experiments/qwen3-reference/protocol.md) document the scope and the checks still needed for model weights. The review follow-up exercised large and mixed-magnitude activations, a strongly negative SwiGLU gate and exact per-layer cache rollback. The oracle and decode comparisons met the same tolerances.
+
 ## 2027-01-01 · Apple bindings build time
 
 Enabling only the Foundation and Metal APIs used by the CLI should shorten a clean build. Compare default features at e45d5b7 with restricted features on the same Mac. Run one offline `cargo check --locked --workspace --all-targets` per configuration with a fresh target directory and a populated crate cache. Keep the change only if elapsed time falls and all checks and the Metal doctor pass.
@@ -78,3 +82,15 @@ Both runs passed on hosted `ubuntu-latest` runners. The single ordered compariso
 [Protocol](../experiments/baseline/us-protocol.md) · [Pinned files](../experiments/baseline-models.lock). Test IBM Granite and Google Gemma with the original warm Metal workloads. Meta Muse Glimmer exceeds physical memory even at IQ2_XXS, so use a separate bounded CPU mapping test.
 
 [Measured extension](../experiments/baseline/results.md#us-extension--2027-01-01). Granite and Gemma sustained 31.53 and 40.96 decode tokens/s. Gemma had variable prompt speed and increased system swap-outs. Muse completed a separate CPU capacity probe at 0.0474 tokens/s. No task accuracy was measured.
+
+## 2027-01-01 · Phase 2A
+
+[Development pilot](../experiments/001/pilot.md) freezes the feasibility threshold and matched intact-model conditions before pruning.
+
+## 2027-01-01 · Streaming terminal Markdown
+
+**Smoke check design.** With build 13368 (7b923e60a) and manifest-verified Qwen3.5-0.8B, send two synthetic prompts through the picker, then use `/exit`. Use the same prompts in a plain-text control run. The pass conditions are visible output before the reply is complete, a second prompt, a clean exit, and ordinary Markdown characters and indentation surviving display. Synthetic unit cases independently check read boundaries, UTF-8, and terminal control characters. Stop at the first failed condition and diagnose the stream or model. This checks display behavior without timing inference or evaluating answer quality. [Prior work](prior-art.md#streaming-terminal-markdown--2027-01-01)
+
+**Smoke check result.** On the physical Apple M2, macOS 27.3.1 and Rust 1.101.0, the default styled output, `NO_COLOR=1`, and `TETANUS_CHAT_NATIVE=1` each completed both turns and exited successfully. The styled case displayed heading, list and fenced-code styles while keeping the Markdown text and indentation. Each run had a zero system swap-out page delta. The first styled run exposed the backend prompt and first reply arriving on the same stdout line even though the terminal echoed the user's newline separately. A renderer regression test now covers that boundary. No inference timing or model quality claim is made.
+
+Independent review found that an unterminated code fence could style subsequent turns as code and that a shorter fence could close a longer one. The original checks covered only completed three-character fences. Synthetic regression cases now cover a canceled turn and four-character fences with short or suffixed closers. A physical Mac rerun interrupted generation inside an open code block, styled the next reply's heading, and exited cleanly. System swap-outs rose by 13,120 pages during that run.
