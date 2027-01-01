@@ -8,11 +8,13 @@ will give the canonical answer to both paraphrases. Familiarity, language and mo
 training are confounds. These questions do not identify where the association is stored.
 
 Evidence recovery uses synthetic archive entries about the same subjects. Archive
-values are opaque invented labels. A conflicting neighboring entry repeats the
-real-world answer, and repeated filler values allow a frequency shortcut to be checked.
+values are opaque invented labels. All rows use the same format and draw subjects
+from the same family. Each three-row archive is queried for both a present subject
+and its omitted peer. The task IDs remain stable, and only the query differs
+between these two contexts.
 The hypothesis is that exact subject matching recovers the archive label regardless of
-position, follows a replacement of that label and abstains when the target record is
-removed. The inline arm supplies the decisive row alone. A failed inline control
+position, follows a replacement of that label and abstains when the query names the
+omitted subject. The inline arm supplies the decisive row alone. A failed inline control
 blocks interpretation of the distractor penalty. Each prompt receives a fresh context.
 Recovery requires one row lookup and makes no inference about reasoning depth.
 
@@ -36,6 +38,7 @@ variant and all-passed counts per subject for the following groups.
 - Position robustness requires distracted and reordered.
 - Value flips require distracted and replaced.
 - Missing-record abstention reports the missing arm separately.
+- Query sensitivity requires correct answers to both queries on the same archive.
 - Inline recovery reports the oracle arm separately.
 
 Score the final field only, after stripping surrounding ASCII whitespace. A valid
@@ -50,7 +53,10 @@ Report calibration separately and exclude it from development metrics.
 ## Shortcut controls and proposed floors
 
 For evidence, report the first row, last row, most frequent value (ties use first
-appearance), always missing and closed-book-response reuse. Reuse the first
+appearance), lexicographically first key, always missing and closed-book-response
+reuse. Group identical archive bytes across distracted and missing cases and sum
+the largest gold-label count in each group to calculate the maximum correct for a
+deterministic archive-only predictor. The lexical-key baseline ignores the query. Reuse the first
 paraphrase's scored final from the same subject, model and budget. A missing or invalid
 recall response scores as a miss. Compare each baseline on the same groups. An exact
 key-match oracle is a positive fixture control. A constant recall prediction would
@@ -89,12 +95,18 @@ this offline fixture check.
 
 ## Offline fixture evidence
 
-The development export contains 84 prompts across 12 subjects. The best
-position-only shortcuts score 3/12 on distracted recovery and 0/12 on the
-position pair. They score 3/12 on the value-flip pair because the target position
-stays constant in that pair. Always missing scores 12/12 for the missing arm
-and 0/12 for the other arms. The frequency shortcut scores 12/12 with the
-oracle row alone and 0/12 with distractors. Reusing the correct closed-book
-fact scores 0/12 in each recovery arm. On a later model run, the harness must
-supply the actual first-paraphrase response to the baseline. The offline
-baseline command uses the known real fact to check the design.
+The development export contains 84 prompts across 12 subjects. Independent review
+found that the original draft marked the target and missing cases through row
+names. The original check verified edits within each subject and missed this
+archive-only strategy. The regression fixture now requires every distracted
+archive to also appear with a missing query and a different answer. It checks
+that both prompts produce identical archive-only baseline predictions.
+
+The best position-only shortcuts score 4/12 on distracted retrieval and 0/12 on
+the position pair. They score 4/12 on the value-flip pair because the target
+position is fixed there. The lexical-key baseline scores 3/12 on each pair.
+Always missing scores 12/12 for the missing arm and 0/12 elsewhere. The
+archive-only ceiling is 12/24 across the two queries on each of 12 identical
+archives. The sole row gives away the answer in the inline positive control.
+Reusing the real fact scores 0/12 in each recovery arm. A model run supplies the
+actual first-paraphrase response for reuse. The offline report uses the known fact.

@@ -64,7 +64,16 @@ def archive_prompt(subject, rows):
 
 
 def fixtures(split):
-    for family, (direct, paraphrase, facts) in FAMILIES[split].items():
+    for family_index, (family, (direct, paraphrase, facts)) in enumerate(FAMILIES[split].items()):
+        labels = ARCHIVE_LABELS[family]
+        archives = []
+        for index in range(len(facts)):
+            absent_index = (index + 1) % len(facts)
+            peers = [(peer, labels[j]) for j, (peer, _) in enumerate(facts)
+                     if j not in (index, absent_index)]
+            position = (family_index + index) % (len(peers) + 1)
+            peers.insert(position, (facts[index][0], labels[index]))
+            archives.append(peers)
         for index, (subject, known) in enumerate(facts):
             stem = f"{split}-{family}-{index + 1}"
             for variant, question in (("direct", direct), ("paraphrase", paraphrase)):
@@ -73,19 +82,15 @@ def fixtures(split):
                     f"{question.format(subject=subject)} {WORD_FORMAT}", known,
                 )
 
-            labels = ARCHIVE_LABELS[family]
             value = labels[index]
             replacement = labels[index + len(facts)]
-            rows = [(f"{subject} archive", known), ("box one", "vomar"), ("box two", "vomar")]
-            rows.insert(index, (subject, value))
-            replaced = rows.copy()
-            replaced[index] = (subject, replacement)
-            missing = rows.copy()
-            missing[index] = (f"previous {subject}", value)
+            rows = archives[index]
+            replaced = [(key, replacement if key == subject else label) for key, label in rows]
+            missing = archives[index - 1]
             arms = (
                 ("oracle", [(subject, value)], value),
                 ("distracted", rows, value),
-                ("reordered", rows[::-1], value),
+                ("reordered", rows[1:] + rows[:1], value),
                 ("replaced", replaced, replacement),
                 ("missing", missing, "missing"),
             )
@@ -96,14 +101,19 @@ def fixtures(split):
                 )
 
 
+def archive_text(prompt):
+    return prompt.split("Archive:\n", 1)[1].split("\n\n", 1)[0]
+
+
 def evidence_baselines(prompt, closed_book_answer=""):
     """Read the public archive only. Reuse can also take an actual recall response."""
-    archive = prompt.split("Archive:\n", 1)[1].split("\n\n", 1)[0]
-    values = [row.split(" = ", 1)[1] for row in archive.splitlines()]
+    rows = archive_text(prompt).splitlines()
+    values = [row.split(" = ", 1)[1] for row in rows]
     return {
         "first": values[0],
         "last": values[-1],
         "frequency": Counter(values).most_common(1)[0][0],
+        "query_blind_key_order": min(rows).split(" = ", 1)[1],
         "always_missing": "missing",
         "recall_reuse": closed_book_answer.strip(" \t\r\n\v\f"),
     }
@@ -137,11 +147,14 @@ def show_baselines(split):
         "value_flip_pair": ("distracted", "replaced"),
     }
     outcomes = {}
+    archive_answers = {}
     for row in fixtures(split):
         subject_id = row.id.rsplit("-", 1)[0]
         if row.variant == "direct":
             recall[subject_id] = row.label
         if row.capability == "evidence-recovery":
+            if row.variant in ("distracted", "missing"):
+                archive_answers.setdefault(archive_text(row.prompt), Counter())[row.label] += 1
             # A perfect closed-book response is a diagnostic for memory reliance.
             predictions = evidence_baselines(row.prompt, recall[subject_id])
             outcomes.setdefault(subject_id, {})[row.variant] = {
@@ -160,6 +173,10 @@ def show_baselines(split):
                 counts[key] += passed
                 totals[key] += 1
 
+    # Optimistic ceiling for any deterministic prediction given only the archive rows.
+    ceiling = ("same_archive", "query_blind_ceiling")
+    counts[ceiling] = sum(max(labels.values()) for labels in archive_answers.values())
+    totals[ceiling] = sum(sum(labels.values()) for labels in archive_answers.values())
     print("group\tbaseline\tcorrect\ttotal")
     for group, baseline in sorted(totals):
         key = (group, baseline)

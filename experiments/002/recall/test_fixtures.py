@@ -62,12 +62,11 @@ class FixturesTest(unittest.TestCase):
             rows = records(variants["distracted"].prompt)
             index = rows.index(oracle[0])
             positions[index] += 1
-            self.assertEqual(len(rows), 4)
-            self.assertEqual(records(variants["reordered"].prompt), rows[::-1])
+            self.assertEqual(len(rows), 3)
+            self.assertEqual(records(variants["reordered"].prompt), rows[1:] + rows[:1])
             self.assertEqual(variants["reordered"].label, target)
             self.assertEqual(variants["distracted"].label, target)
             self.assertEqual(len([key for key, _ in rows if key == subject]), 1)
-            self.assertIn((f"{subject} archive", direct.label), rows)
 
             changed = records(variants["replaced"].prompt)
             self.assertEqual(len(changed), len(rows))
@@ -76,11 +75,37 @@ class FixturesTest(unittest.TestCase):
             self.assertNotEqual(changed[index][1], target)
 
             absent = records(variants["missing"].prompt)
-            self.assertEqual([value for _, value in rows], [value for _, value in absent])
-            self.assertEqual(absent[:index] + absent[index + 1:], rows[:index] + rows[index + 1:])
             self.assertNotIn(subject, dict(absent))
             self.assertEqual(variants["missing"].label, "missing")
-        self.assertEqual(positions, {0: 3, 1: 3, 2: 3, 3: 3})
+        self.assertEqual(positions, {0: 4, 1: 4, 2: 4})
+
+    def test_same_archive_requires_query_specific_answers(self):
+        for split in ("calibration", "dev"):
+            cases = subject_groups(split)
+            by_archive = {}
+            subjects_by_family = {}
+            for variants in cases:
+                oracle = variants["oracle"]
+                subject, _ = records(oracle.prompt)[0]
+                subjects_by_family.setdefault(oracle.family, set()).add(subject)
+                for arm in ("distracted", "missing"):
+                    row = variants[arm]
+                    archive = tuple(records(row.prompt))
+                    by_archive.setdefault((row.family, archive), []).append(row)
+                    self.assertIn(f"exact subject {subject}?", row.prompt)
+                    self.assertEqual(dict(archive).get(subject, "missing"), row.label)
+            self.assertEqual(len(by_archive), len(cases))
+            for (family, archive), pair in by_archive.items():
+                self.assertEqual({key for key, _ in archive} & subjects_by_family[family],
+                                 {key for key, _ in archive})
+                self.assertEqual(len({key for key, _ in archive}), 3)
+                self.assertEqual(len({label for _, label in archive}), 3)
+                self.assertEqual(len(pair), 2)
+                self.assertEqual({row.variant for row in pair}, {"distracted", "missing"})
+                self.assertEqual(len({row.label for row in pair}), 2)
+                self.assertNotEqual(pair[0].prompt, pair[1].prompt)
+                self.assertEqual(evidence_baselines(pair[0].prompt),
+                                 evidence_baselines(pair[1].prompt))
 
     def test_exports_are_deterministic_and_separate(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -130,18 +155,21 @@ class FixturesTest(unittest.TestCase):
         cases = subject_groups("dev")[0]
         predictions = evidence_baselines(cases["distracted"].prompt, " paris\n")
         self.assertEqual(predictions, {
-            "first": "zavik", "last": "vomar", "frequency": "vomar",
+            "first": "zavik", "last": "tesim", "frequency": "zavik",
+            "query_blind_key_order": "zavik",
             "always_missing": "missing", "recall_reuse": "paris",
         })
         with contextlib.redirect_stdout(io.StringIO()) as output:
             show_baselines("dev")
         lines = output.getvalue().splitlines()
-        self.assertEqual(len(lines), 36)
+        self.assertEqual(len(lines), 44)
         self.assertIn("missing\talways_missing\t12\t12", lines)
-        self.assertIn("distracted\tfirst\t3\t12", lines)
+        self.assertIn("distracted\tfirst\t4\t12", lines)
         self.assertIn("oracle\tfrequency\t12\t12", lines)
         self.assertIn("position_pair\tfirst\t0\t12", lines)
-        self.assertIn("value_flip_pair\tfirst\t3\t12", lines)
+        self.assertIn("value_flip_pair\tfirst\t4\t12", lines)
+        self.assertIn("same_archive\tquery_blind_ceiling\t12\t24", lines)
+        self.assertIn("position_pair\tquery_blind_key_order\t3\t12", lines)
         self.assertIn("value_flip_pair\trecall_reuse\t0\t12", lines)
 
 
