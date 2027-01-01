@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+example=$(awk '
+    /^```sh$/ { copy = 1; next }
+    copy && /^```$/ { exit }
+    copy { print }
+' experiments/phase2b/protocol.md)
+if [ -z "$example" ]; then
+    echo 'Missing Phase 2B shell example' >&2
+    exit 1
+fi
+if printf '%s\n' "$example" | grep -Eq '/(private/)?(tmp|var/tmp)/'; then
+    echo 'The Phase 2B example must build in a private temporary directory' >&2
+    exit 1
+fi
+output=$(sh -c "$example")
+printf '%s\n' "$output" | grep -Fxq '# mask-plan-v1 method=random layers=1 width=4 percent=25 alignment=1 kept=3 seed=17'
+printf '%s\n' "$output" | grep -Fxq '# mask-plan-v1 method=differential layers=1 width=4 percent=50 alignment=1 kept=2'
+printf '%s\n' "$output" | grep -Fxq "$(printf '0\t1\t2')"
