@@ -132,6 +132,60 @@ class PreflightTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, message):
                 self.prepare(self.request())
 
+    def test_uncached_verification_restores_same_rewound_descriptor(self):
+        checkpoint = Checkpoint.THINKING_2507
+        with patch.object(check.sys, "platform", "darwin"), patch.object(
+            check.fcntl, "fcntl", return_value=0,
+        ) as toggle:
+            with check.verify_checkpoint(checkpoint, self.root, uncached=True) as verified:
+                enable, restore = [call.args for call in toggle.call_args_list]
+                self.assertEqual(enable, (verified.model_file.fileno(), 48, 1))
+                self.assertEqual(restore, (*enable[:2], 0))
+                self.assertEqual(verified.model_file.tell(), 0)
+                self.assertEqual(verified.model_file.read(), self.paths[checkpoint].read_bytes())
+
+    def test_uncached_hash_failure_still_restores_cache(self):
+        checkpoint = Checkpoint.THINKING_2507
+        with patch.object(check.sys, "platform", "darwin"), patch.object(
+            check.fcntl, "fcntl", return_value=0,
+        ) as toggle, patch.object(check.hashlib, "sha256") as digest:
+            def fail_during_hash(_block):
+                self.assertEqual([call.args[-1] for call in toggle.call_args_list], [1])
+                raise OSError("synthetic hash failure")
+
+            digest.return_value.update.side_effect = fail_during_hash
+            with self.assertRaisesRegex(OSError, "synthetic hash failure"):
+                with check.verify_checkpoint(checkpoint, self.root, uncached=True):
+                    self.fail("failed verification yielded a stream")
+            self.assertEqual([call.args[-1] for call in toggle.call_args_list], [1, 0])
+
+    def test_uncached_toggle_errors_fail_closed(self):
+        checkpoint = Checkpoint.THINKING_2507
+        for outcomes, message in (
+            ([1], "disable"),
+            ([OSError("enable error")], "enable error"),
+            ([0, 1], "restore"),
+            ([0, OSError("restore error")], "restore error"),
+        ):
+            with self.subTest(outcomes=outcomes), patch.object(
+                check.sys, "platform", "darwin",
+            ), patch.object(check.fcntl, "fcntl", side_effect=outcomes):
+                with self.assertRaisesRegex(OSError, message):
+                    with check.verify_checkpoint(checkpoint, self.root, uncached=True):
+                        self.fail("cache toggle failure yielded a stream")
+
+    def test_cached_default_and_unsupported_uncached_mode_do_not_toggle(self):
+        checkpoint = Checkpoint.THINKING_2507
+        with patch.object(check.sys, "platform", "linux"), patch.object(
+            check.fcntl, "fcntl",
+        ) as toggle:
+            with check.verify_checkpoint(checkpoint, self.root):
+                pass
+            with self.assertRaisesRegex(RuntimeError, "requires Darwin"):
+                with check.verify_checkpoint(checkpoint, self.root, uncached=True):
+                    self.fail("unsupported mode yielded a stream")
+            toggle.assert_not_called()
+
     def test_locked_path_cannot_be_symlink(self):
         checkpoint = Checkpoint.THINKING_2507
         path = self.paths[checkpoint]

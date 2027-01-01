@@ -7,6 +7,14 @@ returns a token plan without decoding any model tokens.
 
 ## Controls and stop condition
 
+The optional Darwin verification mode uses descriptor-local `F_NOCACHE` for
+the complete SHA-256 read. It restores normal caching on the same descriptor
+before handing the rewound stream to the loader. A cache-control failure stops
+verification. The hypothesis is that this reduces page-cache residency during
+verification. Mocked synthetic controls exercise the descriptor lifecycle and
+failure paths. Actual residency and swap effects require a separate authorized
+physical preflight.
+
 - Verify each locked artifact's exact length and SHA-256 on an open regular file.
   The caller loads the model from that verified stream. Keep the local weights
   directory under the operator's control during verification and loading.
