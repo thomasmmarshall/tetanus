@@ -319,12 +319,7 @@ mod apple {
         }
     }
     pub(super) fn run(options: Options) -> Result<()> {
-        let (file, bytes, _) = crate::inference::verified_qwen().map_err(|e| e.to_string())?;
-        let header = tetanus_gguf::read(io::Cursor::new(&bytes), bytes.len() as u64)
-            .map_err(|e| e.to_string())?;
-        let mut model =
-            MetalSession::new(&bytes, &header, options.context).map_err(|e| e.to_string())?;
-        drop(bytes);
+        let (file, mut model) = MetalSession::open(options.context).map_err(|e| e.to_string())?;
         if model.position() != 0 {
             return Err("expected empty cache".into());
         }

@@ -254,9 +254,23 @@ fn wait_for_benchmark(
 }
 
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+pub(crate) fn qwen_bytes() -> Result<usize, Box<dyn std::error::Error>> {
+    Ok(usize::try_from(find_model("qwen3-1.7b")?.expected_size)?)
+}
+
+#[cfg(all(test, target_os = "macos", target_arch = "aarch64"))]
 pub(crate) fn verified_qwen()
 -> Result<(std::fs::File, Vec<u8>, &'static str), Box<dyn std::error::Error>> {
-    use std::fs::File;
+    let mut bytes = vec![0; qwen_bytes()?];
+    let (file, digest) = read_verified_qwen(&mut bytes)?;
+    Ok((file, bytes, digest))
+}
+
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+pub(crate) fn read_verified_qwen(
+    bytes: &mut [u8],
+) -> Result<(std::fs::File, &'static str), Box<dyn std::error::Error>> {
+    use std::{fs::File, io::Read};
     let invalid = |s: &str| io::Error::new(io::ErrorKind::InvalidData, s.to_string());
     let model = find_model("qwen3-1.7b")?;
     let digest = MODEL_LOCK
@@ -271,14 +285,12 @@ pub(crate) fn verified_qwen()
         .ok_or_else(|| invalid("missing pinned Qwen3 manifest digest"))?;
     let source = File::open(&model.path)?;
     model.check_metadata(source.metadata()?)?;
-    let mut bytes = Vec::new();
-    bytes.try_reserve_exact(usize::try_from(model.expected_size)?)?;
-    io::copy(
-        &mut io::Read::take(&source, model.expected_size + 1),
-        &mut bytes,
-    )?;
     if bytes.len() as u64 != model.expected_size {
-        return Err(invalid("opened file length differs from manifest").into());
+        return Err(invalid("model buffer size mismatch").into());
+    }
+    (&source).read_exact(bytes)?;
+    if (&source).read(&mut [0u8; 1])? != 0 {
+        return Err(invalid("model grew during read").into());
     }
     // CommonCrypto hashes the exact resident buffer without piping the
     // entire checkpoint to a subprocess while memory pressure is high.
@@ -294,7 +306,7 @@ pub(crate) fn verified_qwen()
         return Err(invalid("decoded bytes do not match pinned SHA-256").into());
     }
 
-    Ok((source, bytes, digest))
+    Ok((source, digest))
 }
 
 #[cfg(test)]

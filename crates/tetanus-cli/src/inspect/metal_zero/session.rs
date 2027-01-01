@@ -22,14 +22,26 @@ type Buffer = Retained<ProtocolObject<dyn MTLBuffer>>;
 struct Parameter {
     name: &'static str,
     buffer: Buffer,
+    offset: usize,
     packed: Option<PackedShape>,
     extent: usize,
 }
 impl Parameter {
-    fn new(device: &ProtocolObject<dyn MTLDevice>, weight: &Weight<'_>) -> io::Result<Self> {
+    fn new(image: &Buffer, weight: &Weight<'_>) -> io::Result<Self> {
+        let offset = weight
+            .bytes
+            .as_ptr()
+            .addr()
+            .checked_sub(image.contents().as_ptr().addr())
+            .filter(|&i| {
+                i.checked_add(weight.bytes.len())
+                    .is_some_and(|end| end <= image.length())
+            })
+            .ok_or_else(|| invalid("weight outside verified image"))?;
         Ok(Self {
             name: weight.name,
-            buffer: upload(device, weight.bytes)?,
+            buffer: image.clone(),
+            offset,
             packed: weight.packed,
             extent: weight.bytes.len(),
         })
@@ -38,7 +50,7 @@ impl Parameter {
         NamedBinding {
             name: self.name,
             buffer: &self.buffer,
-            offset: 0,
+            offset: self.offset,
             extent: self.extent,
             packed: self.packed,
         }
@@ -79,7 +91,8 @@ impl Cursor {
 }
 
 pub(crate) struct MetalSession {
-    table: Vec<u8>,
+    table_offset: usize,
+    image: Buffer,
     queue: Retained<ProtocolObject<dyn MTLCommandQueue>>,
     embeddings: PackedEmbeddings,
     blocks: SequencePipelines,
@@ -110,7 +123,29 @@ fn dense<'a>(
 }
 
 impl MetalSession {
-    pub(crate) fn new(file: &[u8], header: &Header, capacity: usize) -> io::Result<Self> {
+    pub(crate) fn open(
+        capacity: usize,
+    ) -> Result<(std::fs::File, Self), Box<dyn std::error::Error>> {
+        let device =
+            MTLCreateSystemDefaultDevice().ok_or_else(|| io::Error::other("no Metal device"))?;
+        let size = crate::inference::qwen_bytes()?;
+        let image = device
+            .newBufferWithLength_options(
+                size,
+                MTLResourceOptions::StorageModeShared
+                    | MTLResourceOptions::HazardTrackingModeTracked,
+            )
+            .ok_or_else(|| io::Error::other("cannot allocate model image"))?;
+        // SAFETY: fresh zeroed shared allocation, unique host access before any GPU submission.
+        let file =
+            unsafe { std::slice::from_raw_parts_mut(image.contents().as_ptr().cast::<u8>(), size) };
+        let (fd, _) = crate::inference::read_verified_qwen(file)?;
+        let header = tetanus_gguf::read(std::io::Cursor::new(&*file), size as u64)?;
+        let session = Self::new(&image, file, &header, capacity)?;
+        Ok((fd, session))
+    }
+
+    fn new(image: &Buffer, file: &[u8], header: &Header, capacity: usize) -> io::Result<Self> {
         let plan = SequencePlan::new(capacity.min(CHUNK), 0, capacity).map_err(invalid)?;
         let weights = Weights::new(file, header)?;
         let descriptor = Descriptor::from_header(header)?;
@@ -123,8 +158,7 @@ impl MetalSession {
         {
             return Err(invalid("invalid embedding table"));
         }
-        let device =
-            MTLCreateSystemDefaultDevice().ok_or_else(|| io::Error::other("no Metal device"))?;
+        let device = image.device();
         let allocate = |size| {
             device
                 .newBufferWithLength_options(
@@ -145,7 +179,7 @@ impl MetalSession {
             layers.push(Layer {
                 parameters: group
                     .iter()
-                    .map(|p| Parameter::new(&device, p))
+                    .map(|p| Parameter::new(image, p))
                     .collect::<io::Result<_>>()?,
                 key: allocate(plan.rope().cache_bytes())?,
                 value: allocate(plan.rope().cache_bytes())?,
@@ -156,8 +190,8 @@ impl MetalSession {
             tetanus_cli::metal_decode::PackedPromptTile::new(&device).map_err(io::Error::other)?,
         );
         Ok(Self {
-            // Keep only the compact embedding rows after the verified source drops.
-            table: table.bytes().to_vec(),
+            table_offset: usize::try_from(table.file_offset()).map_err(invalid)?,
+            image: image.clone(),
             queue: device
                 .newCommandQueue()
                 .ok_or_else(|| io::Error::other("no Metal queue"))?,
@@ -165,8 +199,8 @@ impl MetalSession {
             blocks,
             output: layer_output::OutputPipelines::new(&device).map_err(io::Error::other)?,
             layers,
-            gain: Parameter::new(&device, &weights.final_gain)?,
-            head: Parameter::new(&device, &weights.output_weight)?,
+            gain: Parameter::new(image, &weights.final_gain)?,
+            head: Parameter::new(image, &weights.output_weight)?,
             scratch,
             slot: allocate(CHUNK * ROW)?,
             norm: allocate(H * 4)?,
@@ -219,17 +253,15 @@ impl MetalSession {
         let plan =
             SequencePlan::new(n, self.cursor.position, self.cursor.capacity).map_err(invalid)?;
         for (index, &id) in tokens.iter().enumerate() {
-            let bytes = self
-                .table
-                .as_chunks::<ROW>()
-                .0
-                .get(id as usize)
-                .ok_or_else(|| invalid("missing embedding row"))?;
+            let start = self.table_offset + id as usize * ROW;
+            if start + ROW > self.image.length() {
+                return Err(invalid("embedding outside verified image"));
+            }
             // SAFETY: the verified Q4_K table has ROW payload bytes per row.
             // The prior command retired and index < CHUNK. No GPU access yet.
             unsafe {
                 std::ptr::copy_nonoverlapping(
-                    bytes.as_ptr(),
+                    self.image.contents().as_ptr().cast::<u8>().add(start),
                     self.slot.contents().as_ptr().cast::<u8>().add(index * ROW),
                     ROW,
                 );
@@ -278,7 +310,7 @@ impl MetalSession {
         let ids: Vec<_> = (0..tokens as u32).collect();
         let mut input = &self.scratch["input"];
         let mut residual = &self.scratch["residual"];
-        // SAFETY: each allocation is distinct and tracked. The serial
+        // SAFETY: immutable weights share disjoint checked spans. Mutable buffers are distinct and tracked. The serial
         // encoder consumes each layer's writes before reusing storage.
         // K/V belong to one layer each, with only the committed prefix
         // readable. All buffers remain live through synchronous completion.

@@ -610,3 +610,5 @@ The [native CLI startup check](../experiments/engine/native-chat.md#startup-corr
 [Session handover](handover-2027-01-01.md) · [Matched replay measurements](../experiments/engine/cli-pair/battery.csv)
 
 The [four-token prompt integration](../experiments/engine/cli-pair.md#four-token-prompt-integration) reuses the exact-screened packed kernels for native CLI prefill.
+
+[Shared-image startup](../experiments/engine/native-chat.md#shared-image-startup) removes duplicate weight storage before repeating the tiled CLI smoke.
