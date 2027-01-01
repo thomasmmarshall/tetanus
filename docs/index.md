@@ -607,7 +607,7 @@ The [native CLI startup check](../experiments/engine/native-chat.md#startup-corr
 
 ## 2027-01-01 · Installed chat and battery replay
 
-[Session handover](handover-2027-01-01.md) · [Matched replay measurements](../experiments/engine/cli-pair/battery.csv)
+[Session handover](handover-2027-01-01.md) · [Matched replay measurements](../experiments/engine/cli-pair/battery.csv) · [Four-token tile replay](../experiments/engine/cli-pair/battery-tile.csv)
 
 The [four-token prompt integration](../experiments/engine/cli-pair.md#four-token-prompt-integration) reuses the exact-screened packed kernels for native CLI prefill.
 
