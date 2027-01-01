@@ -76,7 +76,7 @@ A dependency-free Rust CPU reference using invented weights matched the independ
 
 ### Pinned Qwen3-1.7B GGUF
 
-The [GGUF parity protocol](../experiments/qwen3-reference/protocol.md#pinned-qwen3-17b-gguf-parity--2027-01-01) registers an end-to-end scalar Rust check on the manifest-pinned Q4_K_M file. It compares named activations at three depths and all logits with a separate GGML/PyTorch forward, with calibration and held-out development sequences. The [native llama.cpp control](../experiments/qwen3-reference/runtime/protocol.md) compares its own full and cached execution and reports a descriptive logit comparison. All runs are queued on the physical 8 GiB M2.
+On the physical 8 GiB M2, the layerwise Rust reference matched an independent GGML/PyTorch graph across all 28 layers on both registered sequences. Held-out maximum errors were `2.36e-11` for activations and `1.16e-13` for logits. Rust peak RSS was 413.8 MiB with zero system swap-outs. The separate llama.cpp CPU control matched Rust's top choice in all seven positions. [GGUF parity protocol](../experiments/qwen3-reference/protocol.md#pinned-qwen3-17b-gguf-parity--2027-01-01) · [Results](../experiments/qwen3-reference/results.md#pinned-qwen3-17b-gguf--2027-01-01) · [llama.cpp control](../experiments/qwen3-reference/runtime/results.md)
 
 ## 2027-01-01 · Apple bindings build time
 
