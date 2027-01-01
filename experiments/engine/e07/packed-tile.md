@@ -12,4 +12,17 @@ Reuse the serial synthetic packed controls, including both formats and 1, 3, 4, 
 
 Use `cargo test --locked -p tetanus-cli --test packed_metal` for the host preflight. After an exclusive grant, run `cargo test --locked -p tetanus-cli --test packed_metal -- gpu::prompt::tiled_packed_prompt_matches_serial_and_independent_scalar_control --exact --ignored --nocapture`. Require one executed test and all 420 exact logical outputs across both formats, plus sentinel preservation and identical pipeline execution widths.
 
-The physical GPU screen and performance evaluation await separate authorization. The source-level intent is fewer repeated packed weight visits and unpack operations. Cache effects, compiler register pressure and scheduling determine device performance.
+The source-level intent is fewer repeated packed weight visits and unpack operations. Cache effects, compiler register pressure and scheduling determine device performance.
+
+## Physical exact screens · 2027-01-01
+
+On the eight-GPU-core Apple M2 with 8 GB unified memory, macOS 27.3.1 (26C91) and Rust 1.101.0, both registered commands ran one test and passed. Both used the locked default Cargo test profile, runtime MSL 2.4, fast math off and contraction disabled. The [serial command](../e05/serial-prefill.md#reproduction) enabled Metal API validation. The tile command above used its default environment.
+
+| Screen | Revision | Logical outputs | Maximum absolute error |
+|---|---|---:|---:|
+| Serial versus independent FP64 scalar | `05872b0277897e9ff558b848e17f5a989d1911c8` | 420 | 0 |
+| Tile versus same-revision serial and independent FP64 scalar | `f097727013d1499b630c04682bbc159c851c5b2b` | 420 | 0 |
+
+Each screen covers the same 2 × 7 × (1 + 3 + 4 + 5 + 17) logical outputs. The second screen recomputes the serial control in its own build. It checks equal pipeline execution widths per format. Both formats passed every length, including the one-token final groups at lengths 5 and 17. No sentinel, invalid-binding or completion check failed. The first fixture design had exceeded the host exact-sum budget before GPU execution. The retained dyadic gains passed the term and absolute-sum checks in the serial protocol.
+
+These are exact synthetic controls with 768 input columns. They do not establish mixed-magnitude accuracy or performance. The four-token path remains a candidate until matched measurements are available.
