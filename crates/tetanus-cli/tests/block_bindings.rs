@@ -1,7 +1,6 @@
 #[path = "support/synthetic_block.rs"]
 pub mod block;
-#[path = "support/block_bindings.rs"]
-pub mod block_bindings;
+use block::block_bindings;
 
 use block::{BlockFixture, FF, H, KV, STEPS, Step, matrix};
 use block_bindings::{Binding, validate};

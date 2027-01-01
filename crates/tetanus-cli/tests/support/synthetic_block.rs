@@ -4,6 +4,9 @@
 use std::{collections::BTreeMap, ops::Range};
 use tetanus_cli::metal_decode::{PackedFormat, PackedShape};
 
+#[path = "block_bindings.rs"]
+pub mod block_bindings;
+
 #[cfg(target_os = "macos")]
 #[path = "synthetic_block_metal.rs"]
 pub mod metal;
@@ -174,7 +177,19 @@ impl BlockFixture {
         completed.get(span)
     }
 
-    pub fn spans(&self) -> impl Iterator<Item = (&str, Range<usize>)> {
+    pub fn bindings(
+        &self,
+    ) -> impl Iterator<Item = (&'static str, Range<usize>, Option<PackedShape>)> {
+        self.spans().map(|(name, span)| {
+            let packed = STEPS.iter().find_map(|step| match *step {
+                Project(_, weight, _, n, k) if weight == name => Some(matrix(n, k)),
+                _ => None,
+            });
+            (name, span, packed)
+        })
+    }
+
+    pub fn spans(&self) -> impl Iterator<Item = (&'static str, Range<usize>)> {
         self.spans.iter().map(|(&n, s)| (n, s.clone()))
     }
 }
@@ -248,7 +263,7 @@ impl BlockFixture {
             return Err("position-zero rotation");
         }
         // One visible key gives weight one. Compare each head with the
-        // stored value, so even a consistent permutation of pairs fails.
+        // stored value. Permuting both consistently requires an independent V tap.
         let v = &data[self.span("v_cache_f16")];
         let attention = &data[self.span("attention")];
         for (i, output) in attention.as_chunks::<4>().0.iter().enumerate() {
@@ -282,3 +297,17 @@ impl BlockFixture {
         data
     }
 }
+
+/// (CPU tap suffix, GPU view, rows, columns) for block zero. The caller
+/// supplies the block prefix. Both cache views have already widened to F32.
+pub const POSITION_ZERO_TAPS: [(&str, &str, usize, usize); 9] = [
+    ("q_norm", "q_norm", H / D, D),
+    ("k_norm", "k_norm", KV / D, D),
+    ("q_rope", "q_rope", H / D, D),
+    ("k_rope", "k_rope", KV / D, D),
+    ("v", "v", KV / D, D),
+    ("k_cache", "k_cache_f16", KV / D, D),
+    ("v_cache", "v_cache_f16", KV / D, D),
+    ("attention", "attention", H / D, D),
+    ("residual", "residual", 1, H),
+];
