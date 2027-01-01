@@ -58,6 +58,10 @@ Before implementation, expand the search for causal subnetwork extraction, factu
 
 This is project accounting based on existing formats and graph behavior. Novelty remains open.
 
+### Pinned execution reconciliation · 2027-01-01
+
+Searched `GGUF llama.cpp GGUFReader tensor data_offset n_bytes validation literature post training quantization Commodity Hardware` and `github llama.cpp gguf-py GGUFReader data_offset field tensor offsets gguf dump discussion`. The nearest implementations are [GGUFReader](https://github.com/ggml-org/llama.cpp/blob/master/gguf-py/gguf/gguf_reader.py) and [gguf-dump](https://github.com/ggml-org/llama.cpp/blob/master/gguf-py/gguf/scripts/gguf_dump.py). The [offset discussion](https://github.com/ggml-org/llama.cpp/discussions/11737) explains why the data start is derived, and [Small and Fast LLMs on Commodity Hardware](https://bonndoc.ulb.uni-bonn.de/xmlui/bitstream/handle/20.500.11811/13751/2025_LLM_Hardware.pdf) describes byte alignment and quantized blocks. E02 independently checks a complete runtime-oriented report against the existing GGML directory oracle. The search `site:x.com GGUFReader gguf tensor offset verification llama.cpp` surfaced no relevant indexed posts. Direct X was unavailable. No novelty claim is made.
+
 ## Inference systems search · 2027-01-01
 
 | Search terms | Nearest work | Difference to test |

@@ -134,6 +134,7 @@ class Gguf:
     def read_directory(self, ctx, file_size):
         tensors = {}
         data_offset = self.library.gguf_get_data_offset(ctx)
+        self.data_offset = data_offset
         for tensor_id in range(self.library.gguf_get_n_tensors(ctx)):
             name = self.library.gguf_get_tensor_name(ctx, tensor_id).decode()
             cols, rows, dim2, dim3 = self.library.gguf_get_tensor_ne(ctx, tensor_id).contents

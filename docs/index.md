@@ -22,6 +22,8 @@ The [offline schedule and analysis](../experiments/engine/e00/protocol.md) check
 
 [E02 execution inventory](../experiments/engine/layout.md#dense-qwen3-execution-inventory) adds packed strides, physical byte reconciliation and per-step logical reads for dense Qwen3. Hand-counted synthetic tied and untied layouts passed, including independent counts for logits and KV state. No pinned model was opened for the execution report validation.
 
+[Pinned E02 reconciliation protocol](../experiments/engine/e02/protocol.md) freezes an independent GGML directory comparison with synthetic negative controls. Pinned-file reconciliation is pending.
+
 ## 2027-01-01 · Can we remove recall and keep judgement?
 
 **Design entry.** A reasoning core could be a subset of existing weights or a transferable behaviour that a different network learns. Only the first would support a claim of physical extraction. Neither implies that reasoning is independent of all learned knowledge.
