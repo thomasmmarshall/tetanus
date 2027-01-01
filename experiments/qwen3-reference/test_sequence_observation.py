@@ -3,6 +3,7 @@ import io
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -107,6 +108,68 @@ class ObservationTests(unittest.TestCase):
         self.assertEqual(args[4]["tokens"], [0, 42, 42])
         self.assertEqual(kwargs, dict(require_cpu=False, build_timeout=120, worker_timeout=420,
                                       observer=job.observe))
+
+
+class WorkerExitTests(unittest.TestCase):
+    def test_nonzero_exit_overrides_complete_phase_receipt(self):
+        # A failure after the final row need not be visible in the phase schema.
+        # Run a real child through the CLI and launcher with synthetic counters.
+        import host_probe
+        from test_phase_v1 import receipt
+
+        with tempfile.TemporaryDirectory() as directory, contextlib.ExitStack() as stack:
+            root = Path(directory).resolve()
+            output = root / "runs" / "case"
+            header, rows = receipt()
+            worker = root / "worker"
+            worker.write_text(
+                "#!/usr/bin/env python3\n"
+                "import json, os, pathlib\n"
+                f"header = {header!r}\n"
+                "header.update(pid=os.getpid(), commit=os.environ['TETANUS_PHASE_COMMIT'])\n"
+                "path = pathlib.Path(os.environ['TETANUS_PHASE_LOG'])\n"
+                f"rows = {rows!r}\n"
+                "path.write_text(''.join(json.dumps(row) + '\\n' for row in [header, *rows]))\n"
+                "raise SystemExit(17)\n"
+            )
+            worker.chmod(0o700)
+
+            def capture(prefix, command, deadline):
+                if command == host_probe.PRESSURE:
+                    return b"1\n"
+                self.assertEqual(command, host_probe.VM)
+                return b"Mach Virtual Memory Statistics: (page size of 16384 bytes)\nSwapouts: 7.\n"
+
+            mock = stack.enter_context
+            mock(contextlib.redirect_stderr(io.StringIO()))
+            mock(patch.object(sys, "argv", ["sequence_observation", "--released", "--output-dir",
+                                            str(output), "--reference", "trace",
+                                            "--reference-verification", "receipt"]))
+            mock(patch.object(sys, "platform", "darwin"))
+            mock(patch.object(job.all_layers.platform, "machine", return_value="arm64"))
+            mock(patch.object(job.all_layers.platform, "platform", return_value="synthetic"))
+            mock(patch.object(first_token, "ROOT", root))
+            mock(patch.object(subprocess, "check_output", side_effect=lambda command, **kw:
+                              header["commit"] if command[1] == "rev-parse" else ""))
+            mock(patch.object(first_token, "executable", return_value=([], worker, "synthetic")))
+            archives = mock(patch.object(job.layer_sequence_compare, "load_archives")).return_value
+            archives.model, archives.hashes = {}, {}
+            compare = mock(patch.object(job.layer_sequence_compare, "compare"))
+            mock(patch.object(host_probe, "_capture", side_effect=capture))
+
+            with self.assertRaises(SystemExit) as stopped:
+                job.main()
+            self.assertEqual(stopped.exception.code, 1)
+            resources = json.loads((output / "resources.json").read_text())
+            self.assertEqual(resources["worker_exit_status"], 17)
+            terminal = json.loads((output / "host" / "status.json").read_text())
+            self.assertTrue(terminal["terminal"])
+            self.assertIsNone(terminal["error"])
+            header["pid"] = resources["worker_pid"]
+            self.assertEqual(len(rows), 23)
+            self.assertEqual(job.phase_v1.validate((output / "phases.jsonl").read_bytes()), (header, rows))
+            compare.assert_not_called()
+            self.assertFalse((output / "comparison.json").exists())
 
 
 class CheckoutTests(unittest.TestCase):
