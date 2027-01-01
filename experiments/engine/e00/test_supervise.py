@@ -1,17 +1,32 @@
 import json
+import os
+import signal
+import subprocess
+import sys
+import time
 from pathlib import Path
 import tempfile
 import unittest
 
 import calibrate
 from collect import contract
-from supervise import run_series
+from supervise import ADAPTER, KNOWN_BUILDS, replay, run_series
 
 
 class Stub:
     def __init__(self, mode=None):
         self.mode = mode
         self.arms = []
+        manifest = replay.read_json(replay.MANIFEST)
+        build = manifest["llama_cpp"]
+        self.provenance = dict(
+            build=build["build"], revision=build["revision"], source_revision=next(iter(KNOWN_BUILDS)),
+            adapter_sha256="a" * 64, clang="synthetic Clang",
+            model_bytes=manifest["model"]["bytes"], model_sha256=manifest["model"]["sha256"],
+            argv=["clang", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-I", "/fake/include",
+                  "-fobjc-arc", "-framework", "Foundation", str(ADAPTER.with_suffix(".m")),
+                  "/fake/libllama.dylib", "-o", "/fake/adapter"],
+        )
         self.contracts = {name: json.dumps(contract(name)) for name in ("pp512", "tg128")}
 
     def __call__(self, argv, log):
@@ -23,6 +38,12 @@ class Stub:
         log.write_text("synthetic launcher diagnostic\n")
         if arm == 1 and self.mode == "exit":
             return 3
+        if not (arm == 1 and self.mode == "missing provenance"):
+            record = dict(self.provenance)
+            if arm == 1 and isinstance(self.mode, tuple):
+                key, value = self.mode
+                record[key] = value
+            (folder / "provenance.json").write_text(json.dumps(record))
         with (folder / "requests.jsonl").open("x") as timings, (
             folder / "environment.jsonl"
         ).open("x") as environment:
@@ -61,7 +82,12 @@ class Supervisor(unittest.TestCase):
             self.assertTrue(result["tg128"]["ready"])
 
     def test_failure_preserves_evidence_and_never_launches_next_arm(self):
-        for mode, error in [("exit", ValueError), ("counter", ValueError), ("receipt", FileNotFoundError)]:
+        for mode, error in [
+            ("exit", ValueError), ("counter", ValueError), ("receipt", FileNotFoundError),
+            ("missing provenance", FileNotFoundError), (("model_sha256", "bad"), ValueError),
+            (("source_revision", "bad"), ValueError), (("adapter_sha256", "bad"), ValueError),
+            (("argv", ["clang"]), ValueError),
+        ]:
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary) / "new"
                 stub = Stub(mode)
@@ -73,6 +99,51 @@ class Supervisor(unittest.TestCase):
                 state = [json.loads(line)["state"] for line in (root / "arms.jsonl").read_text().splitlines()]
                 self.assertEqual(state, ["started", "validated", "started", "failed"])
                 self.assertFalse((root / "calibration.csv").exists())
+
+    def test_sigterm_reaps_real_synthetic_child_and_logs_failure(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            root = base / "series"
+            fake = base / "fake.py"
+            fake.write_text(
+                "import os, sys, time\nfrom pathlib import Path\n"
+                "folder = Path(sys.argv[1]); folder.mkdir()\n"
+                "(folder / 'pid').write_text(str(os.getpid()))\n"
+                "time.sleep(60)\n"
+            )
+            script = (
+                "import sys\nfrom pathlib import Path\n"
+                f"sys.path.insert(0, {str(Path(__file__).resolve().parent)!r})\n"
+                "import supervise\n"
+                f"supervise.ADAPTER = Path({str(fake)!r})\n"
+                f"supervise.run_series(Path({str(root)!r}), Path('unused.gguf'), {{}})\n"
+            )
+            with subprocess.Popen([sys.executable, "-B", "-c", script], stderr=subprocess.DEVNULL) as parent:
+                pid = None
+                try:
+                    deadline = time.monotonic() + 10
+                    while pid is None and time.monotonic() < deadline:
+                        marker = next(root.glob("*/pid"), None)
+                        if marker and marker.read_text().strip():
+                            pid = int(marker.read_text())
+                        else:
+                            time.sleep(0.02)
+                    self.assertIsNotNone(pid, "synthetic child never started")
+                    parent.send_signal(signal.SIGTERM)
+                    self.assertNotEqual(parent.wait(timeout=5), 0)
+                    with self.assertRaises(ProcessLookupError):
+                        os.kill(pid, 0)
+                    states = [json.loads(line) for line in (root / "arms.jsonl").read_text().splitlines()]
+                    self.assertEqual([row["state"] for row in states], ["started", "failed"])
+                    self.assertIn("SIGTERM", states[-1]["error"])
+                finally:
+                    if parent.poll() is None:
+                        parent.kill()
+                    if pid is not None:
+                        try:
+                            os.killpg(pid, signal.SIGKILL)
+                        except ProcessLookupError:
+                            pass
 
 
 if __name__ == "__main__":
