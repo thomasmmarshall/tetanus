@@ -64,7 +64,7 @@ Put Cargo's binary directory (usually `$HOME/.cargo/bin`) on your `PATH` if need
 
 Use ↑/↓ and Enter to choose llama.cpp, then select a downloaded model. The custom Tetanus engine is planned. Press Esc or q to exit either picker. Inside chat, use llama.cpp's `/exit` command. The launcher uses the model's chat template in offline mode with a 4,096-token context and dedicated reasoning mode disabled for direct replies. For pinned models of 8 GB or more, it asks before starting CPU-only chat with memory-mapped weights. The picker checks file sizes against the manifest. Run `scripts/models verify` to check the file hashes.
 
-Chat streams replies and highlights Markdown headings, list and quote markers, and code blocks. Markdown characters and code indentation stay available when you copy the reply. Set `NO_COLOR=1` for plain text or `TETANUS_CHAT_NATIVE=1` for llama.cpp's own terminal UI with advanced line editing and completion. The default chat display uses basic terminal input.
+Chat streams replies and highlights headings, lists, quotes, task boxes, emphasis, bold, strikethrough, inline code, Markdown links and table pipes. Fenced code gets lightweight keyword and string highlighting. Links are visual only. Tables retain their original spacing. A pending span or code line can wait until the newline or roughly 1 KiB. Formatting can stop at those boundaries. Markdown characters and code indentation stay available when you copy the reply. Set `NO_COLOR=1` for plain text or `TETANUS_CHAT_NATIVE=1` for llama.cpp's own terminal UI with advanced line editing and completion. The default chat display uses basic terminal input.
 
 ## Phase 1 commands
 
