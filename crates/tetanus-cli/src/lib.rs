@@ -1,1 +1,4 @@
+//! Primitives for the experimental inference engine.
+
 pub mod metal_attention;
+pub mod metal_decode;
