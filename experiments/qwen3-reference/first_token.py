@@ -10,7 +10,7 @@ import os
 import subprocess
 import sys
 
-from run_gguf import ACTIVATION_WIDTHS, VOCAB, registered_trace, swap_snapshot
+from run_gguf import ACTIVATION_WIDTHS, VOCAB, swap_snapshot, validate_registered_trace
 
 ROOT = Path(__file__).resolve().parents[2]
 MODEL_ID = "qwen3-1.7b"
@@ -32,13 +32,21 @@ def pin():
 
 
 def reference_rows(trace_path, verification_path, expected):
-    verification = json.loads(verification_path.read_text())
+    verification_bytes = verification_path.read_bytes()
+    verification = json.loads(verification_bytes)
     model = {key: expected[key] for key in ("repo", "revision", "filename", "sha256")}
     if verification.get("verified_model") != model or not isinstance(verification.get("torch"), str):
         raise ValueError("independent reference verification does not match the model pin")
-    trace = registered_trace(trace_path, "calibration")
-    return {name: (trace["logits"] if name == "logits" else trace["activations"][name])[0]
-            for name in WIDTHS}
+    trace_bytes = trace_path.read_bytes()
+    trace = validate_registered_trace(json.loads(trace_bytes), "calibration", trace_path.name)
+    rows = {}
+    for name, width in WIDTHS.items():
+        matrix = trace["logits"] if name == "logits" else trace["activations"][name]
+        rows[name] = checked_row(name, matrix[:1], width)
+    return rows, {
+        "reference_sha256": hashlib.sha256(trace_bytes).hexdigest(),
+        "reference_verification_sha256": hashlib.sha256(verification_bytes).hexdigest(),
+    }
 
 
 def validated_rows(trace, expected):
@@ -159,7 +167,9 @@ def main():
         parser.error("output must be a new directory beneath this checkout's ignored runs/")
     try:
         expected = pin()
-        reference = reference_rows(args.reference, args.reference_verification, expected) if args.reference else None
+        reference, reference_hashes = None, {}
+        if args.reference:
+            reference, reference_hashes = reference_rows(args.reference, args.reference_verification, expected)
         output.mkdir(parents=True)
         command, binary, digest = executable(output)
         provenance = {
@@ -169,9 +179,7 @@ def main():
             "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
             "working_tree": subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True),
         }
-        if reference:
-            provenance["reference_sha256"] = file_sha256(args.reference)
-            provenance["reference_verification_sha256"] = file_sha256(args.reference_verification)
+        provenance.update(reference_hashes)
         (output / "provenance.json").write_text(json.dumps(provenance, indent=2) + "\n")
         trace = output / "candidate.json"
         env = {**os.environ, "TETANUS_FIRST_TOKEN_RELEASE": "1", "TETANUS_FIRST_TOKEN_TRACE": str(trace)}

@@ -106,8 +106,10 @@ TETANUS_MODELS_DIR="$model_directory" python3 -B experiments/qwen3-reference/fir
 ```
 
 The archived F64 calibration trace and verification receipt are optional and
-must be supplied together. The harness checks registered calibration trace
-coverage and model provenance before comparing row zero. Differences only
+must come from the same oracle run and be supplied together. The harness checks
+registered calibration trace coverage, model provenance and finite numeric row
+zero before building or launching the worker. Its receipt hashes describe the
+exact bytes parsed from both archive files. Differences only
 localize disagreement. The candidate uses F32 arithmetic and F16 value-cache
 rounding, so the existing F64 numerical gate does not apply and parity is
 reported as `Unchecked`. Keep all raw artifacts local. No model run is recorded
