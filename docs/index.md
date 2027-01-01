@@ -173,6 +173,8 @@ The [synthetic activation readback oracle](../experiments/engine/forward/activat
 
 The [offline one-token fixture](../experiments/engine/synthetic-block.md) combines a serial Metal encoding helper with independent CPU values for nine taps. Host controls cover Q4_K coordinates, named Q4_K and Q6_K bindings, grouping, cache rounding and tap diagnostics. On M2 all 30 spans matched byte-for-byte across placements. The independent K cache comparison differed and remains Unchecked.
 
+The [three-position layer layout](../experiments/engine/forward/layer-layout.md) reserves stable cache bases, selected taps and full logits for 28 layers. Host tests check lifetimes and guarded writes across four partitions with tracing off and on.
+
 ## 2027-01-01 · Qwen3 residual and SwiGLU
 
 [Pointwise Metal protocol](../experiments/engine/pointwise.md) covers residual addition and the gated product for the first forward pass. All 14,434 residual sums matched their rounded references on the M2. The gated product preserved a small nonzero result with a large multiplier. General numerical acceptance remains open.
