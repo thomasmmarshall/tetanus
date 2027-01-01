@@ -103,8 +103,8 @@ def diagnostics(arms):
     return result
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def capture(description, test, env_prefix, case, compare):
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--released", action="store_true", required=True)
     parser.add_argument("--output-dir", required=True, type=Path)
     args = parser.parse_args()
@@ -118,29 +118,33 @@ def main():
         expected = pin()
         output.mkdir(parents=True)
         build_command, binary, digest = executable(output)
-        command = [str(binary), "--exact", TEST, "--ignored"]
+        command = [str(binary), "--exact", test, "--ignored"]
         provenance = {
             "model": expected, "cpu_precision": "f32-f16-value",
-            "metal_precision": "f32-f16-value", "block": 0, "token": 0,
-            "position": 0, "warmups": 0, "build_command": build_command,
+            "metal_precision": "f32-f16-value", "block": 0, **case, "warmups": 0, "build_command": build_command,
             "command": command, "binary_sha256": digest, "host": platform.platform(),
             "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
             "working_tree": subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True),
         }
         (output / "provenance.json").write_text(json.dumps(provenance, indent=2) + "\n")
         trace = output / "trace.json"
-        env = {**os.environ, "TETANUS_BLOCK_ZERO_RELEASE": "1", "TETANUS_BLOCK_ZERO_TRACE": str(trace)}
+        env = {**os.environ, f"{env_prefix}_RELEASE": "1", f"{env_prefix}_TRACE": str(trace)}
         observed_run(command, output, env)
         trace_bytes = trace.read_bytes()
-        arms = validated_taps(json.loads(trace_bytes, object_pairs_hook=unique_object))
+        trace_data = json.loads(trace_bytes, object_pairs_hook=unique_object)
         summary = {
             "parity": "Unchecked", "trace_sha256": hashlib.sha256(trace_bytes).hexdigest(),
-            "diagnostics": diagnostics(arms),
+            "diagnostics": compare(trace_data),
         }
         (output / "comparison.json").write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n")
         print("Captured pinned CPU and Metal block-zero taps. Numerical parity: Unchecked.")
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"Block-zero capture stopped. Local output: {output}.\n{error}\n")
+
+
+def main():
+    capture(__doc__, TEST, "TETANUS_BLOCK_ZERO", {"token": 0, "position": 0},
+            lambda data: diagnostics(validated_taps(data)))
 
 
 if __name__ == "__main__":

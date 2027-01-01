@@ -10,6 +10,10 @@ The [synthetic byte ledger](../experiments/engine/forward/activation-bytes.md) c
 
 The [pinned weight adapter](../crates/tetanus-cli/src/inspect/metal_zero/layers.rs) borrows one embedding row, 28 ordered layer groups, final gain and explicit output projection under the [Qwen3 protocol](../experiments/qwen3-reference/protocol.md). Synthetic tests check role order and reject tied output and invalid gains. No inference or transfer measurement.
 
+## 2027-01-01 · First-position archive replay
+
+The [offline comparison helper](../experiments/qwen3-reference/layer-compare.md) checks two archived controls before comparing three residuals, final normalization and full logits. Synthetic checks only. No model run or parity decision.
+
 ## 2027-01-01 · Joined first block
 
 [Joined CPU and Metal first block](../experiments/qwen3-reference/joined-zero.md) completed nine pinned M2 diagnostics. Two V cache differences reached four attention coordinates. Parity remains Unchecked.
@@ -19,6 +23,10 @@ The [pinned weight adapter](../crates/tetanus-cli/src/inspect/metal_zero/layers.
 Hypothesis. Listing required entries once keeps Git process count independent of the number of required files. In the [synthetic hook fixture](../scripts/test-pre-commit), compare a clean alternate index and an ignored staged deletion of a late required input on the parent and candidate. Count Git ls-files processes, including the separate untracked scan. Require two on success and one on missing input. Stop on a changed diagnostic, acceptance mismatch or excess count. Preserve the per-file cases. No timing, model, seed or hardware measurement.
 
 With Git 2.54.0 (Apple Git-157) on arm64 macOS, Git Trace2 command events on the 70-path list at `cc40546` gave 71 clean and 70 late-missing invocations before batching, then 2 and 1. The late missing path was `experiments/qwen3-reference/test_run_gguf.py`. Run `scripts/test-pre-commit` to check both counts and the failure paths. The fixture keeps traces only in its disposable directory.
+
+## 2027-01-01 · Combined-tree CI incident
+
+[Combined-tree checks](combined-main-ci.md) trace an Apple lint failure that passed through separate PR checks. The procedure covers known interacting PRs in an isolated checkout and records the remaining base-update race.
 
 ## 2027-01-01 · Precision at equal total bytes
 
@@ -194,6 +202,10 @@ A dependency-free Rust CPU reference using invented weights matched the independ
 ### Pinned Qwen3-1.7B GGUF
 
 On the physical 8 GiB M2, the layerwise Rust reference matched an independent GGML/PyTorch graph across all 28 layers on both registered sequences. Held-out maximum errors were `2.36e-11` for activations and `1.16e-13` for logits. Rust peak RSS was 413.8 MiB with zero system swap-outs. The separate llama.cpp CPU control matched Rust's top choice in all seven positions. [GGUF parity protocol](../experiments/qwen3-reference/protocol.md#pinned-qwen3-17b-gguf-parity--2027-01-01) · [Results](../experiments/qwen3-reference/results.md#pinned-qwen3-17b-gguf--2027-01-01) · [llama.cpp control](../experiments/qwen3-reference/runtime/results.md)
+
+## 2027-01-01 · Pinned Qwen3 sequence supervisor
+
+The [three-token supervisor](../experiments/qwen3-reference/block_sequence.py) checks four partitions of `[0, 42, 42]` for exact F32 agreement within each arm and verifies K/V cache rounding. It reports nine CPU versus Metal diagnostics per position as Unchecked. Only synthetic validator tests have run for this implementation. Worker integration and physical results are pending.
 
 ## 2027-01-01 · E04 offline parity controls
 
@@ -397,6 +409,10 @@ Compare free and grammar-constrained decoding, independently add policy-neutral 
 The optional Darwin verification mode bypasses read caching during the checkpoint hash and restores it before native loading. Synthetic controls cover descriptor continuity and failure handling. Physical memory effects are unmeasured. [Prior work](prior-art.md#darwin-checkpoint-verification-cache-control--2027-01-01)
 
 The [preflight protocol](../experiments/002/preflight/protocol.md) checks both fixed-mode checkpoint identities, native single-user prompt boundaries, exact final choice paths and context reserves. Synthetic controls exercise rejection paths. Native preflight is pending. [Prior work](prior-art.md#fixed-mode-checkpoint-and-token-preflight--2027-01-01)
+
+## 2027-01-01 · Study 002 development token inventory
+
+The [vocabulary-only inventory](../experiments/002/inventory.md) checks exact native rendered lengths across the complete 324-cell development roster. Its 1024 and 1536 capacity comparisons include each arm’s full generation reserve. Synthetic checks pass. Native lengths are pending. [Prior work](prior-art.md#exact-development-token-inventory--2027-01-01)
 
 ## 2027-01-01 · Study 002 output reservation
 
