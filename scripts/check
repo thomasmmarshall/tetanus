@@ -31,6 +31,12 @@ python3 -B experiments/002/test_outcomes.py
 python3 -B experiments/002/test_dispatch.py
 python3 -B experiments/002/test_development.py
 python3 -B experiments/002/harness/test_matched.py
+(
+    output_tmp=$(mktemp -d)
+    trap 'rm -rf "$output_tmp"' EXIT
+    cc -std=c11 -Wall -Wextra -Werror experiments/002/live/test_output.c -o "$output_tmp/output"
+    "$output_tmp/output"
+)
 PYTHONPATH=experiments/002 python3 -B -m live.test_adapter
 python3 -B experiments/002/preflight/test_check.py
 python3 -B experiments/engine/e02/test_reconcile.py

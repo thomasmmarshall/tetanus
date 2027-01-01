@@ -354,6 +354,10 @@ Compare free and grammar-constrained decoding, independently add policy-neutral 
 
 The [preflight protocol](../experiments/002/preflight/protocol.md) checks both fixed-mode checkpoint identities, native single-user prompt boundaries, exact final choice paths and context reserves. Synthetic controls exercise rejection paths. Native preflight is pending. [Prior work](prior-art.md#fixed-mode-checkpoint-and-token-preflight--2027-01-01)
 
+## 2027-01-01 · Study 002 output reservation
+
+[Single-output amendment](../experiments/002/output-reserve.md) limits reserved output rows to the one full-vocabulary row requested per batch. A C fixture checks all 512 possible chunk widths. Physical memory impact remains unknown.
+
 ## 2027-01-01 · Study 002 matched Qwen3 harness
 
 The [offline harness protocol](../experiments/002/harness/protocol.md) pairs development prompts, answer constraints and final budgets across checkpoint-appropriate templates. The synthetic fixtures cover cap transitions, context exhaustion during forced closure, incomplete answers, artifact identity and fail-closed receipts. No model execution or model-quality results. [Prior work](prior-art.md#matched-qwen3-reasoning-budget-harness--2027-01-01)
