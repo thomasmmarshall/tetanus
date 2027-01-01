@@ -3,7 +3,7 @@ use tetanus_gguf::Tensor;
 use tetanus_reference::{Config, LayerWeights, Model, Weights};
 
 const HIDDEN: usize = 256;
-const VOCAB: usize = 3;
+const VOCAB: usize = 43;
 const INTERMEDIATE: usize = 5;
 const EPSILON: f64 = 0.5;
 
@@ -332,4 +332,62 @@ fn block_zero_reports_independent_value_and_position_zero_taps() {
         ]
     );
     assert_eq!(block_residual, &residual);
+}
+
+#[test]
+fn sequence_preserves_prefix_and_matches_explicit_f64_causal_attention() {
+    let (file, header) = fixture();
+    let taps = sequence(&file, &header, &[3]).unwrap();
+    for chunks in [&[1, 1, 1][..], &[1, 2], &[2, 1]] {
+        let streamed = sequence(&file, &header, chunks).unwrap();
+        assert_eq!(streamed, taps);
+    }
+    for chunks in [&[][..], &[0, 3], &[1], &[usize::MAX, 4]] {
+        assert!(sequence(&file, &header, chunks).is_err());
+    }
+    for ((name, data), (first_name, first)) in taps.iter().zip(block_zero(&file, &header).unwrap())
+    {
+        assert_eq!(*name, first_name);
+        assert_eq!(data.len(), 3 * first.len());
+        assert_eq!(data[..first.len()], first);
+    }
+    // The synthetic model has two channels per head and two queries per KV head.
+    let get = |name| &taps.iter().find(|(n, _)| *n == name).unwrap().1;
+    for (norm, rotated, width) in [("q_norm", "q_rope", 8), ("k_norm", "k_rope", 4)] {
+        for t in 1..3 {
+            let (s, c) = (t as f64).sin_cos();
+            for offset in (t * width..(t + 1) * width).step_by(2) {
+                let a = f64::from(get(norm)[offset]);
+                let b = f64::from(get(norm)[offset + 1]);
+                close(
+                    &get(rotated)[offset..offset + 2],
+                    &[a * c - b * s, b * c + a * s],
+                    rotated,
+                );
+            }
+        }
+    }
+    for (input, stored) in [("k_rope", "k_cache"), ("v", "v_cache")] {
+        assert_eq!(widen(&cache(get(input)).unwrap()).unwrap(), *get(stored));
+    }
+    let mut expected = Vec::new();
+    for t in 0..3 {
+        for h in 0..4 {
+            let q = &get("q_rope")[8 * t + 2 * h..][..2];
+            let mut weighted = [0.; 2];
+            let mut total = 0.;
+            for pos in 0..=t {
+                let start = 4 * pos + 2 * (h / 2);
+                let k = &get("k_cache")[start..][..2];
+                let dot = f64::from(q[0]) * f64::from(k[0]) + f64::from(q[1]) * f64::from(k[1]);
+                let weight = (dot / 2_f64.sqrt()).exp();
+                total += weight;
+                for (i, sum) in weighted.iter_mut().enumerate() {
+                    *sum += weight * f64::from(get("v_cache")[start + i]);
+                }
+            }
+            expected.extend(weighted.map(|x| x / total));
+        }
+    }
+    close(get("attention"), &expected, "attention");
 }
