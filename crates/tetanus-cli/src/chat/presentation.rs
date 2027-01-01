@@ -1,6 +1,8 @@
 use std::ffi::OsStr;
 use std::io::{self, Read, Write};
 
+mod inline;
+
 const RESET: &str = "\x1b[0m";
 const TURN_TIMINGS: &str = "[ Prompt: ";
 
@@ -44,6 +46,11 @@ pub(super) fn stream(mut input: impl Read, mut output: impl Write, styled: bool)
             if start < end {
                 renderer.write("�", styled, &mut output)?;
             }
+            let mut tail = String::new();
+            renderer
+                .line
+                .finish(renderer.style.unwrap_or(Style::Plain), &mut tail, &mut "");
+            output.write_all(tail.as_bytes())?;
             output.write_all(renderer.prefix.as_bytes())?;
             return output.flush();
         }
@@ -75,6 +82,7 @@ impl Style {
 #[derive(Default)]
 struct Renderer {
     prefix: String,
+    line: inline::Line,
     style: Option<Style>,
     fence: Option<Fence>,
     fence_line: Option<FenceLine>,
@@ -117,6 +125,11 @@ impl Renderer {
                 continue;
             }
             if character == '\n' {
+                self.line.finish(
+                    self.style.unwrap_or(Style::Plain),
+                    &mut rendered,
+                    &mut active_style,
+                );
                 set_style(&mut rendered, &mut active_style, "");
                 rendered.push_str(&self.prefix);
                 rendered.push(character);
@@ -139,15 +152,24 @@ impl Renderer {
                 if let Some(line) = &mut self.fence_line {
                     line.push(character);
                 }
-                set_style(&mut rendered, &mut active_style, style.ansi());
-                rendered.push(character);
+                self.line.push(
+                    character.encode_utf8(&mut [0; 4]),
+                    style,
+                    &mut rendered,
+                    &mut active_style,
+                );
                 continue;
             }
 
             self.prefix.push(character);
             if let Some(style) = self.classify_prefix() {
-                set_style(&mut rendered, &mut active_style, style.ansi());
-                rendered.push_str(&self.prefix);
+                if matches!(style, Style::Marker) {
+                    set_style(&mut rendered, &mut active_style, style.ansi());
+                    rendered.push_str(&self.prefix);
+                } else {
+                    self.line
+                        .push(&self.prefix, style, &mut rendered, &mut active_style);
+                }
                 // The terminal echoes the user's input separately from stdout.
                 // llama-cli can start a reply immediately after its "> " prompt
                 // in the pipe. Quotes can contain Markdown block markers too.
@@ -265,7 +287,7 @@ mod tests {
         assert!(styled.contains("\x1b[1;33m- \x1b[0mBullet"));
         assert!(styled.contains("\x1b[1;33m12. \x1b[0mOrdered"));
         assert!(styled.contains("\x1b[1;33m> \x1b[0mQuote"));
-        assert!(styled.contains("\x1b[36m    let x = 1;\x1b[0m"));
+        assert!(styled.contains("\x1b[1;33mlet\x1b[0m"));
         assert!(styled.contains("\x1b[36m# Code\x1b[0m"));
         assert_eq!(
             styled
@@ -334,7 +356,7 @@ mod tests {
         assert_eq!(reads, 4);
     }
 
-    struct TestReader<F>(F);
+    pub(super) struct TestReader<F>(pub(super) F);
 
     impl<F: FnMut(&mut [u8]) -> io::Result<usize>> Read for TestReader<F> {
         fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
@@ -360,5 +382,68 @@ mod tests {
         assert!(!use_style(Some(OsStr::new("1")), Some(OsStr::new("xterm"))));
         assert!(!use_style(None, Some(OsStr::new("dumb"))));
         assert!(!use_style(None, None));
+    }
+}
+
+#[cfg(test)]
+mod mixed_tests {
+    use super::*;
+
+    fn display(input: impl Read, styled: bool) -> String {
+        let mut output = Vec::new();
+        stream(input, &mut output, styled).unwrap();
+        String::from_utf8(output).unwrap()
+    }
+
+    #[test]
+    fn mixed_reply_survives_single_byte_reads_and_eof() {
+        let source = "> ## **Résumé**\n- [x] _done_ ~~old~~ [docs](https://example.org)\n| Key | Value |\n|:---|---:|\n| `a|b` | **42** |\n```python\ndef greet():\n    return \"🎉\"\n```\n**last**";
+        let mut bytes = source.as_bytes();
+        let split = tests::TestReader(|out: &mut [u8]| bytes.read(&mut out[..1]));
+        let result = display(split, true);
+        for span in [
+            "\x1b[1m**Résumé**",
+            "\x1b[1;33m[x]",
+            "\x1b[3m_done_",
+            "\x1b[9m~~old~~",
+            "\x1b[4;34m[docs](https://example.org)",
+            "\x1b[1;33m|:---|---:|",
+            "\x1b[32m`a|b`",
+            "\x1b[1;33mdef",
+            "\x1b[32m\"🎉\"",
+            "\x1b[1m**last**",
+        ] {
+            assert!(result.contains(span), "{span:?} missing in {result:?}");
+        }
+        let mut visible = result;
+        while let Some(i) = visible.find("\x1b[") {
+            let end = i + visible[i..].find('m').unwrap();
+            visible.replace_range(i..=end, "");
+        }
+        assert_eq!(visible, source);
+        assert_eq!(display(source.as_bytes(), false), source);
+    }
+
+    #[test]
+    fn literals_unclosed_spans_and_escapes_stay_inert() {
+        let source = "\\*literal\\* snake_case **unfinished\n[bad\x1b]52;copy\x07\n`**raw**`";
+        assert_eq!(
+            display(source.as_bytes(), true),
+            "\\*literal\\* snake_case **unfinished\n[bad]52;copy\n\x1b[32m`**raw**`\x1b[0m"
+        );
+    }
+
+    #[test]
+    fn bounded_lookahead_and_resumption() {
+        let mut renderer = Renderer::default();
+        let mut output = Vec::new();
+        renderer
+            .write("**hello** live ", true, &mut output)
+            .unwrap();
+        assert!(output.ends_with(b" live "));
+        renderer
+            .write(&format!("[{}", "é".repeat(600)), true, &mut output)
+            .unwrap();
+        assert!(output.len() >= 1024);
     }
 }

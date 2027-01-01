@@ -116,3 +116,9 @@ Planning only. Start with Qwen3 1.7B and distinguish runtime gains, physical wei
 ### E08 · Scratch memory across GPU completion boundaries
 
 The [synthetic protocol](../experiments/engine/e08/protocol.md) compares dedicated offsets with reuse after the last scheduled and pending GPU accesses. The planner charges conversion copies and KV capacity before allocating scratch. Six host correctness tests passed. Planning time and physical memory use remain unmeasured.
+
+## 2027-01-01 · Inline terminal Markdown
+
+Hypothesis: bounded line parsing can style mixed LLM output without altering copied source or stalling the prompt. Compare synthetic UTF-8 replies in styled and plain modes, including one-byte reads. Require byte equality after removing renderer escapes, expected style spans, prompt visibility before the next read and bounded pending text. Stop on any mismatch. No model, seed, calibration or performance measurement. [Search](prior-art.md#inline-terminal-markdown--2027-01-01)
+
+All ten renderer tests passed on Apple M2 with the locked debug test profile, including a one-byte mixed reply, EOF without newline, literal delimiters and bounded lookahead. Plain mode retained the source. No inference run.
