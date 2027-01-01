@@ -669,6 +669,20 @@ Searched “FlashInfer fused RoPE quantize append KV cache pre quantization rota
 
 Searched `site:arxiv.org numerical precision reproducibility LLM inference logits`, `site:github.com/ggml-org/llama.cpp/discussions logits compare GPU CPU` and `site:x.com compare logits CPU Metal reproducibility llama.cpp`. [Reproducible reasoning](https://arxiv.org/abs/2506.09501) examines numerical sensitivity to inference configuration. [llama.cpp issue 28211](https://github.com/ggml-org/llama.cpp/issues/28211) reports backend-dependent logit errors with longer prompts. Here we retain the first position only and verify archived residuals and logits against a pinned receipt before comparing a candidate. Indexed X search yielded no relevant post. Direct X search unavailable. Novelty remains open.
 
+## Three-position Metal feedback · 2027-01-01
+
+Searched `site:github.com ggml llama.cpp examples simple llama_sampler_sample llama_batch_get_one token loop`,
+`site:arxiv.org autoregressive decode KV cache next token generation attention PagedAttention`,
+`site:github.com ggml llama.cpp discussions greedy token decode cache`
+and `site:x.com autoregressive Metal KV cache token decode llama.cpp`.
+[llama.cpp's simple example](https://github.com/ggml-org/llama.cpp/blob/master/examples/simple/simple.cpp)
+feeds the chosen token back to the decoder.
+[PagedAttention](https://arxiv.org/abs/2309.06180) manages KV storage for
+autoregressive serving. This small diagnostic keeps a fixed three-position
+arena and replaces one shared Q4_K row only after command completion and
+prefix, cache and guard checks. Indexed X yielded no direct result and
+native search was unavailable. Novelty is open.
+
 ## E10 all-layer binding provenance · 2027-01-01
 
 Searched `ggml Metal tensor buffer offset view arena alias lifetime layer cache per layer llama.cpp retrieval github neural network memory planning`, `TVM tensor alias storage planning lifetime buffer management static memory planner neural networks USMP arxiv`, `ggml metal ggml_metal_get_buffer_id tensor view offset ggml-metal-ops github` and `site:x.com llama.cpp Metal KV cache swapped layer buffer offset`. [GGML Metal's binding code](https://github.com/ggml-org/ggml/blob/master/src/ggml-metal/ggml-metal-ops.cpp) selects backing buffer and view offset. A [llama.cpp discussion](https://github.com/ggml-org/llama.cpp/issues/5623) illustrates why the backing buffer alone cannot identify a tensor. [TVM's unified static memory planning](https://github.com/apache/tvm-rfcs/blob/main/rfcs/0009_Unified_Static_Memory_Planning.md) addresses allocation and lifetimes. This control checks caller-assembled bindings against the existing fixed layout's layer and chunk after ordinary sequence validation. Indexed X returned no usable match. Native X was unavailable. Novelty remains open.

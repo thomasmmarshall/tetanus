@@ -27,6 +27,13 @@ mod layer_schema;
 #[path = "../../../tests/support/output_bindings.rs"]
 mod output_bindings;
 
+#[path = "../../../tests/support/rollout_embedding.rs"]
+mod rollout_embedding;
+#[path = "../../../tests/support/rollout_feedback.rs"]
+mod rollout_feedback;
+#[path = "../../../tests/support/rollout_logits.rs"]
+mod rollout_logits;
+
 const RETAINED: [&str; 6] = ["q_norm", "k_norm", "q_rope", "k_rope", "v", "attention"];
 const GUARD: u8 = 0xa5;
 const POISON: u8 = 0xff;
@@ -235,13 +242,13 @@ impl MetalObservation {
 
 type Sample<'a> = &'a mut dyn FnMut(&'static str, Option<usize>) -> io::Result<()>;
 
-fn execute(
+fn execute<'a>(
     observer: &MetalObservation,
     sample: Sample<'_>,
     weights: &Weights<'_>,
     embedding: Embedding<'_>,
     plans: &[(SequencePlan, LayerLayout)],
-    mut on_complete: impl FnMut(&LayerLayout, SequencePlan, &[u8]) -> io::Result<()>,
+    mut on_complete: impl FnMut(&LayerLayout, SequencePlan, &[u8]) -> io::Result<Option<&'a [u8]>>,
 ) -> io::Result<Buffer> {
     let (_, first) = plans
         .first()
@@ -381,9 +388,34 @@ fn execute(
         let data = unsafe {
             std::slice::from_raw_parts(arena.contents().as_ptr().cast::<u8>(), arena.length())
         };
-        on_complete(layout, plan, data)
+        if let Some(row) = on_complete(layout, plan, data)? {
+            let payload = embedding.shape.weight_span();
+            if payload > embedding_buffer.length() {
+                return Err(invalid("short embedding buffer"));
+            }
+            // SAFETY: the previous command completed, the next has not been
+            // created, and this private shared buffer is disjoint from the
+            // borrowed checkpoint row and the arena. Only its initialized
+            // payload is borrowed, exclusively until this replacement ends.
+            let slot = unsafe {
+                std::slice::from_raw_parts_mut(
+                    embedding_buffer.contents().as_ptr().cast::<u8>(),
+                    payload,
+                )
+            };
+            replace_slot(slot, row, plan.positions().end, embedding.ids.len())?;
+        }
+        Ok(())
     })?;
     Ok(arena)
+}
+
+fn replace_slot(slot: &mut [u8], row: &[u8], end: usize, steps: usize) -> io::Result<()> {
+    if row.len() != slot.len() || end >= steps {
+        return Err(invalid("invalid embedding replacement"));
+    }
+    slot.copy_from_slice(row);
+    Ok(())
 }
 
 fn execute_chunks<T>(
@@ -424,7 +456,7 @@ pub(in crate::inspect) fn run(file: &[u8], header: &Header) -> io::Result<Rows> 
         &[(plan, layout)],
         |layout, _, data| {
             rows = readback(layout, data)?;
-            Ok(())
+            Ok(None)
         },
     )?;
     Ok(rows)
@@ -450,7 +482,89 @@ pub(in crate::inspect) fn run_sequence_observed(
     header: &Header,
     chunks: &[usize],
     observer: &MetalObservation,
+    sample: impl FnMut(&'static str, Option<usize>) -> io::Result<()>,
+) -> io::Result<Rows> {
+    let weights = Weights::new(file, header)?;
+    let descriptor = Descriptor::from_header(header)?;
+    let table = PackedView::from_tensor(file, &header.tensors[descriptor.embedding])?;
+    let (rows, shape) = embedding_rows(table)?;
+    let embedding = Embedding {
+        rows: &rows,
+        shape,
+        ids: &EMBEDDING_IDS,
+    };
+
+    checked_sequence(&weights, embedding, chunks, observer, sample, |_, _, _| {
+        Ok(None)
+    })
+}
+
+/// The caller verifies the checkpoint and supplies selection policy. Only the
+/// first two selections become inputs. There is no fourth command.
+#[allow(dead_code)] // The supervised worker is wired separately.
+pub(in crate::inspect) fn run_rollout_observed(
+    file: &[u8],
+    header: &Header,
+    observer: &MetalObservation,
+    sample: impl FnMut(&'static str, Option<usize>) -> io::Result<()>,
+    mut select: impl FnMut(usize, &[f32]) -> io::Result<u32>,
+) -> io::Result<Rows> {
+    let weights = Weights::new(file, header)?;
+    let descriptor = Descriptor::from_header(header)?;
+    let table = PackedView::from_tensor(file, &header.tensors[descriptor.embedding])?;
+    let mut feedback = rollout_feedback::Feedback::new();
+    let seed = rollout_embedding::token_row(table, feedback.input(0)?)?;
+    let embedding = Embedding {
+        rows: &[seed],
+        shape: weights
+            .embedding
+            .packed
+            .ok_or_else(|| invalid("missing embedding shape"))?,
+        // Each command decodes slot zero. The slot's contents change only
+        // after guard checks on the preceding single-token command.
+        ids: &[0; 3],
+    };
+    let rows = checked_sequence(
+        &weights,
+        embedding,
+        &[1, 1, 1],
+        observer,
+        sample,
+        |layout, plan, data| {
+            let position = plan.positions().start;
+            let logits =
+                rollout_logits::logits(data, layout.logits(), layout.full_logits(), position)?;
+            advance(&mut feedback, position, logits, &mut select, |id| {
+                rollout_embedding::token_row(table, id)
+            })
+        },
+    )?;
+    feedback.finish()?;
+    Ok(rows)
+}
+
+fn advance<'a>(
+    feedback: &mut rollout_feedback::Feedback,
+    position: usize,
+    logits: &[f32],
+    select: &mut impl FnMut(usize, &[f32]) -> io::Result<u32>,
+    gather: impl FnOnce(u32) -> io::Result<&'a [u8]>,
+) -> io::Result<Option<&'a [u8]>> {
+    feedback.input(position)?;
+    feedback.selected(position, select(position, logits)?)?;
+    if position == 2 {
+        return Ok(None);
+    }
+    gather(feedback.input(position + 1)?).map(Some)
+}
+
+fn checked_sequence<'a>(
+    weights: &Weights<'_>,
+    embedding: Embedding<'_>,
+    chunks: &[usize],
+    observer: &MetalObservation,
     mut sample: impl FnMut(&'static str, Option<usize>) -> io::Result<()>,
+    mut after_checks: impl FnMut(&LayerLayout, SequencePlan, &[u8]) -> io::Result<Option<&'a [u8]>>,
 ) -> io::Result<Rows> {
     layer_readback::validate_partition(chunks).map_err(invalid)?;
     let mut start = 0;
@@ -463,37 +577,18 @@ pub(in crate::inspect) fn run_sequence_observed(
     let (_, final_layout) = plans
         .last()
         .ok_or_else(|| invalid("empty layer schedule"))?;
-    let weights = Weights::new(file, header)?;
-    let descriptor = Descriptor::from_header(header)?;
-    let table = PackedView::from_tensor(file, &header.tensors[descriptor.embedding])?;
-    let (rows, shape) = embedding_rows(table)?;
-    let embedding = Embedding {
-        rows: &rows,
-        shape,
-        ids: &EMBEDDING_IDS,
-    };
-
     let mut saved: Option<Vec<u8>> = None;
     let arena = with_release(&mut sample, |sample| {
         execute(
             observer,
             sample,
-            &weights,
+            weights,
             embedding,
             &plans,
             |layout, plan, data| {
-                let positions = plan.positions();
-                if let Some(prefix) = saved.take() {
-                    layer_integrity::verify_prefix(layout, positions.start, data, &prefix)
-                        .map_err(invalid)?;
-                }
-                layer_integrity::check_chunk(layout, plan, data).map_err(invalid)?;
-                if positions.end < 3 {
-                    saved = Some(
-                        layer_integrity::snapshot(layout, positions.end, data).map_err(invalid)?,
-                    );
-                }
-                Ok(())
+                validate_then(layout, plan, data, &mut saved, || {
+                    after_checks(layout, plan, data)
+                })
             },
         )
     })?;
@@ -505,6 +600,26 @@ pub(in crate::inspect) fn run_sequence_observed(
     layer_readback::read_rows(final_layout, data).map_err(invalid)
 }
 
+/// No caller decision or next embedding read until this position and
+/// every previously committed position have passed their checks.
+fn validate_then<T>(
+    layout: &LayerLayout,
+    plan: SequencePlan,
+    data: &[u8],
+    saved: &mut Option<Vec<u8>>,
+    next: impl FnOnce() -> io::Result<T>,
+) -> io::Result<T> {
+    let positions = plan.positions();
+    if let Some(prefix) = saved.take() {
+        layer_integrity::verify_prefix(layout, positions.start, data, &prefix).map_err(invalid)?;
+    }
+    layer_integrity::check_chunk(layout, plan, data).map_err(invalid)?;
+    if positions.end < 3 {
+        *saved = Some(layer_integrity::snapshot(layout, positions.end, data).map_err(invalid)?);
+    }
+    next()
+}
+
 /// Only the arena escapes execution. Local immutable handles have dropped,
 /// but Metal or autorelease queues may still retain resources.
 fn with_release<T>(
@@ -514,6 +629,85 @@ fn with_release<T>(
     let arena = dispatch(sample)?;
     sample("released", None)?;
     Ok(arena)
+}
+
+#[test]
+fn replacement_overwrites_only_one_complete_row_before_the_terminal_step() {
+    let mut storage = [0xa5; 1154];
+    for end in 1..=2 {
+        let next = [end as u8; 1152];
+        replace_slot(&mut storage[1..1153], &next, end, 3).unwrap();
+        assert_eq!(&storage[1..1153], &next);
+        assert_eq!([storage[0], storage[1153]], [0xa5; 2]);
+    }
+    let before = storage;
+    assert!(replace_slot(&mut storage[1..1153], &[0; 1151], 1, 3).is_err());
+    assert!(replace_slot(&mut storage[1..1153], &[0; 1152], 3, 3).is_err());
+    assert_eq!(storage, before);
+}
+
+#[test]
+fn corrupted_guard_or_retained_prefix_prevents_selection() {
+    let plan = SequencePlan::new(1, 0, 3).unwrap();
+    let layout = LayerLayout::new(plan, true).unwrap();
+    let mut data = initial_arena(&layout);
+    let guard = layout.guards()[0].start;
+    data[guard] ^= 1;
+    let never = || -> io::Result<()> { panic!("selection before integrity checks") };
+    let err = validate_then(&layout, plan, &data, &mut None, never).unwrap_err();
+    assert!(err.to_string().contains("arena guard"));
+    data[guard] ^= 1;
+    let mut saved = Some(layer_integrity::snapshot(&layout, 1, &data).unwrap());
+    data[layout.logits().start] ^= 1;
+    let plan = SequencePlan::new(1, 1, 3).unwrap();
+    let second = LayerLayout::new(plan, true).unwrap();
+    let err = validate_then(&second, plan, &data, &mut saved, never).unwrap_err();
+    assert!(err.to_string().contains("logits"), "{err}");
+}
+
+#[test]
+fn only_nonterminal_selections_gather_and_failures_stop() {
+    let mut state = rollout_feedback::Feedback::new();
+    let mut chosen = Vec::new();
+    let mut select = |p: usize, row: &[f32]| {
+        chosen.push(p);
+        Ok(row[0] as u32)
+    };
+    let mut gathered = Vec::new();
+    let source = [5u8, 6, 7];
+    for (p, id) in [2usize, 1, 0].into_iter().enumerate() {
+        let next = advance(&mut state, p, &[id as f32], &mut select, |id| {
+            gathered.push(id);
+            Ok(&source[id as usize..][..1])
+        })
+        .unwrap();
+        assert_eq!(next, (p != 2).then_some(&source[id..][..1]));
+    }
+    state.finish().unwrap();
+    assert_eq!(chosen, [0, 1, 2]);
+    assert_eq!(gathered, [2, 1]);
+    for result in [Err(io::Error::other("selection failed")), Ok(VOCAB as u32)] {
+        let mut state = rollout_feedback::Feedback::new();
+        let mut result = Some(result);
+        assert!(
+            advance(
+                &mut state,
+                0,
+                &[0.],
+                &mut |_, _| result.take().unwrap(),
+                |_| panic!("unexpected gather")
+            )
+            .is_err()
+        );
+    }
+    let mut state = rollout_feedback::Feedback::new();
+    assert!(
+        advance(&mut state, 0, &[0.], &mut |_, _| Ok(1), |_| Err(
+            io::Error::other("gather failed")
+        ))
+        .is_err()
+    );
+    assert!(state.finish().is_err());
 }
 
 #[test]
