@@ -2,6 +2,10 @@
 
 [Prior work](prior-art.md) · [Study 001](../experiments/001/protocol.md) · [Engine plan](engine.md) · [Ternary core](../experiments/engine/ternary.md)
 
+## 2027-01-01 · E10 sequence allocation phases
+
+The [three-position sequence ledger](../experiments/engine/forward/all-layer-sequence-bytes.md) reconciles all four partitions. A two-position prefix snapshot carries 1,584,128 bytes. Explicit live payload peaks at 2,388,446,576 bytes in the partitions that snapshot two positions. Allowing immutable storage to survive through final readback raises the conservative bound to 2,388,783,984 bytes.
+
 ## 2027-01-01 · Study 002 mapped views
 
 [File-backed map accounting](../experiments/002/map-accounting.md) separates logical views, covered file offsets, page-rounded spans and independent copies. The rounded historical totals give a conditional overlap bound and cannot establish residency. Synthetic controls passed.
