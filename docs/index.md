@@ -2,6 +2,12 @@
 
 [Prior work](prior-art.md) · [Study 001](../experiments/001/protocol.md) · [Engine plan](engine.md) · [Ternary core](../experiments/engine/ternary.md)
 
+## 2027-01-01 · Pre-commit index lookups
+
+Hypothesis. Listing required entries once keeps Git process count independent of the number of required files. In the [synthetic hook fixture](../scripts/test-pre-commit), compare a clean alternate index and an ignored staged deletion of a late required input on the parent and candidate. Count Git ls-files processes, including the separate untracked scan. Require two on success and one on missing input. Stop on a changed diagnostic, acceptance mismatch or excess count. Preserve the per-file cases. No timing, model, seed or hardware measurement.
+
+With Git 2.54.0 (Apple Git-157) on arm64 macOS, Git Trace2 command events on the 70-path list at `cc40546` gave 71 clean and 70 late-missing invocations before batching, then 2 and 1. The late missing path was `experiments/qwen3-reference/test_run_gguf.py`. Run `scripts/test-pre-commit` to check both counts and the failure paths. The fixture keeps traces only in its disposable directory.
+
 ## 2027-01-01 · Precision at equal total bytes
 
 [Protocol and results](../experiments/engine/budget/protocol.md). With the header, bitmap, scales, code tails and row alignment charged, mixed two-/four-bit precision won four of 12 synthetic comparisons against fixed three-bit, lost four and tied four. Six mixed allocations occupied the full budget without fill. The concentrated family flipped from a loss at width 128 to wins at widths 129 and 255.
