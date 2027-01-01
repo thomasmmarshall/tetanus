@@ -1,5 +1,9 @@
 # Prior work · 2027-01-01
 
+## Identical-control calibration · 2027-01-01
+
+Searched `Kalibera Jones rigorous benchmarking bootstrap execution time`, `site:github.com benchmark paired bootstrap interleaving google benchmark`, `site:news.ycombinator.com benchmarking noise running benchmarks` and `site:x.com benchmarking noise interleaving paired benchmarks`. [Kalibera and Jones](https://evaluate.inf.usi.ch/node/364.html) discuss repeated executions and uncertainty. [Google Benchmark](https://github.com/google/benchmark/blob/main/docs/random_interleaving.md) interleaves repetitions. [Public discussion](https://news.ycombinator.com/item?id=49967427) describes round-robin controls under changing load. E00 applies balanced paired orders and a two-sided noise screen to fixed replay workloads with per-request swap flags. No relevant indexed X result surfaced. Native X was unavailable. Novelty remains open.
+
 ## Checkout launcher · 2027-01-01
 
 Searched `site:doc.rust-lang.org cargo run current working directory freshness build`, `site:github.com/rust-lang/cargo cargo build freshness mtime`, `site:arxiv.org incremental builds source freshness build systems` and `site:x.com cargo run Rust rebuild wrapper`. [Cargo run](https://doc.rust-lang.org/cargo/commands/cargo-run.html) combines building and running. [Cargo discussion](https://github.com/rust-lang/cargo/issues/9971) covers timestamp limitations. [LaForge](https://arxiv.org/abs/2108.12469) studies incremental builds. Here we reuse Cargo from a trusted checkout while executing the binary in the caller's directory. No relevant indexed X result surfaced and native X was unavailable. Novelty remains open.
