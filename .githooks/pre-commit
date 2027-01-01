@@ -7,6 +7,7 @@ set -- .github/workflows/codex-reviews.yml .githooks/pre-commit .githooks/pre-pu
     scripts/tetanus scripts/test-launcher \
     scripts/test-report scripts/test_codex_review_gate.py \
     experiments/001/citation_adapter.py experiments/001/test_citation_adapter.py \
+    experiments/002/development.py experiments/002/test_development.py \
     experiments/001/citation_runner.py experiments/001/test_citation_runner.py \
     experiments/001/citation.py experiments/001/test_citation.py \
     experiments/001/diagnostics.py experiments/001/diagnostics_report.py experiments/001/test_diagnostics.py \
@@ -50,7 +51,7 @@ for input do
 done
 set -- "$@" .gitignore .githooks crates scripts experiments/001 experiments/002/harness experiments/phase2b experiments/baseline/m2 \
     experiments/engine/e17_cost.rs experiments/engine/e17-cost.tsv
-set -- "$@" experiments/002/deduction
+set -- "$@" experiments/002
 untracked=$(git ls-files --others --exclude-standard -- "$@")
 # A staged deletion can leave an ignored file on disk. Check deletions separately.
 retained=$(
