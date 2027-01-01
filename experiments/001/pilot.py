@@ -73,9 +73,10 @@ def server_env(key):
 
 
 @contextlib.contextmanager
-def server(name):
+def server(name, *, verified=None):
     rows = Path("experiments/baseline-models.lock").read_text().splitlines()
-    _, _, _, _, size, digest = next(line.split() for line in rows if line.split()[0] == name)
+    entry = next(tuple(line.split()) for line in rows if line.split()[0] == name)
+    _, _, _, _, size, digest = entry
     path = Path(os.getenv("TETANUS_MODELS_DIR", "models")) / (name + ".gguf")
     if int(size) >= 8_000_000_000 or path.stat().st_size != int(size):
         raise ValueError("unexpected or oversized model")
@@ -85,6 +86,8 @@ def server(name):
             h.update(chunk)
     if h.hexdigest() != digest:
         raise ValueError("manifest mismatch")
+    if verified is not None:
+        verified(entry)
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
