@@ -295,6 +295,10 @@ The [single-token supervisor](../experiments/qwen3-reference/all_layers.py) veri
 
 The [observation supervisor](../experiments/qwen3-reference/sequence_observation.py) monitors pressure and system swap from baseline through teardown, flags any increase and checks the phase log against the worker before comparing outputs. This implementation covers synthetic controls only. The historical zero-swap failure stands. No physical observation or acceptance result is recorded here.
 
+## 2027-01-01 · Three-step greedy rollout supervisor
+
+The [rollout supervisor](../experiments/qwen3-reference/greedy_rollout.py) verifies the frozen F64 prefix chain before dispatch. It recomputes each winner from the stored Metal F32 logits, breaking ties by lowest token ID. A disagreement with the worker or oracle stops comparison. Five numerical comparisons per position remain Unchecked. Synthetic tests only, with physical execution pending.
+
 ## 2027-01-01 · Three-token all-layer supervisor
 
 The [Metal sequence supervisor](../experiments/qwen3-reference/layer_sequence.py) verifies the archived F64 calibration trace and receipt before dispatching one worker for `[0, 42, 42]`. The four schedules must agree within Metal. Comparisons against the three reference positions remain Unchecked. The [integrated worker protocol](../experiments/qwen3-reference/full-sequence.md) stopped before comparison after a 72.25 MiB increase in system swap-outs. The worker exited 0 and the supervisor exited 1.

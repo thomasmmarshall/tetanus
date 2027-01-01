@@ -45,9 +45,9 @@ def load_archives(reference_path, verification_path):
     return Archives(model, hashes, {name: matrices[name] for name in WIDTHS})
 
 
-def _partition(label, trace, model):
+def _partition(label, trace, model, tokens=TOKENS):
     keys = {"tokens", "precision", "model_sha256", "activations", "logits"}
-    if (not isinstance(trace, dict) or trace.keys() != keys or trace["tokens"] != list(TOKENS)
+    if (not isinstance(trace, dict) or trace.keys() != keys or trace["tokens"] != list(tokens)
             or any(type(t) is not int for t in trace["tokens"])
             or trace["precision"] != PRECISION or trace["model_sha256"] != model["sha256"]):
         raise ValueError(f"{label}: unexpected sequence metadata")
@@ -57,7 +57,7 @@ def _partition(label, trace, model):
     matrices = dict(activations, logits=trace["logits"])
     for name, width in WIDTHS.items():
         rows = matrices[name]
-        if not isinstance(rows, list) or len(rows) != len(TOKENS):
+        if not isinstance(rows, list) or len(rows) != len(tokens):
             raise ValueError(f"{label}.{name}: wrong row count")
         for i, row in enumerate(rows):
             yield name, i, f32_row(row, width, f"{label}.{name}[{i}]")

@@ -18,7 +18,7 @@ from swap_monitor import Monitor
 TEST = "inspect::joined_zero::observed_layer_sequence"
 
 
-def observe(command, output, env, commit, timeout):
+def observe(command, output, env, commit, timeout, *, validate_phases=None):
     phases = output / "phases.jsonl"
     env = dict(env, TETANUS_PHASE_LOG=str(phases), TETANUS_PHASE_COMMIT=commit)
     deadline = time.monotonic_ns() + timeout * 1_000_000_000
@@ -50,7 +50,7 @@ def observe(command, output, env, commit, timeout):
             finally:
                 probe.finish()
             check_stop()
-            header, rows = phase_v1.validate(phases.read_bytes())
+            header, rows = (validate_phases or phase_v1.validate)(phases.read_bytes())
             if (header["commit"] != commit or header["pid"] != resources["worker_pid"]
                     or header["page_bytes"] != probe.page_bytes or header["pool"] is not False):
                 raise ValueError("phase header differs from the observed worker")

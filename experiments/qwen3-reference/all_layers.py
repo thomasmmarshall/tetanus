@@ -25,14 +25,18 @@ def clean_commit(root):
 
 
 def capture(description, test, env_prefix, comparator, case, *, require_cpu,
-            build_timeout=None, worker_timeout=None, observer=None):
+            build_timeout=None, worker_timeout=None, observer=None, frozen_receipt=False):
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--released", action="store_true", required=True)
     parser.add_argument("--output-dir", required=True, type=Path)
     if require_cpu:
         parser.add_argument("--cpu", required=True, type=Path)
-    parser.add_argument("--reference", required=True, type=Path)
-    parser.add_argument("--reference-verification", required=True, type=Path)
+    if frozen_receipt:
+        parser.add_argument("--receipt", required=True, type=Path)
+        parser.add_argument("--receipt-sha256", required=True)
+    else:
+        parser.add_argument("--reference", required=True, type=Path)
+        parser.add_argument("--reference-verification", required=True, type=Path)
     args = parser.parse_args()
     if sys.platform != "darwin" or platform.machine() != "arm64":
         parser.error("requires a physical Apple Silicon Mac")
@@ -45,7 +49,8 @@ def capture(description, test, env_prefix, comparator, case, *, require_cpu,
         # Verify the archived controls before building. Keep the same parsed
         # rows for comparison after worker completion.
         initial = clean_commit(root) if observer is not None else None
-        paths = [args.reference, args.reference_verification]
+        paths = ([args.receipt, args.receipt_sha256] if frozen_receipt
+                 else [args.reference, args.reference_verification])
         if require_cpu:
             paths.insert(0, args.cpu)
         archives = comparator.load_archives(*paths)
@@ -66,6 +71,8 @@ def capture(description, test, env_prefix, comparator, case, *, require_cpu,
         (output / "provenance.json").write_text(json.dumps(provenance, indent=2) + "\n")
         metal = output / "metal.json"
         env = {**os.environ, f"{env_prefix}_RELEASE": "1", f"{env_prefix}_TRACE": str(metal)}
+        if frozen_receipt:
+            env[f"{env_prefix}_EXPECTED"] = ",".join(map(str, archives.expected))
         if observer is None:
             first_token.observed_run(command, output, env, timeout=worker_timeout)
         else:
