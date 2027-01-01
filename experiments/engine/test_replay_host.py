@@ -86,7 +86,7 @@ class ReplayTests(unittest.TestCase):
         self.pair("finish", 2 * S, 3)
         self.status(first="rejected")
         r = self.run_replay(worker="stopped")
-        self.assertEqual(r["first_host_stop"]["rule"], "critical-pressure")
+        self.assertEqual(r["first_host_stop"]["observed_rule"], "critical-pressure")
         self.assertTrue(r["terminal"]["counter_decreased"])
         self.assertEqual(r["swap_bytes"], 6 * PAGE)
 
@@ -113,7 +113,7 @@ class ReplayTests(unittest.TestCase):
         self.pair("finish", 3 * S, 64 * PAGES_PER_MIB + 1)
         self.status(first="limit")
         r = self.run_replay(mode="research")
-        self.assertEqual(r["first_host_stop"]["rule"], "research-swap")
+        self.assertEqual(r["first_host_stop"]["observed_rule"], "research-swap")
         self.assertEqual(r["terminal"]["swap_bytes"], 64 * 2**20 + PAGE)
 
     def test_hard_swap_window_anchor(self):
@@ -122,7 +122,7 @@ class ReplayTests(unittest.TestCase):
             self.pair("forced", time * S, mib * PAGES_PER_MIB)
         self.pair("finish", 13 * S + 5, 228 * PAGES_PER_MIB, error="window")
         self.status(first="window", final="window")
-        self.assertEqual(self.run_replay()["first_host_stop"]["rule"], "window-swap")
+        self.assertEqual(self.run_replay()["first_host_stop"]["observed_rule"], "window-swap")
 
     def test_warning_and_probe_deadline_boundaries(self):
         self.pair("start", 0)
@@ -130,10 +130,35 @@ class ReplayTests(unittest.TestCase):
         self.pair("forced", 4 * S - 1, pressure=2)
         self.pair("finish", 4 * S + 5, pressure=2, duration=0, error="warning")
         self.status(first="warning", final="warning")
-        self.assertEqual(self.run_replay()["first_host_stop"]["rule"], "sustained-warning")
+        self.assertEqual(self.run_replay()["first_host_stop"]["observed_rule"], "sustained-warning")
         row = dict(self.rows[-1], completed_ns=self.rows[-1]["started_ns"] + 2 * S)
         self.write("000004-finish.json", json.dumps(row))
-        self.assertEqual(self.run_replay()["first_host_stop"]["rule"], "probe-deadline")
+        self.assertEqual(self.run_replay()["first_host_stop"]["observed_rule"], "probe-deadline")
+
+    def test_known_stop_reason_requires_matching_evidence(self):
+        self.pair("start", 0)
+        self.pair("finish", S, pressure=4, error="job deadline reached")
+        self.status(first="job deadline reached", final="job deadline reached")
+        unverified = self.run_replay(worker="stopped")
+        self.assertEqual(unverified["first_host_stop"]["recorded_rule"], "job-deadline")
+        self.assertEqual(unverified["first_host_stop"]["observed_rule"], "critical-pressure")
+        self.assertTrue(unverified["first_host_stop"]["deadline_unverified"])
+        checked = self.run_replay(worker="stopped", deadline=10 * S)
+        self.assertEqual(checked["reason"], "recorded-stop-contradiction")
+
+    def test_latched_terminal_probe_must_still_respect_pair_deadline(self):
+        self.pair("start", 0)
+        self.pair("forced", S, pressure=4, error="critical memory pressure")
+        self.pair("finish", 2 * S, duration=2 * S)
+        self.status(first="critical memory pressure")
+        checked = self.run_replay(worker="stopped")
+        self.assertEqual(checked["reason"], "unrecorded-probe-deadline")
+        row = dict(self.rows[-1], error="host probe deadline reached")
+        self.write("000003-finish.json", json.dumps(row))
+        self.status(first="critical memory pressure", final="host probe deadline reached")
+        checked = self.run_replay(worker="stopped")
+        self.assertEqual(checked["first_host_stop"]["recorded_rule"], "critical-pressure")
+        self.assertEqual(checked["terminal"]["observed_rule"], "probe-deadline")
 
     def test_early_poll_and_incomplete_success_claim(self):
         self.pair("start", 0)

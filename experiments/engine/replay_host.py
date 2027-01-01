@@ -137,6 +137,44 @@ def rule(row, history, mode, deadline):
     return None
 
 
+def recorded_rule(reason):
+    exact = {
+        "host probe deadline reached": "probe-deadline",
+        "job deadline reached": "job-deadline",
+        "swap telemetry sample gap exceeded 3 seconds": "sample-gap",
+        "critical memory pressure": "critical-pressure",
+        "baseline memory pressure must be normal": "baseline-pressure",
+        "duplicate swap sample timestamp": "duplicate-observation",
+        "system page size changed": "page-size-change",
+        "absolute swap-out counter decreased": "counter-reset",
+        "warning memory pressure sustained for 3 seconds": "sustained-warning",
+    }
+    if reason in exact:
+        return exact[reason]
+    if reason is not None:
+        for pattern, code in (
+            (r"runaway swap: [0-9]+ bytes in the trailing window", "window-swap"),
+            (r"runaway swap: [0-9]+ cumulative bytes", "cumulative-swap"),
+            (r"research swap limit reached: [0-9]+ bytes", "research-swap"),
+            (r"performance requires zero additional swap: [0-9]+ bytes", "performance-swap"),
+        ):
+            if re.fullmatch(pattern, reason):
+                return code
+    return None
+
+
+def stop_evidence(sample, reason, observed, *, independent_deadline):
+    recorded = recorded_rule(reason)
+    unverified_deadline = recorded == "job-deadline" and not independent_deadline
+    if sample is None:
+        code = "unverified-status-only-stop"
+    else:
+        code = recorded if recorded == observed and recorded is not None else "unverified-recorded-stop"
+    return {"sample": sample, "rule": code, "recorded_rule": recorded,
+            "observed_rule": None if sample is None else observed,
+            "deadline_unverified": unverified_deadline}
+
+
 def inventory(directory):
     rows = []
     captures = set()
@@ -208,14 +246,19 @@ def replay(directory, mode, job_status, deadline):
         status_only = (edge == "finish" and first is None and status is not None
                        and status["error"] is not None and status["error"] != explicit)
         if status_only:
-            first = {"sample": None, "rule": "unverified-status-only-stop"}
             first_text = status["error"]
+            first = stop_evidence(None, first_text, None, independent_deadline=deadline is not None)
         require(first is None or edge == "finish", "activity-after-stop")
         inferred = rule(row, history, mode, deadline) if ACCEPTANCE <= row.keys() else None
+        if inferred == "probe-deadline":
+            require(explicit is not None, "unrecorded-probe-deadline")
+            require(recorded_rule(explicit) in (None, inferred), "recorded-stop-contradiction")
         if first is None:
             require(inferred is None or explicit is not None, "unrecorded-observed-stop")
             if explicit is not None:
-                first = {"sample": index, "rule": inferred or "unverified-recorded-stop"}
+                first = stop_evidence(index, explicit, inferred, independent_deadline=deadline is not None)
+                if ACCEPTANCE <= row.keys() and first["recorded_rule"] and not first["deadline_unverified"]:
+                    require(first["recorded_rule"] == inferred, "recorded-stop-contradiction")
                 first_text = explicit
             else:
                 history.append(row)
@@ -224,7 +267,7 @@ def replay(directory, mode, job_status, deadline):
             counter = (row["page_bytes"], row["swapouts_pages"]) if COUNTER <= row.keys() else None
             size_changed = bool(counter and last_counter and counter[0] != last_counter[0])
             reset = bool(counter and last_counter and not size_changed and counter[1] < last_counter[1])
-            terminal = {"sample": index, "error_recorded": explicit is not None,
+            terminal = {"sample": index, "error_recorded": explicit is not None, "recorded_rule": recorded_rule(explicit),
                         "swap_bytes": maximum, "observed_rule": inferred,
                         "critical_pressure": row.get("pressure_level") == 4,
                         "page_size_changed": size_changed, "counter_decreased": reset}
@@ -235,8 +278,8 @@ def replay(directory, mode, job_status, deadline):
     status_matches = status is not None and status["samples"] == len(entries)
     if status_matches:
         if first is None and status["error"] is not None and terminal is None:
-            first = {"sample": None, "rule": "unverified-status-only-stop"}
             first_text = status["error"]
+            first = stop_evidence(None, first_text, None, independent_deadline=deadline is not None)
         require(status["terminal"] == (terminal is not None)
                 and status["error"] == first_text and status["terminal_error"] == terminal_text
                 and status["page_bytes"] == (baseline[0] if baseline else None)
