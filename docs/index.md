@@ -637,3 +637,5 @@ The [four-token prompt integration](../experiments/engine/cli-pair.md#four-token
 [Gate and up fusion](../experiments/engine/cli-pair/ratchet.md#4-gate-and-up-fusion)
 
 [Load-time weight interleave](../experiments/engine/cli-pair/ratchet.md#5-load-time-weight-interleave)
+
+[Final 1,024-position battery comparison](handover-2027-01-01.md#latest-matched-replay) · [Raw pairs](../experiments/engine/cli-pair/release.csv)
