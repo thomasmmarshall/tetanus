@@ -133,6 +133,8 @@ The Rust planner consumes aggregate scores and returns one ordered keep list per
 
 [Citation telemetry](../experiments/001/citation-telemetry.md) checks the verified manifest entry and execution controls. Synthetic tests cover zero and increasing swap counts, counter failures and aborted runs. No inference or memory measurement.
 
+The [integrated runner](../experiments/001/citation-runner.md) completed the 56 scripted episodes offline and stopped on an injected backend failure. No model run has been released.
+
 The [citation episode adapter](../experiments/001/citation_adapter.py) reuses the pilot turn loop and starts a fresh Rust tool session per episode. Offline checks compare raw replies, tool isolation and budget failures with scripted backends. No model or performance measurements.
 
 ## 2027-01-01 · Streaming terminal Markdown
