@@ -77,3 +77,43 @@ all malformed partitions were rejected before attempting to open a checkpoint.
 Reproduce with `cargo test --locked -p tetanus-reference --all-targets`.
 This is a synthetic correctness result. The pinned Q4_K_M checkpoint and the
 independent PyTorch oracle were outside this run.
+
+### Pinned first-token CPU capture · 2027-01-01
+
+One fresh token ID 0 at position 0 on the physical 8 GiB Apple M2
+(macOS 27.3.1, arm64). The release test from
+`294eebbdb5d57572c8c45c011f461536a1bbe394` used the pinned Qwen3-1.7B
+Q4_K_M GGUF with F32 arithmetic and F16 value-cache storage. The comparison
+used row zero of the archived independent F64 calibration trace for
+`[0, 42, 42]`. The captured rows and all 151,936 logits were complete and
+finite.
+
+| Row | Coordinates | Maximum absolute difference | RMS absolute difference |
+| --- | ---: | ---: | ---: |
+| Block 0 residual | 2,048 | 2.77034e-4 | 5.56940e-5 |
+| Block 13 residual | 2,048 | 1.12077e-1 | 3.13184e-3 |
+| Block 27 residual | 2,048 | 9.06727e-2 | 2.98997e-3 |
+| Final RMS output | 2,048 | 9.48330e-4 | 7.71511e-5 |
+| Logits | 151,936 | 5.43633e-4 | 1.19359e-4 |
+
+Both logit rows ranked token ID 74592 first. Numerical parity remains
+**Unchecked** under the [capture protocol](protocol.md#pinned-first-token-cpu-capture).
+The registered F64 bounds apply to a different arithmetic path. This one-token
+capture does not cover later positions, ranking stability beyond the top
+choice, or runtime throughput. The largest sampled residual difference was
+at block 13.
+
+System swap-outs were unchanged at 3,581,836 before and after the worker
+(16 KiB pages). The memory-pressure query reported 64% free at both
+snapshots. There were no warmups or resource errors. These endpoint
+observations do not measure peak process memory or intermediate pressure.
+
+The [aggregate receipt](first-token-aggregates.json) records the release build
+flags, locked model revision and hashes. With raw files kept local, an
+independent offline calculation checked the archived reference and verification
+hashes against the worker receipt, matched the release executable hash, and
+recomputed the diagnostics exactly. For each row with differences
+(d_i = mathrm{candidate}_i - mathrm{reference}_i), compute
+(max_i |d_i|) and (sqrt{sum_i d_i^2/n}). It also matched the counters
+and memory-free percentages from the raw macOS snapshots to the resource
+receipt. No held-out trace was used.

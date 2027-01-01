@@ -204,7 +204,11 @@ logit exactly. This does not exercise a checkpoint or claim throughput.
 
 The [release-gated protocol](../experiments/qwen3-reference/protocol.md#pinned-first-token-cpu-capture)
 checks model provenance, row coverage and macOS swap and pressure diagnostics.
-Synthetic rejection checks passed. Pinned model correctness is pending.
+The [physical M2 capture](../experiments/qwen3-reference/results.md#pinned-first-token-cpu-capture--2027-01-01)
+compared all 151,936 logits with archived F64 calibration row zero. Maximum
+absolute logit difference was 5.43633e-4 and both rows selected token ID 74592.
+System swap-outs were unchanged. Numerical parity is **Unchecked** under the
+cross-precision protocol.
 
 ## 2027-01-01 · Apple bindings build time
 
