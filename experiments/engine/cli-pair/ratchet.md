@@ -104,3 +104,34 @@ Candidate won 10/12. Median paired base/candidate latency ratio
 1.00396, 96.14% interval [1.00109, 1.00887],
 two-sided sign p = 0.03857422. 192/192 winners agreed. System swap-out
 increase across the job was 0 bytes. Only this short workload is covered.
+
+## 4. Gate and up fusion
+
+For a single token, evaluate both Q4_K matrices with shared activations
+and correction sums. Apply the original split-exponential SwiGLU directly
+to their reduced values. Expect lower decode time from fewer dispatches
+and intermediate writes. Keep all other formats, prompt chunks and tapped
+reference paths unchanged. Check against separate projections plus
+SwiGLU on device before the same 64-position gate.
+
+[All pairs](gate4.csv) on macOS-27.3.1-arm64-arm-64bit-Mach-O, battery. Baseline commit
+`5e5b3e51ea577f465459aebe029b4e0780c32f3d`. Tested candidate tree `9085179c540615a38b33bb7860092b78935bf967`
+before adding results. Release hashes (base then candidate) were
+`fb43a215b1ac47a780ef9c643dfa9b1449c4f973bd26d9d13778e5bcd1bbe446` and `ac8d95faf678e1786448b82c85e84071c651742aeece9d85682950901eaae920`.
+
+| Build | Median prompt ms | Median 15-step decode ms | Median total ms | Decode tokens/s |
+| --- | ---: | ---: | ---: | ---: |
+| base | 100.309 | 433.847 | 534.340 | 34.57 |
+| tetanus | 99.985 | 431.064 | 530.939 | 34.80 |
+
+Candidate won 9/12. Median paired base/candidate latency ratio
+1.00639, 96.14% interval [0.99502, 1.05080],
+two-sided sign p = 0.14599609. 192/192 winners agreed. System swap-out
+increase across the job was 0 bytes. Only this short workload is covered.
+
+**Decision.** Reject for production. The interval includes parity.
+The independent Metal check matched the separate gate and up projections
+and SwiGLU. The end-to-end evidence did not clear the latency gate.
+Apply [fusion.patch](fusion.patch) to 5e5b3e5 to reproduce the candidate,
+then run the ignored packed prompt tests including fused_gate_matches_separate_projections.
+Keep the step 3 binary as the control for any subsequent work.

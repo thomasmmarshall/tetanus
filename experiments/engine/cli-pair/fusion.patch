@@ -1,0 +1,258 @@
+diff --git a/crates/tetanus-cli/src/metal_decode/metal.rs b/crates/tetanus-cli/src/metal_decode/metal.rs
+index 2e94cc7..6b2547c 100644
+--- a/crates/tetanus-cli/src/metal_decode/metal.rs
++++ b/crates/tetanus-cli/src/metal_decode/metal.rs
+@@ -25,6 +25,7 @@ pub struct BufferBinding<'a> {
+
+ #[derive(Clone)]
+ pub struct PackedDecode {
++    fused: Option<Retained<Pipeline>>,
+     paired: Option<Retained<Pipeline>>,
+     head: Option<Retained<Pipeline>>,
+     q4k: Retained<Pipeline>,
+@@ -127,15 +128,22 @@ impl PackedDecode {
+             q6k,
+             head: None,
+             paired: None,
++            fused: None,
+         })
+     }
+
+     /// Session-only projections. Grouped sums can round differently from the
+     /// ordered control. Keep that control on unsupported SIMD widths.
+     pub fn for_session(device: &Device) -> Result<Self, DecodeError> {
+-        let [q4k, q6k, head, paired] = load_pipelines(
++        let [q4k, q6k, head, paired, fused] = load_pipelines(
+             device,
+-            ["partial_q4k", "packed_q6k", "head_q6k", "paired_q4k"],
++            [
++                "partial_q4k",
++                "packed_q6k",
++                "head_q6k",
++                "paired_q4k",
++                "fused_q4k",
++            ],
+         )?;
+         if q4k.threadExecutionWidth() != 32 || q6k.threadExecutionWidth() != 32 {
+             return Self::new(device);
+@@ -146,11 +154,55 @@ impl PackedDecode {
+         Ok(Self {
+             q4k,
+             q6k,
++            fused: (fused.threadExecutionWidth() == 32).then_some(fused),
+             paired: (paired.threadExecutionWidth() == 32).then_some(paired),
+             head: supported.then_some(head),
+         })
+     }
+
++    /// Encode two same-shape Q4_K projections followed by SwiGLU. Returns
++    /// false without encoding for unsupported layouts or ordered controls.
++    ///
++    /// # Safety
++    /// Same tracked storage and encoder requirements as [Self::encode_prompt].
++    /// Buffers are gate, up, input, output in that order.
++    pub unsafe fn try_gate_up(
++        &self,
++        encoder: &ProtocolObject<dyn MTLComputeCommandEncoder>,
++        shape: PackedShape,
++        [gate, up, input, output]: [BufferBinding<'_>; 4],
++    ) -> Result<bool, DecodeError> {
++        let Some(p) = self.fused.as_deref() else {
++            return Ok(false);
++        };
++        if shape.format != PackedFormat::Q4K || !shape.rows.is_multiple_of(2) {
++            return Ok(false);
++        }
++        for w in [gate, up] {
++            validate_prompt_bindings(p, encoder, shape, 1, [w, input, output])?;
++        }
++        let args = DispatchShape {
++            row_stride_bytes: shape.row_stride_bytes as u64,
++            blocks_per_row: shape.blocks_per_row,
++            reserved: 0,
++        };
++        encoder.setComputePipelineState(p);
++        // SAFETY: both weight ranges and the shared input and output are checked.
++        unsafe {
++            for (i, b) in [(0, gate), (1, input), (2, output), (4, up)] {
++                encoder.setBuffer_offset_atIndex(Some(b.buffer), b.offset, i);
++            }
++            encoder.setBytes_length_atIndex(NonNull::from(&args).cast(), size_of_val(&args), 3);
++        }
++        let grid = |width| MTLSize {
++            width,
++            height: 1,
++            depth: 1,
++        };
++        encoder.dispatchThreadgroups_threadsPerThreadgroup(grid(shape.rows as usize / 2), grid(32));
++        Ok(true)
++    }
++
+     /// SIMD lanes per row on the device used to build these pipelines.
+     pub fn thread_execution_width(&self, format: PackedFormat) -> usize {
+         self.pipeline(format).threadExecutionWidth()
+diff --git a/crates/tetanus-cli/src/metal_decode/partial.metal b/crates/tetanus-cli/src/metal_decode/partial.metal
+index b5c0134..b855f39 100644
+--- a/crates/tetanus-cli/src/metal_decode/partial.metal
++++ b/crates/tetanus-cli/src/metal_decode/partial.metal
+@@ -94,3 +94,57 @@ kernel void paired_q4k(
+         output[2*pair+1] = y;
+     }
+ }
++
++// Same negative branch as metal_pointwise/ops.metal, avoiding exp(-x) overflow.
++static float gate_product(float x, float up) {
++    if (x >= 0.0f) return (x / (1.0f + precise::exp(-x))) * up;
++    const float e = precise::exp(0.5f * x);
++    return ((x * e) * (up * e)) / (1.0f + e * e);
++}
++
++kernel void fused_q4k(
++    device const uchar *weights [[buffer(0)]],
++    device const float *input [[buffer(1)]],
++    device float *output [[buffer(2)]],
++    constant DispatchShape &shape [[buffer(3)]],
++    device const uchar *up [[buffer(4)]],
++    uint pair [[threadgroup_position_in_grid]],
++    uint lane [[thread_index_in_simdgroup]]
++) {
++    const uint group = lane / 4;
++    const uint shift = 4 * (group % 2);
++    float4 sum = 0.0f;
++    for (uint b = 0; b < shape.blocks_per_row; ++b) {
++        device const uchar *a = weights + ulong(2*pair)*shape.row_stride_bytes + ulong(b)*144;
++        device const uchar *z = a + shape.row_stride_bytes;
++        device const uchar *u = up + ulong(2*pair)*shape.row_stride_bytes + ulong(b)*144;
++        device const uchar *v = u + shape.row_stride_bytes;
++        float4 dot = 0.0f;
++        float input_sum = 0.0f;
++        #pragma clang loop unroll(full)
++        for (uint i = 0; i < 8; ++i) {
++            const uint column = lane % 4 + i * 4;
++            const float x = input[ulong(b)*256 + group*32 + column];
++            const uint ix = 16 + (group/2)*32 + column;
++            const uint4 codes = (uint4(a[ix],z[ix],u[ix],v[ix]) >> shift) & 15;
++            dot = fma(float4(codes),float4(x),dot);
++            input_sum += x;
++        }
++        const uint4 low = uint4(a[8+group],z[8+group],u[8+group],v[8+group]);
++        const uint4 high = uint4(a[4+group],z[4+group],u[4+group],v[4+group]);
++        const uint4 scale = group < 4 ? high & 63
++            : (low & 15) | ((uint4(a[group],z[group],u[group],v[group]) >> 6) << 4);
++        const uint4 minimum = group < 4 ? low & 63 : (low >> 4) | ((high >> 6) << 4);
++        const float4 d = float4(load_f16(a),load_f16(z),load_f16(u),load_f16(v));
++        const float4 m = float4(load_f16(a+2),load_f16(z+2),load_f16(u+2),load_f16(v+2));
++        sum += fma(-m * float4(minimum),float4(input_sum),(d*float4(scale))*dot);
++    }
++    float x = simd_sum(sum.x);
++    float y = simd_sum(sum.y);
++    float up0 = simd_sum(sum.z);
++    float up1 = simd_sum(sum.w);
++    if (!lane) {
++        output[2*pair] = gate_product(x,up0);
++        output[2*pair+1] = gate_product(y,up1);
++    }
++}
+diff --git a/crates/tetanus-cli/tests/packed/prompt.rs b/crates/tetanus-cli/tests/packed/prompt.rs
+index 38f593c..89e8291 100644
+--- a/crates/tetanus-cli/tests/packed/prompt.rs
++++ b/crates/tetanus-cli/tests/packed/prompt.rs
+@@ -207,3 +207,59 @@ fn tiled_packed_prompt_matches_serial_and_independent_scalar_control() {
+         eprintln!("exact tiled prompt outputs matched to serial and scalar control: {compared}");
+     });
+ }
++
++#[test]
++#[ignore = "requires exclusive physical Apple Silicon Metal access"]
++fn fused_gate_matches_separate_projections() {
++    use tetanus_cli::metal_pointwise::{Operation, Pointwise};
++    objc2::rc::autoreleasepool(|_| {
++        let device = MTLCreateSystemDefaultDevice().unwrap();
++        let queue = device.newCommandQueue().unwrap();
++        let decode = PackedDecode::for_session(&device).unwrap();
++        let pointwise = Pointwise::new(&device).unwrap();
++        let case = PromptFixture::with_rows(PackedFormat::Q4K, 1, 8);
++        let shape = case.matrix.shape;
++        let mut other = case.matrix.packed.clone();
++        // Change the code bytes without touching scales, minima or padding.
++        for row in other.chunks_mut(433) {
++            for block in row[..432].as_chunks_mut::<144>().0 {
++                for x in &mut block[16..] {
++                    *x ^= 0x37;
++                }
++            }
++        }
++        let up = upload(&device, &other);
++        let gate_result = upload(&device, &[SENTINEL; 8]);
++        let up_result = upload(&device, &[SENTINEL; 8]);
++        let binding = |buffer| BufferBinding { buffer, offset: 0 };
++        let expected = check(&case, &device, &queue, |enc, [gate, x, y]| {
++            // SAFETY: all allocations live through check's wait. Exercise
++            // the original range and overlap checks before any dispatch.
++            unsafe {
++                if y.buffer.length() < case.expected.len() * size_of::<f32>()
++                    || y.offset == x.offset
++                {
++                    return decode.encode(enc, shape, gate, x, y);
++                }
++                decode.encode(enc, shape, gate, x, binding(&gate_result))?;
++                decode.encode(enc, shape, binding(&up), x, binding(&up_result))?;
++                pointwise
++                    .encode(
++                        enc,
++                        Operation::SwiGlu,
++                        8,
++                        [binding(&gate_result), binding(&up_result), y],
++                    )
++                    .unwrap();
++            }
++            Ok(())
++        });
++        let actual = check(&case, &device, &queue, |enc, [gate, x, y]| {
++            // SAFETY: check retains synchronized storage until completion.
++            assert!(unsafe { decode.try_gate_up(enc, shape, [gate, binding(&up), x, y])? });
++            Ok(())
++        });
++        assert!(actual.iter().all(|x| x.is_finite() && *x != SENTINEL));
++        assert_eq!(actual, expected);
++    });
++}
+diff --git a/crates/tetanus-cli/tests/support/block_sequence_metal.rs b/crates/tetanus-cli/tests/support/block_sequence_metal.rs
+index 97acd90..44f488b 100644
+--- a/crates/tetanus-cli/tests/support/block_sequence_metal.rs
++++ b/crates/tetanus-cli/tests/support/block_sequence_metal.rs
+@@ -106,6 +106,7 @@ impl SequencePipelines {
+         // SAFETY: the whole named layout, device, cache bounds and absolute
+         // positions were checked. Caller provides ordered cache visibility.
+         unsafe {
++            let mut fused = false;
+             for step in STEPS {
+                 match step {
+                     Norm(x, g, y, rows, width) => self.norm.encode(
+@@ -121,8 +122,26 @@ impl SequencePipelines {
+                         dense(g),
+                         dense(y),
+                     )?,
++                    Project(_, "wu", ..) | SwiGlu if fused => continue,
+                     Project(x, w, y, ..) => {
+                         let shape = by_name[w].packed.ok_or("missing packed shape")?;
++                        if tokens == 1
++                            && w == "wg"
++                            && Some(shape) == by_name["wu"].packed
++                            && self.key_tap.is_none()
++                        {
++                            fused = self
++                                .projection
++                                .try_gate_up(
++                                    encoder,
++                                    shape,
++                                    [packed("wg"), packed("wu"), packed(x), packed("post_swiglu")],
++                                )
++                                .map_err(|e| e.to_string())?;
++                            if fused {
++                                continue;
++                            }
++                        }
+                         // Keep one-token decoding and serial reference runs unchanged.
+                         if let Some(tile) = self.prompt_tile.as_ref().filter(|_| tokens > 1) {
+                             tile.encode_prompt(

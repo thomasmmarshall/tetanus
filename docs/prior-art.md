@@ -972,3 +972,12 @@ Searched `site:github.com ggml metal q6_K mul_mv uchar4 quantize q6_K bandwidth`
 covers block matrix organisation. Test narrower intermediate codes and
 row count on the fixed head with the same F32 reduction. No directly
 matching indexed X result or paper surfaced. Native X unavailable.
+
+### Fused gate, up and SwiGLU · 2027-01-01
+
+Searched `site:github.com Metal fused SwiGLU gate up projections Q4_K ggml`,
+`site:arxiv.org fused swiglu gate up projection inference` and
+`site:x.com Metal fused gate up swiglu matrix`. [MNN](https://github.com/alibaba/MNN/blob/master/source/backend/metal/MetalConvolution1x1.hpp)
+tracks gate/up fusion for Metal. This experiment retains GGUF Q4_K
+scales and the negative-gate split exponential. No directly matching
+paper or indexed X post found. Native X unavailable. Novelty open.
