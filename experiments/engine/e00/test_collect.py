@@ -25,7 +25,8 @@ class Collection(unittest.TestCase):
             timing = dict(**identity, status="ok", elapsed_ns=100, page_size=16384,
                           peak_rss_bytes=4000, phys_footprint_bytes=2000,
                           peak_phys_footprint_bytes=3000, swap_before_pages=int(index > 0),
-                          swap_after_pages=1)
+                          swap_after_pages=1, outer_swap_page_size=16384,
+                          outer_swap_before_pages=int(index > 0), outer_swap_after_pages=1)
             env = dict(**identity, before_ns=index * 200 + 1, after_ns=index * 200 + 150,
                        thermal_before="nominal", thermal_after="fair",
                        pressure_before="normal", pressure_after="elevated" if index == 2 else "normal",
@@ -47,8 +48,30 @@ class Collection(unittest.TestCase):
         self.assertEqual(rows[2]["pressure"], "elevated")
         self.assertEqual(rows[-1]["workload"], "tg128")
 
+    def test_startup_only_swap_blocks_readiness(self):
+        path = self.first / "requests.jsonl"
+        original = path.read_text()
+        try:
+            lines = original.splitlines()
+            # Startup changed the system counter before native request telemetry.
+            lines[0] = json.dumps({**json.loads(lines[0]), "swap_before_pages": 1})
+            path.write_text("\n".join(lines))
+            report = calibrate.analyze(io.StringIO(collect.collect(self.root)))["pp512"]
+            self.assertEqual(report["flags"][0]["swap_pages"], 1)
+            self.assertEqual(report["flags"][0]["request"], "0")
+            self.assertEqual(len(report["flags"]), 2)
+            self.assertFalse(report["ready"])
+        finally:
+            path.write_text(original)
+
     def test_reject(self):
         for file, index, field, value in [
+            ("requests.jsonl", 0, "outer_swap_error", "sample failed"),
+            ("requests.jsonl", 0, "outer_swap_page_size", 4096),
+            ("requests.jsonl", 0, "outer_swap_before_pages", 1),
+            ("requests.jsonl", 0, "outer_swap_after_pages", 0),
+            ("requests.jsonl", 1, "swap_before_pages", 0),
+            ("requests.jsonl", 1, "outer_swap_before_pages", 0),
             ("requests.jsonl", 0, "request", False),
             ("requests.jsonl", 1, "page_size", 4096),
             ("requests.jsonl", 2, "elapsed_ns", 200),
