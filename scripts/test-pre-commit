@@ -14,6 +14,7 @@ set -- scripts/tetanus scripts/test-launcher scripts/test-mask-doc scripts/test-
     experiments/002/outcomes.py experiments/002/test_outcomes.py \
     experiments/002/supervisor.py experiments/002/test_dispatch.py \
     experiments/002/diagnose.py experiments/002/test_diagnose.py experiments/002/allocation.md \
+    experiments/002/inventory.py experiments/002/test_inventory.py experiments/002/inventory.md \
     experiments/002/launch.py experiments/002/plan.py experiments/002/sessions.py \
     experiments/002/development.py experiments/002/test_development.py \
     experiments/002/registration.json experiments/002/registration.md \

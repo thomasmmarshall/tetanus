@@ -392,6 +392,10 @@ The optional Darwin verification mode bypasses read caching during the checkpoin
 
 The [preflight protocol](../experiments/002/preflight/protocol.md) checks both fixed-mode checkpoint identities, native single-user prompt boundaries, exact final choice paths and context reserves. Synthetic controls exercise rejection paths. Native preflight is pending. [Prior work](prior-art.md#fixed-mode-checkpoint-and-token-preflight--2027-01-01)
 
+## 2027-01-01 · Study 002 development token inventory
+
+The [vocabulary-only inventory](../experiments/002/inventory.md) checks exact native rendered lengths across the complete 324-cell development roster. Its 1024 and 1536 capacity comparisons include each arm’s full generation reserve. Synthetic checks pass. Native lengths are pending. [Prior work](prior-art.md#exact-development-token-inventory--2027-01-01)
+
 ## 2027-01-01 · Study 002 output reservation
 
 [Single-output amendment](../experiments/002/output-reserve.md) limits reserved output rows to the one full-vocabulary row requested per batch. A C fixture checks all 512 possible chunk widths. The physical Instruct compute reservation fell from 324.76 to 172.01 MiB. The preflight stopped at pressure level 2 and +1,532 swap-out pages before any of the 324 cells.
