@@ -604,3 +604,7 @@ The [all-layer adapter](../crates/tetanus-cli/src/inspect/metal_zero/all_layers.
 The [host-only checks](../experiments/engine/forward/layer-provenance.md) verify that bound activation spans come from the intended layer and active chunk. The regressions exercise cross-layer cache swaps and stale residual inputs with legal shapes and disjoint spans.
 
 The [native CLI startup check](../experiments/engine/native-chat.md#startup-correction) records the first memory stop and the helper handshake regression.
+
+## 2027-01-01 · Installed chat and battery replay
+
+[Session handover](handover-2027-01-01.md) · [Matched replay measurements](../experiments/engine/cli-pair/battery.csv)
