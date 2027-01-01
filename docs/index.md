@@ -12,7 +12,7 @@
 
 ## 2027-01-01 · E00 calibration preparation
 
-The [offline schedule and analysis](../experiments/engine/e00/protocol.md) check whether identical controls can exclude an apparent 10% gain in either direction. Synthetic checks cover bias, noise and pressure. The [arm collector and meter protocol](../experiments/engine/e00/collection.md) require matched receipts and nested swap counters. Startup-only increases also block readiness. Live supervision, a qualified meter and physical results remain pending.
+The [offline schedule and analysis](../experiments/engine/e00/protocol.md) check whether identical controls can exclude an apparent 10% gain in either direction. Synthetic checks cover bias, noise and pressure. The [arm collector and meter protocol](../experiments/engine/e00/collection.md) require matched receipts and nested swap counters. Startup-only increases also block readiness. The [scheduled supervisor](../experiments/engine/e00/collection.md#supervised-run) validates each arm before opening the next. Synthetic controls cover the complete schedule and immediate stop on process, receipt or counter failure. A qualified meter and physical results remain pending.
 
 ## 2027-01-01 · Development launcher
 

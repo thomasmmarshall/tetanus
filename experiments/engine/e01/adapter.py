@@ -125,9 +125,16 @@ def compile_adapter(exe, revision):
     for package, version in (("llama", "1.2.0"), ("ggml", "1.4.0")):
         sp.run(["pkg-config", f"--exact-version={version}", package], check=True)
     flags = shlex.split(sp.check_output(["pkg-config", "--cflags", "--libs", "ggml"], text=True))
-    sp.run(["clang", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
-            "-I", prefix / "include", "-fobjc-arc", "-framework", "Foundation", MANIFEST.with_name("adapter.m"), *flags,
-            prefix / "lib/libllama.dylib", "-o", exe], check=True)
+    command = ["clang", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
+               "-I", prefix / "include", "-fobjc-arc", "-framework", "Foundation",
+               MANIFEST.with_name("adapter.m"), *flags, prefix / "lib/libllama.dylib", "-o", exe]
+    sp.run(command, check=True)
+    exe.with_suffix(".build.json").write_text(canonical({
+        "argv": list(map(str, command)),
+        "source_revision": source["scm_revision"],
+        "adapter_sha256": hashlib.sha256(exe.read_bytes()).hexdigest(),
+        "clang": sp.check_output(["clang", "--version"], text=True).strip(),
+    }) + "\n", encoding="utf-8")
     if sp.check_output([exe, "version"], text=True).strip() != "1.2.0":
         raise ValueError("linked llama.cpp version mismatch")
     return build
@@ -204,6 +211,10 @@ def capture(args):
                 model.seek(0)
                 if (size, sha256) != (manifest["model"]["bytes"], manifest["model"]["sha256"]):
                     raise ValueError("GGUF does not match the pinned replay manifest")
+                build_info = read_json(exe.with_suffix(".build.json"))
+                (args.directory / "provenance.json").write_text(canonical(dict(
+                    build_info, build=build, revision=revision, model_bytes=size, model_sha256=sha256
+                )) + "\n", encoding="utf-8")
                 with (args.directory / "adapter.log").open("x") as diagnostic, (
                     args.directory / "adapter.stdout"
                 ).open("x", buffering=1) as captured, selectors.DefaultSelector() as selector:
