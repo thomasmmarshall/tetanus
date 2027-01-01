@@ -687,6 +687,19 @@ Searched “FlashInfer fused RoPE quantize append KV cache pre quantization rota
 
 Searched `site:arxiv.org numerical precision reproducibility LLM inference logits`, `site:github.com/ggml-org/llama.cpp/discussions logits compare GPU CPU` and `site:x.com compare logits CPU Metal reproducibility llama.cpp`. [Reproducible reasoning](https://arxiv.org/abs/2506.09501) examines numerical sensitivity to inference configuration. [llama.cpp issue 28211](https://github.com/ggml-org/llama.cpp/issues/28211) reports backend-dependent logit errors with longer prompts. Here we retain the first position only and verify archived residuals and logits against a pinned receipt before comparing a candidate. Indexed X search yielded no relevant post. Direct X search unavailable. Novelty remains open.
 
+## Persistent Qwen3 Metal session · 2027-01-01
+
+Searched `site:github.com transformers Qwen3 logits_to_keep last token hidden_states`,
+`site:github.com ggml llama.cpp batch logits only last token kv cache discussion`,
+`site:arxiv.org chunked prefill KV cache SARATHI` and
+`site:x.com LLM prefill last token logits memory chunked prefill`.
+[SARATHI](https://arxiv.org/abs/2308.16369) schedules split prompts and
+[Transformers Qwen3](https://github.com/huggingface/transformers/blob/main/src/transformers/models/qwen3/modeling_qwen3.py)
+selects positions before projection. Here a single sequence uses a 32-row
+workspace, a separate persistent cache per layer and one raw vocabulary row.
+No direct indexed X result surfaced and native X was unavailable. Novelty
+remains open.
+
 ## Three-position Metal feedback · 2027-01-01
 
 Searched `site:github.com ggml llama.cpp examples simple llama_sampler_sample llama_batch_get_one token loop`,
