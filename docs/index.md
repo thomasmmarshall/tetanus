@@ -54,6 +54,10 @@ The [offline comparator](../experiments/qwen3-reference/layer-sequence-compare.m
 
 The [all-layer sequence adapter](../experiments/qwen3-reference/all-layer-sequence.md) processes the registered partitions of token IDs `[0,42,42]` in one fresh arena per invocation. It checks cache and retained-prefix integrity before returning three token-major rows for the residuals, final normalization and raw logits. The [physical run](../experiments/qwen3-reference/full-sequence.md) stopped on increased swap-outs.
 
+## 2027-01-01 · E10 compact rollout embedding lookup
+
+The [host row selector](../crates/tetanus-cli/tests/support/rollout_embedding.rs) borrows one packed embedding payload for a rollout token. Synthetic controls cover padded source rows, the last row, repeated IDs and invalid metadata. [Prior work](prior-art.md#e10-compact-rollout-embedding-lookup--2027-01-01)
+
 ## 2027-01-01 · First-position archive replay
 
 The [offline comparison helper](../experiments/qwen3-reference/layer-compare.md) checks two archived controls before comparing three residuals, final normalization and full logits. Synthetic checks only. No model run or parity decision.
