@@ -391,3 +391,25 @@ fn sequence_preserves_prefix_and_matches_explicit_f64_causal_attention() {
     }
     close(get("attention"), &expected, "attention");
 }
+
+#[test]
+fn repeated_sequence_positions_read_embedding_row_42() {
+    let (mut file, header) = fixture();
+    // Break the synthetic embedding's 13-row periodicity only at token 42.
+    let start = 42 * 144 + 16;
+    file[start..start + 128].fill(0x11);
+    let taps = sequence(&file, &header, &[1, 2]).unwrap();
+    let v = &taps.iter().find(|(name, _)| *name == "v").unwrap().1;
+    let x = 1.0_f64 / 64.0;
+    let normalized = x / (x * x + EPSILON).sqrt();
+    let expected: Vec<_> = weights(0)
+        .value
+        .as_chunks::<HIDDEN>()
+        .0
+        .iter()
+        .map(|row| row.iter().sum::<f64>() * normalized)
+        .collect();
+    assert_ne!(&v[..4], &v[4..8]);
+    close(&v[4..8], &expected, "first 42");
+    close(&v[8..], &expected, "second 42");
+}
