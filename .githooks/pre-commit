@@ -17,6 +17,7 @@ set -- .github/workflows/codex-reviews.yml .githooks/pre-commit .githooks/pre-pu
     experiments/001/pilot.py experiments/001/report.py experiments/001/test_pilot.py \
     experiments/001/citation_telemetry.py experiments/001/test_citation_telemetry.py \
     experiments/baseline-models.lock experiments/baseline/report.py experiments/baseline/throughput.svg \
+    experiments/engine/e01/adapter.m experiments/engine/e01/adapter.py experiments/engine/e01/test_adapter.py \
     experiments/engine/e01/check_replay.py experiments/engine/e01/replay.json \
     experiments/engine/e01/test_replay.py \
     experiments/engine/e17_cost.rs experiments/engine/e17-cost.tsv \
