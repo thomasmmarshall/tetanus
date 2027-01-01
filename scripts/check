@@ -12,6 +12,7 @@ scripts/test-launcher
 scripts/test-report
 scripts/test-pre-commit
 python3 -B experiments/001/test_pilot.py
+python3 -B experiments/001/test_diagnostics.py
 python3 -B experiments/qwen3-reference/test_gguf_oracle.py
 python3 -B experiments/qwen3-reference/runtime/test_control.py
 
