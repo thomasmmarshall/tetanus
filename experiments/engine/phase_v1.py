@@ -24,6 +24,12 @@ def _unique_object(pairs):
     return result
 
 
+def _unsigned_integer(token):
+    if token.startswith("-"):
+        raise ValueError("signed JSON integer")
+    return int(token)
+
+
 def _invalid_constant(_value):
     raise ValueError("non-finite JSON constant")
 
@@ -31,7 +37,10 @@ def _invalid_constant(_value):
 def _record(line, number, keys):
     try:
         value = json.loads(
-            line, object_pairs_hook=_unique_object, parse_constant=_invalid_constant,
+            line,
+            object_pairs_hook=_unique_object,
+            parse_int=_unsigned_integer,
+            parse_constant=_invalid_constant,
         )
     except (ValueError, RecursionError) as exc:
         raise ValueError(f"line {number}: invalid JSON record") from exc

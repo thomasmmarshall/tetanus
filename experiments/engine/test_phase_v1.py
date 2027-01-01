@@ -63,6 +63,8 @@ class PhaseV1Tests(unittest.TestCase):
             raw.replace(b'"pid": 42', b'"pid": NaN', 1),
             raw.replace(b'"pid": 42', b'"pid": Infinity', 1),
             raw.replace(b'"pid": 42', b'"pid": -Infinity', 1),
+            raw.replace(b'"seq": 0', b'"seq": -0', 1),
+            raw.replace(b'"pid": 42', b'"pid": ' + b"[" * 10000 + b"0" + b"]" * 10000, 1),
         )
         for index, value in enumerate(variants):
             with self.subTest(index=index), self.assertRaises(ValueError):
