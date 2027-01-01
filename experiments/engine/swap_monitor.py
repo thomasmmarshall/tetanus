@@ -13,6 +13,7 @@ _WINDOW_NS = 10 * _SECOND
 _WINDOW_LIMIT = 128 * _MIB
 _TOTAL_LIMIT = 256 * _MIB
 _RESEARCH_LIMIT = 64 * _MIB
+_V2_TOTAL_LIMIT = 1024 * _MIB
 
 
 def _uint64(value):
@@ -23,16 +24,20 @@ class Monitor:
     """Validate one job from its pre-launch baseline to its teardown sample.
 
     Each observation returns cumulative system swap-out bytes since baseline.
-    A positive value flags swap and misses the production zero-swap target.
+    A positive value flags swap. Policy v2 uses a shared cumulative limit
+    for all modes, including performance. Policy v1 is the default.
     All stops latch. The caller supplies timestamps and samples, bounds probe
     execution, and owns job teardown and final telemetry collection.
     """
 
-    def __init__(self, mode, deadline_ns):
+    def __init__(self, mode, deadline_ns, *, policy="v1"):
         if type(mode) is not str or mode not in _MODES:
             raise ValueError("unknown swap policy mode")
         if not _uint64(deadline_ns) or deadline_ns == 0:
             raise ValueError("invalid monotonic deadline")
+        if type(policy) is not str or policy not in ("v1", "v2"):
+            raise ValueError("unknown swap policy version")
+        self._policy = policy
         self._mode = mode
         self._deadline_ns = deadline_ns
         self._last_time = None
@@ -100,13 +105,23 @@ class Monitor:
         elif monotonic_ns - self._warning_since >= _WARNING_NS:
             self._stop("warning memory pressure sustained for 3 seconds")
 
+        total_bytes = (swapouts_pages - self._baseline_pages) * page_bytes
+        if self._policy == "v2":
+            if total_bytes >= _V2_TOTAL_LIMIT:
+                self._stop(f"v2 cumulative swap limit reached: {total_bytes} bytes")
+            self._window.clear()
+        else:
+            self._check_v1_swap(monotonic_ns, page_bytes, swapouts_pages, total_bytes)
+        self._window.append((monotonic_ns, swapouts_pages))
+        return total_bytes
+
+    def _check_v1_swap(self, monotonic_ns, page_bytes, swapouts_pages, total_bytes):
         cutoff_ns = monotonic_ns - _WINDOW_NS
         while len(self._window) > 1 and self._window[1][0] <= cutoff_ns:
             self._window.popleft()
 
         _, anchor_pages = self._window[0]
         recent_bytes = (swapouts_pages - anchor_pages) * page_bytes
-        total_bytes = (swapouts_pages - self._baseline_pages) * page_bytes
         if recent_bytes >= _WINDOW_LIMIT:
             self._stop(f"runaway swap: {recent_bytes} bytes in the trailing window")
         if total_bytes >= _TOTAL_LIMIT:
@@ -115,6 +130,3 @@ class Monitor:
             self._stop(f"research swap limit reached: {total_bytes} bytes")
         if self._mode == "performance" and total_bytes > 0:
             self._stop(f"performance requires zero additional swap: {total_bytes} bytes")
-
-        self._window.append((monotonic_ns, swapouts_pages))
-        return total_bytes
