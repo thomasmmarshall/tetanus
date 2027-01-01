@@ -70,3 +70,7 @@ Searched `site:huggingface.co/meta-models Muse Glimmer 3B 4B`, `site:ai.meta.com
 ## Terminal chat · 2027-01-01
 
 Searched `site:arxiv.org llama.cpp on-device inference local terminal chat LLM`, `"llama.cpp" "local models" "terminal" tui select model github llama tui`, `site:github.com/ggml-org/llama.cpp/discussions llama-cli interactive chat local GGUF terminal` and `site:x.com llama.cpp interactive terminal GGUF model picker`. [tbench-local](https://github.com/petipoua/tbench-local) has a similar keyboard-driven GGUF picker for benchmark runs. [TinyCode](https://github.com/greyrofl/TinyCode) selects and manages llama.cpp models for a coding agent. Tetanus uses its existing research manifest to select files for a direct local conversation. [llama.cpp's CLI documentation](https://llama.app/docs/cli) and [interactive-mode issue](https://github.com/ggml-org/llama.cpp/issues/17933) cover the underlying chat flow. No relevant paper or indexed X discussion for this picker surfaced. Native X coverage remains unchecked. No novelty claim.
+
+## Apple bindings build time · 2027-01-01
+
+Searched `objc2 default features compile time site:github.com/madsmtm/objc2`, `site:x.com objc2 disabling default features compile time Rust` and `site:arxiv.org Rust compile time Cargo features`. [Upstream CI](https://github.com/madsmtm/objc2/blob/main/.github/workflows/ci.yml) reduces debug information for checks. Here we restrict generated bindings to APIs used by the CLI. No directly relevant paper or indexed X thread surfaced. Native X was unavailable. No novelty claim.

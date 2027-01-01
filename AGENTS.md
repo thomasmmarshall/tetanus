@@ -7,6 +7,7 @@
 - Use small, single-purpose commits. Keep weights, private data, credentials and local traces out of Git. Use synthetic examples. Review public artefacts before publication.
 - Shift left. When a bug or preventable issue appears, add the earliest practical regression test, hook, CI check or agent rule in the same change. Run scripts/check before handoff and cargo run --locked -- doctor for Metal changes on a physical Mac. Enable .githooks on new clones after reviewing them. Never substitute hosted VM results for physical GPU measurements.
 - Check model downloads against the manifest before timing. Record system swap-out deltas around each inference run and flag increases even if every layer is offloaded. Keep raw diagnostic logs local.
+- Keep [SECURITY.md](SECURITY.md) current when reporting routes, supported versions, model verification or local execution trust boundaries change.
 
 ## Pull requests
 
