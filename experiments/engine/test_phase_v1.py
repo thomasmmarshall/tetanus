@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from phase_v1 import validate
+from phase_v1 import validate, validate_rollout
 
 
 def receipt(pool=False):
@@ -35,6 +35,37 @@ def receipt(pool=False):
 
 def encode(header, rows):
     return b"".join(json.dumps(record).encode("utf-8") + b"\n" for record in (header, *rows))
+
+
+def rollout():
+    header, original = receipt()
+    header.update(schema="phase-rollout-v1", schedules=[[1, 1, 1]])
+    rows = [original[i] for i in (0, 1, 6, 7, 8, 9, 10, 11, 22)]
+    for i, row in enumerate(rows):
+        row.update(seq=i, schedule=0 if 2 <= i <= 7 else None)
+    return header, rows
+
+
+class RolloutTests(unittest.TestCase):
+    def test_fixed_input_and_rollout_are_not_interchangeable(self):
+        header, rows = rollout()
+        raw = encode(header, rows)
+        self.assertEqual(validate_rollout(raw), (header, rows))
+        with self.assertRaises(ValueError):
+            validate(raw)
+        fixed, original = receipt()
+        for h, r in (
+            (fixed, original), (fixed, rows), (header, original),
+            (dict(header, pool=True), rows), (dict(header, schedules=[[3]]), rows),
+            (dict(header, schema="phase-v1"), rows), (header, rows[:4] + rows[5:]),
+        ):
+            with self.assertRaises(ValueError):
+                validate_rollout(encode(h, r))
+        for key, value in (("chunk_end", 1), ("schedule", 1), ("phase", "drained")):
+            changed = rows.copy()
+            changed[4] = dict(changed[4], **{key: value})
+            with self.assertRaises(ValueError):
+                validate_rollout(encode(header, changed))
 
 
 class PhaseV1Tests(unittest.TestCase):
