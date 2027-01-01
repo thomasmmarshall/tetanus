@@ -10,6 +10,12 @@ Use [GitHub private vulnerability reporting](https://github.com/thomasmmarshall/
 
 Maintainers will triage reports privately and coordinate disclosure with the reporter. If the issue belongs to a dependency, coordinate with that project's maintainers before public disclosure. Keep vulnerability details private until maintainers and the reporter agree on publication.
 
+## Study 002 native generation
+
+The [Study 002 live adapter](experiments/002/live/protocol.md) compiles a local dynamic library with Clang and loads that library and its native dependencies into Python. They execute with your account's permissions. Use a trusted checkout, Python, `PATH`, Clang, `pkg-config`, llama.cpp and GGML installations, headers, dynamic libraries, backend plugins and process environment. Build in a private directory and pass the absolute path of your own build output. Version and build checks establish the expected versions for research reproducibility. The runtime still depends on a trusted installation.
+
+Use verified checkpoints from a trusted model directory. The adapter loads the verified open model descriptor, checks the loaded template against the pinned fingerprint and maps the model for the session. Keep the file stable through verification, mapping and execution. Keep raw diagnostics and traces in ignored local storage.
+
 ## Model provenance and local execution
 
 The optional `scripts/tetanus` development symlink builds and runs the local checkout with your privileges on each invocation. Trust the working tree, including uncommitted changes, its parent directories, build configuration, dependencies, toolchain and environment. Review updates before launching. Avoid using this checkout for untrusted pull requests.
