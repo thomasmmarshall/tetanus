@@ -1,0 +1,37 @@
+#!/bin/sh
+set -eu
+fixture=$(mktemp -d)
+trap 'rm -rf "$fixture"' EXIT
+fixture=$(realpath "$fixture")
+repo="$fixture/trusted checkout"
+mkdir -p "$repo/scripts" "$repo/src" "$fixture/caller/.cargo"
+cp scripts/tetanus "$repo/scripts/"
+ln -s "$repo/scripts/tetanus" "$fixture/tetanus"
+cd "$repo"
+printf '[package]\nname = "tetanus"\nversion = "0.1.0"\nedition = "2024"\n' > Cargo.toml
+cat > src/main.rs <<'RS'
+fn main() {
+    assert_eq!(std::env::args().skip(1).collect::<Vec<_>>(), ["a b", "--example"]);
+    println!("first|{}|{}", std::env::current_dir().unwrap().display(),
+             std::env::var("TETANUS_MODELS_DIR").unwrap());
+}
+RS
+cargo generate-lockfile --offline
+cd "$fixture/caller"
+# Reading Cargo config from the invocation directory would break the build.
+echo 'invalid TOML' > .cargo/config.toml
+export CARGO_TARGET_DIR="$fixture/other"
+unset TETANUS_MODELS_DIR
+test "$("$fixture/tetanus" 'a b' --example)" = "first|$PWD|$repo/models"
+sed 's/first/second/' "$repo/src/main.rs" > "$repo/src/new.rs"
+mv "$repo/src/new.rs" "$repo/src/main.rs"
+export TETANUS_MODELS_DIR="$fixture/custom models"
+test "$("$fixture/tetanus" 'a b' --example)" = "second|$PWD|$TETANUS_MODELS_DIR"
+# A broken checkout must never silently launch the last successful build.
+echo 'compile_error!("broken checkout");' >> "$repo/src/main.rs"
+if "$fixture/tetanus" 'a b' --example > "$fixture/out" 2> "$fixture/err"; then
+    echo 'Launcher ignored a build failure' >&2
+    exit 1
+fi
+test ! -s "$fixture/out"
+grep -q 'broken checkout' "$fixture/err"
