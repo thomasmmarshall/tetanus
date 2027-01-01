@@ -122,6 +122,7 @@ fn collect_taps(
     spans: &BTreeMap<&'static str, Range<usize>>,
 ) -> io::Result<Vec<(&'static str, Vec<f32>)>> {
     let lookup = |name: &str| spans.get(name).and_then(|span| data.get(span.clone()));
+    cache::check_key_cache(lookup).map_err(|e| invalid(format!("position-zero K cache: {e:?}")))?;
     cache::check_value_cache(lookup)
         .map_err(|e| invalid(format!("position-zero V cache: {e:?}")))?;
     let mut views = cache::extract_position_zero(lookup)
@@ -294,6 +295,10 @@ fn readback_keeps_independent_v_and_checks_cache_bits() {
     assert_eq!(taps["v"][0], 1.0001);
     assert_eq!(taps["v_cache"][0], 1.0);
 
+    let key = spans["k_cache_f16"].start;
+    bytes[key] = 1;
+    assert!(collect_taps(&bytes, &spans).is_err());
+    bytes[key] = 0;
     bytes[cached] = 1;
     assert!(
         collect_taps(&bytes, &spans)
@@ -301,4 +306,25 @@ fn readback_keeps_independent_v_and_checks_cache_bits() {
             .to_string()
             .contains("ValueRounding")
     );
+}
+
+#[test]
+fn descriptor_roles_match_named_inputs_even_for_equal_shapes() {
+    for ((role, _), binding) in super::execution::LAYER_WEIGHTS.into_iter().zip(ROLE_NAMES) {
+        let expected = match role {
+            "attn_norm" => "attn_gain",
+            "attn_q" => "wq",
+            "attn_k" => "wk",
+            "attn_v" => "wv",
+            "attn_q_norm" => "q_gain",
+            "attn_k_norm" => "k_gain",
+            "attn_output" => "wo",
+            "ffn_norm" => "ff_gain",
+            "ffn_gate" => "wg",
+            "ffn_up" => "wu",
+            "ffn_down" => "wd",
+            _ => panic!("unexpected role {role}"),
+        };
+        assert_eq!(binding, expected, "{role}");
+    }
 }
