@@ -662,3 +662,23 @@ Searched `site:arxiv.org batch invariant inference numeric determinism LLM batch
 Searched `llama.cpp Metal chunked prefill llama_batch token positions KV cache split GitHub test`, `site:arxiv.org chunked prefill KV cache split prompts inference Sarathi`, `llama.cpp chunked prompt logits rows llama_get_logits_ith batch github all tokens` and `site:x.com llama.cpp chunked prefill Metal KV cache position batch`. [llama.cpp's KV implementation](https://github.com/ggml-org/llama.cpp/blob/master/src/llama-kv-cache.cpp) places microbatches using cache positions, and its [public API](https://github.com/ggml-org/llama.cpp/blob/master/include/llama.h) exposes selected output rows in batch order. [SARATHI](https://arxiv.org/abs/2308.16369) splits prefill for inference scheduling. This fixed calibration reuses one arena across serial chunks and validates retained bytes at each completion before returning all three raw output rows. The compact embedding table contains only the two distinct token rows. Indexed X returned no direct match. Native X was unavailable. Novelty remains open.
 
 For arena integrity, searched `KV cache immutable prefix testing chunked prefill snapshot vLLM paged attention preserved previous cache positions`, `sanitizer poison guard uninitialized accelerator buffer validation cuda compute sanitizer padding initialized memory` and `site:x.com KV cache preserved prefix regression test chunked prefill poison`. [vLLM prefix caching](https://docs.vllm.ai/en/stable/design/prefix_caching/) retains shared prefix blocks. [Compute Sanitizer](https://docs.nvidia.com/cuda/archive/11.4.1/sanitizer-docs/ComputeSanitizer/index.html) uses guard padding and initialization checks. This adapter scans fixed arena slots on the CPU after each completed chunk and compares retained bytes against one compact snapshot. Indexed X produced no usable match and native X was unavailable.
+
+## E10 phase host counters · 2027-01-01
+
+Searched `Apple proc_pid_rusage rusage_info_v4 ri_lifetime_max_phys_footprint
+HOST_VM_INFO64 swapouts`, `kern.memorystatus_vm_pressure_level 1 2 4 XNU`,
+`site:github.com psutil macOS proc_pid_rusage phys footprint vm_statistics64
+swapouts`, `site:arxiv.org apple silicon unified memory macOS LLM inference
+memory pressure swapouts` and `site:x.com macOS proc_pid_rusage memory
+footprint swapouts`. [gopsutil](https://github.com/shirou/gopsutil/blob/master/process/process_darwin.go)
+reads both footprint fields from one V4 result.
+[XNU](https://github.com/apple-oss-distributions/xnu/blob/main/osfmk/kern/host.c)
+exposes revisioned VM counters, and
+[psutil's changelog](https://github.com/giampaolo/psutil/blob/master/docs/changelog.rst)
+documents the distinction between swapouts and general pageouts.
+[Anubis issue 29](https://github.com/uncSoft/anubis-oss/issues/29) discusses
+the footprint ledger's exclusion of clean mapped model pages. This probe
+combines the same-process footprint pair with separately read host pressure
+and cumulative swap pages for phase logging. No directly matching paper or
+indexed X discussion surfaced. Native X search was unavailable. Novelty
+remains open.
