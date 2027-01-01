@@ -45,3 +45,16 @@ from prompt submission through first argmax. Decode time covers the
 remaining synchronized steps through last argmax, zero for a single draw.
 Verification, model loading, reset and JSON output are outside those
 intervals. Flush each line before starting another pass.
+
+## Startup correction
+
+The initial installed run at 584ad0e stopped before a reply after sustained
+warning pressure. System swap-outs increased by 174,194,688 bytes. A separate
+helper-only check reproduced an EOF during the vocabulary handshake. The
+mocked socket and compilation tests never started that executable.
+
+For the corrected build, keep the executable until its full vocabulary
+handshake, hash the model in process and retain only packed embedding rows
+on the host after weight upload. Check the real vocabulary startup from
+the end of the opened model file. Then run the same three smoke commands
+and stops on the new revision. No change to benchmark inputs or timing.

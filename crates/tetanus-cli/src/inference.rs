@@ -256,7 +256,7 @@ fn wait_for_benchmark(
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 pub(crate) fn verified_qwen()
 -> Result<(std::fs::File, Vec<u8>, &'static str), Box<dyn std::error::Error>> {
-    use std::{fs::File, process::Stdio};
+    use std::fs::File;
     let invalid = |s: &str| io::Error::new(io::ErrorKind::InvalidData, s.to_string());
     let model = find_model("qwen3-1.7b")?;
     let digest = MODEL_LOCK
@@ -280,25 +280,17 @@ pub(crate) fn verified_qwen()
     if bytes.len() as u64 != model.expected_size {
         return Err(invalid("opened file length differs from manifest").into());
     }
-    let mut hash = Command::new("/usr/bin/shasum")
-        .args(["-a", "256"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()?;
-    let input = hash
-        .stdin
-        .take()
-        .ok_or_else(|| invalid("missing SHA-256 subprocess input"))?;
-    let write_result = (&input).write_all(&bytes);
-    drop(input);
-    let result = hash.wait_with_output()?;
-    write_result?;
-    if !result.status.success()
-        || std::str::from_utf8(&result.stdout)?
-            .split_whitespace()
-            .next()
-            != Some(digest)
-    {
+    // CommonCrypto hashes the exact resident buffer without piping the
+    // entire checkpoint to a subprocess while memory pressure is high.
+    unsafe extern "C" {
+        fn CC_SHA256(data: *const u8, len: u32, out: *mut u8) -> *mut u8;
+    }
+    let mut sha = [0_u8; 32];
+    let len = u32::try_from(bytes.len())?;
+    // SAFETY: the input is live for len bytes, the independent output
+    // is the 32 bytes required by CommonCrypto's one-shot SHA-256 API.
+    let result = unsafe { CC_SHA256(bytes.as_ptr(), len, sha.as_mut_ptr()) };
+    if result.is_null() || sha.iter().map(|x| format!("{x:02x}")).collect::<String>() != digest {
         return Err(invalid("decoded bytes do not match pinned SHA-256").into());
     }
 

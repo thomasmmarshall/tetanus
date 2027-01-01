@@ -31,8 +31,8 @@ The vocabulary-only inspection loads the same trusted native library into Python
 ## Native inference and replay
 
 The native picker option, `tetanus chat` and `tetanus replay` require the
-pinned Qwen3 1.7B checkpoint. They feed the loaded bytes to
-`/usr/bin/shasum -a 256` and compare the digest and size with the embedded
+pinned Qwen3 1.7B checkpoint. They hash the loaded bytes with macOS
+CommonCrypto SHA-256 and compare the digest and size with the embedded
 manifest before passing those bytes to the Metal engine. Keep the file and
 its directory trusted and stable. Chat retains the conversation in memory
 and sends it to the local vocabulary helper on each turn. Reset discards
@@ -53,7 +53,7 @@ The optional `scripts/tetanus` development symlink builds and runs the local che
 - Tetanus filters terminal control characters from llama-cli stdout in formatted and plain chat. `TETANUS_CHAT_NATIVE=1` hands terminal I/O directly to llama-cli. Treat model output as untrusted text. Use synthetic inputs and keep transcripts, raw diagnostics and local traces out of Git. Review aggregate results and any other artifacts before publication.
 - The Phase 2B example runs from the checked-in shell script with your account's permissions. Its documentation check compares the protocol as text. Run repository checks from a trusted checkout.
 
-- The Qwen3 GGUF parity experiment verifies the manifest length and SHA-256 on its opened input before loading weights. Use a trusted checkout, `shasum`, Python/PyTorch and GGML shared library. The experiment runs them with your account's privileges. Keep the GGUF file stable during the run and store raw traces under the ignored `runs/` directory.
+- The Qwen3 GGUF parity experiment verifies the manifest length and SHA-256 on its opened input before loading weights. Use a trusted checkout, macOS CommonCrypto, Python/PyTorch and GGML shared library. The experiment runs them with your account's privileges. Keep the GGUF file stable during the run and store raw traces under the ignored `runs/` directory.
 
 - The E01 replay adapter compiles local code with Clang and runs the binary with your account’s permissions. Use a trusted checkout, Homebrew installation and package receipts, `clang`, `pkg-config`, and ambient environment, headers and shared libraries. The launcher verifies the size and SHA-256 of an open GGUF descriptor and passes that same descriptor to the child. Use a trusted model directory and keep the file stable through mapping and execution. Store receipts and diagnostics in ignored local storage.
 - The offline E05 calibration and embedding generators check the exact local Homebrew GGML 1.4.0 library path and SHA-256 before loading it to decode synthetic rows. Use a trusted local installation and filesystem, including its dependencies. The generators run with your account's privileges. Each opt-in Metal test checks the fixed SHA-256 of a bounded local fixture archive using macOS `/usr/bin/shasum` before GPU upload. It does not load the GGML library. Keep archives and raw output local. [Calibration protocol](experiments/engine/e05/float-calibration.md)

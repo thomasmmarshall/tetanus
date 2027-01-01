@@ -84,23 +84,30 @@ fn build(path: &std::path::Path) -> io::Result<()> {
     Ok(())
 }
 
-fn launch(file: &File, socket: UnixStream) -> io::Result<Child> {
+struct HelperPath(std::path::PathBuf);
+impl Drop for HelperPath {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(self.0.join("vocab"));
+        let _ = fs::remove_dir(&self.0);
+    }
+}
+
+fn launch(file: &File, socket: UnixStream) -> io::Result<(Child, HelperPath)> {
     let nonce = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_nanos();
     let dir = std::env::temp_dir().join(format!("tetanus-vocab-{}-{nonce}", std::process::id()));
     fs::DirBuilder::new().mode(0o700).create(&dir)?;
-    let exe = dir.join("vocab");
+    let guard = HelperPath(dir);
+    let exe = guard.0.join("vocab");
     let child = build(&exe).and_then(|()| {
         Command::new(&exe)
             .stdin(file.try_clone()?)
             .stdout(Stdio::from(OwnedFd::from(socket)))
             .spawn()
     });
-    let _ = fs::remove_file(exe);
-    let _ = fs::remove_dir(dir);
-    child
+    child.map(|process| (process, guard))
 }
 
 pub struct Vocab {
@@ -120,13 +127,16 @@ impl Vocab {
         let timeout = Some(Duration::from_secs(30));
         socket.set_read_timeout(timeout).map_err(failure)?;
         socket.set_write_timeout(timeout).map_err(failure)?;
-        let child = launch(file, peer).map_err(failure)?;
+        let (child, executable) = launch(file, peer).map_err(failure)?;
         let mut vocab = Self {
             child,
             socket,
             ends: vec![0; VOCAB as usize],
         };
         vocab.socket.read_exact(&mut vocab.ends).map_err(failure)?;
+        // Darwin may still need the executable after spawn returns.
+        // The complete EOG table acknowledges that the helper is running.
+        drop(executable);
         if vocab.ends.iter().any(|&x| x > 1)
             || !vocab.is_eog(151645)
             || [151644, 151667, 151668].iter().any(|&id| vocab.is_eog(id))
@@ -280,4 +290,24 @@ mod tests {
         fs::remove_file(path.join("vocab")).unwrap();
         fs::remove_dir(path).unwrap();
     }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+#[test]
+#[ignore = "requires the pinned local Qwen3 file and vocabulary toolchain"]
+fn real_helper_starts_from_verified_eof() {
+    use std::io::{Seek, SeekFrom};
+    let mut file = File::open(
+        std::path::PathBuf::from(std::env::var_os("TETANUS_MODELS_DIR").unwrap())
+            .join("qwen3-1.7b.gguf"),
+    )
+    .unwrap();
+    file.seek(SeekFrom::End(0)).unwrap();
+    let mut vocab = Vocab::open(&file).unwrap();
+    assert_eq!(
+        vocab.prompt(&[], "Hello").unwrap(),
+        [
+            151644, 872, 198, 9707, 151645, 198, 151644, 77091, 198, 151667, 271, 151668, 271
+        ]
+    );
 }

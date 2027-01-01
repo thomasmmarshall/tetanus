@@ -78,8 +78,8 @@ impl Cursor {
     }
 }
 
-pub(crate) struct MetalSession<'a> {
-    table: PackedView<'a>,
+pub(crate) struct MetalSession {
+    table: Vec<u8>,
     queue: Retained<ProtocolObject<dyn MTLCommandQueue>>,
     embeddings: PackedEmbeddings,
     blocks: SequencePipelines,
@@ -109,14 +109,16 @@ fn dense<'a>(
     }
 }
 
-impl<'a> MetalSession<'a> {
-    pub(crate) fn new(file: &'a [u8], header: &Header, capacity: usize) -> io::Result<Self> {
+impl MetalSession {
+    pub(crate) fn new(file: &[u8], header: &Header, capacity: usize) -> io::Result<Self> {
         let plan = SequencePlan::new(capacity.min(CHUNK), 0, capacity).map_err(invalid)?;
         let weights = Weights::new(file, header)?;
         let descriptor = Descriptor::from_header(header)?;
         let table = PackedView::from_tensor(file, &header.tensors[descriptor.embedding])?;
         if table.n() != VOCAB as u32
             || table.k() != H as u32
+            || table.stride_bytes() != ROW as u64
+            || table.row_payload_bytes() != ROW as u64
             || weights.embedding.bytes.len() != ROW
         {
             return Err(invalid("invalid embedding table"));
@@ -150,7 +152,8 @@ impl<'a> MetalSession<'a> {
             });
         }
         Ok(Self {
-            table,
+            // Keep only the compact embedding rows after the verified source drops.
+            table: table.bytes().to_vec(),
             queue: device
                 .newCommandQueue()
                 .ok_or_else(|| io::Error::other("no Metal queue"))?,
@@ -214,7 +217,9 @@ impl<'a> MetalSession<'a> {
         for (index, &id) in tokens.iter().enumerate() {
             let bytes = self
                 .table
-                .row(id)
+                .as_chunks::<ROW>()
+                .0
+                .get(id as usize)
                 .ok_or_else(|| invalid("missing embedding row"))?;
             // SAFETY: the verified Q4_K table has ROW payload bytes per row.
             // The prior command retired and index < CHUNK. No GPU access yet.
