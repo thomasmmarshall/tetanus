@@ -27,6 +27,7 @@ for input in "$@" "$retired" \
     .githooks/pre-commit .githooks/pre-push Cargo.lock Cargo.toml \
     scripts/check-models scripts/codex_review_gate.py scripts/models scripts/test-download \
     scripts/test-report scripts/test_codex_review_gate.py \
+    experiments/001/citation_telemetry.py experiments/001/test_citation_telemetry.py \
     experiments/baseline-models.lock experiments/baseline/report.py \
     experiments/baseline/throughput.svg experiments/qwen3-reference/logits.csv; do
     mkdir -p "$(dirname "$input")"

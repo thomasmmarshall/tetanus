@@ -12,6 +12,7 @@ set -- .github/workflows/codex-reviews.yml .githooks/pre-commit .githooks/pre-pu
     experiments/engine/e00/calibrate.py experiments/engine/e00/protocol.md experiments/engine/e00/test_calibrate.py \
     experiments/001/citation_report.py experiments/001/test_citation_report.py \
     experiments/001/pilot.py experiments/001/report.py experiments/001/test_pilot.py \
+    experiments/001/citation_telemetry.py experiments/001/test_citation_telemetry.py \
     experiments/baseline-models.lock experiments/baseline/report.py experiments/baseline/throughput.svg \
     experiments/engine/e01/check_replay.py experiments/engine/e01/replay.json \
     experiments/engine/e01/test_replay.py \
