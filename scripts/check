@@ -21,6 +21,13 @@ python3 -B experiments/qwen3-reference/runtime/test_control.py
 python3 -B experiments/engine/e01/test_replay.py
 
 python3 -B scripts/test_codex_review_gate.py
+(
+    lowbit_tmp=$(mktemp -d)
+    trap 'rm -rf "$lowbit_tmp"' EXIT
+    rustfmt --edition 2024 --check experiments/engine/lowbit/study.rs
+    rustc --edition 2024 -D warnings -O experiments/engine/lowbit/study.rs -o "$lowbit_tmp/study"
+    python3 -B experiments/engine/lowbit/verify.py "$lowbit_tmp/study"
+)
 cargo fmt --all -- --check
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace --all-targets
