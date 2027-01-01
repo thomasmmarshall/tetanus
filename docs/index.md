@@ -6,6 +6,8 @@
 
 The [three-position sequence ledger](../experiments/engine/forward/all-layer-sequence-bytes.md) reconciles all four partitions. A two-position prefix snapshot carries 1,584,128 bytes. Explicit live payload peaks at 2,388,446,576 bytes in the partitions that snapshot two positions. Allowing immutable storage to survive through final readback raises the conservative bound to 2,388,783,984 bytes.
 
+The [conditional retention ledger](../experiments/engine/forward/sequence-residency-scenarios.md) adds 1,104,423,184 bytes for each hypothetical earlier schedule whose immutable buffers and arena remain live. It preserves the separate host archive and supervisor boundaries. System swap telemetry cannot establish residency of those bundles.
+
 ## 2027-01-01 · Shared host probe
 
 The [synchronous sampler](../experiments/engine/host-probe.md) records raw counters before monitor decisions and captures a final pair after a latched stop. Synthetic checks cover cancellation, stale samples, counter resets and a shared timeout budget. No physical observation.
@@ -40,7 +42,7 @@ The [offline comparator](../experiments/qwen3-reference/layer-sequence-compare.m
 
 ## 2027-01-01 · E10 three-position Metal adapter
 
-The [all-layer sequence adapter](../experiments/qwen3-reference/all-layer-sequence.md) processes the registered partitions of token IDs `[0,42,42]` in one fresh arena per invocation. It checks cache and retained-prefix integrity before returning three token-major rows for the residuals, final normalization and raw logits. Physical calibration remains pending.
+The [all-layer sequence adapter](../experiments/qwen3-reference/all-layer-sequence.md) processes the registered partitions of token IDs `[0,42,42]` in one fresh arena per invocation. It checks cache and retained-prefix integrity before returning three token-major rows for the residuals, final normalization and raw logits. The [physical run](../experiments/qwen3-reference/full-sequence.md) stopped on increased swap-outs.
 
 ## 2027-01-01 · First-position archive replay
 
@@ -257,7 +259,7 @@ The [single-token supervisor](../experiments/qwen3-reference/all_layers.py) veri
 
 ## 2027-01-01 · Three-token all-layer supervisor
 
-The [Metal sequence supervisor](../experiments/qwen3-reference/layer_sequence.py) verifies the archived F64 calibration trace and receipt before dispatching one worker for `[0, 42, 42]`. The four schedules must agree within Metal. Comparisons against the three reference positions remain Unchecked. The [integrated worker protocol](../experiments/qwen3-reference/full-sequence.md) requires supervised dispatch. Physical execution remains pending.
+The [Metal sequence supervisor](../experiments/qwen3-reference/layer_sequence.py) verifies the archived F64 calibration trace and receipt before dispatching one worker for `[0, 42, 42]`. The four schedules must agree within Metal. Comparisons against the three reference positions remain Unchecked. The [integrated worker protocol](../experiments/qwen3-reference/full-sequence.md) stopped before comparison after a 72.25 MiB increase in system swap-outs. The worker exited 0 and the supervisor exited 1.
 
 ## 2027-01-01 · Pinned Qwen3 sequence supervisor
 

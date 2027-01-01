@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 import host_probe as hp
+from swap_monitor import Monitor
 
 
 def vm(count):
@@ -84,6 +85,19 @@ class ProbeTest(unittest.TestCase):
         self.assertEqual(self.monitor.observe.call_count, 2)
         self.assertEqual(self.status()["swap_bytes"], 5 * 16384)
         self.assertEqual((self.directory / "000003-finish-vm.stdout").read_bytes(), vm(10))
+
+    def test_performance_monitor_latches_before_returning_swap_count(self):
+        self.probe.monitor = Monitor("performance", 20 * hp.SECOND)
+        self.probe.start()
+        self.now += hp.SECOND
+        self.raw = vm(6)
+        with self.assertRaisesRegex(ValueError, "performance"):
+            self.probe.poll()
+        self.raw = vm(8)
+        with self.assertRaisesRegex(ValueError, "performance"):
+            self.probe.finish()
+        self.assertEqual(self.status()["swap_bytes"], 49152)
+        self.assertIsNone(self.status()["terminal_error"])
 
     def test_reset_does_not_erase_prior_flag(self):
         self.probe.start()
