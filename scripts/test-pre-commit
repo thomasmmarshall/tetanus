@@ -8,19 +8,27 @@ trap 'rm -rf "$fixture"' EXIT
 unset $(git rev-parse --local-env-vars)
 cd "$fixture"
 git init -q
-mkdir -p experiments/phase2b scripts
-source=experiments/phase2b/mask_plan.rs
-protocol=experiments/phase2b/protocol.md
-printf 'fn main() {}\n' > "$source"
-printf '# Fixture\n' > "$protocol"
+mkdir -p experiments/001 experiments/phase2b scripts
+set -- experiments/001/pilot.py experiments/001/report.py experiments/001/test_pilot.py \
+    experiments/phase2b/mask_plan.rs experiments/phase2b/protocol.md
+for input do
+    printf '# Fixture\n' > "$input"
+done
 printf '#!/bin/sh\nexit 0\n' > scripts/check
 chmod +x scripts/check
-git add -- "$source" "$protocol" scripts/check
+git add -- "$@" scripts/check
 
 export GIT_INDEX_FILE="$fixture/alternate-index"
-for input in "$source" "$protocol"; do
+for input do
     cp .git/index "$GIT_INDEX_FILE"
     "$hook"
+    printf '# Unstaged edit\n' >> "$input"
+    if "$hook" > "$fixture/hook.log" 2>&1; then
+        echo "Pre-commit accepted an unstaged edit to $input" >&2
+        exit 1
+    fi
+    grep -Fq 'Unstaged check inputs could mask errors' "$fixture/hook.log"
+    git restore --worktree -- "$input"
     git rm -q --cached -- "$input"
     test -f "$input"
     if "$hook" > "$fixture/hook.log" 2>&1; then
