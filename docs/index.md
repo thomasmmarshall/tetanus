@@ -6,6 +6,10 @@
 
 The [synthetic byte ledger](../experiments/engine/forward/activation-bytes.md) counts captures, tile storage, metadata, reduction state and session scratch. At width 257 and seven valid rows, the F64 summary reduces value payload from 7,196 to 2,056 bytes against valid-only capture. At the block-zero width of 6,144 it doubles one-row payload and lowers three-row payload while increasing peak logical tap storage in both cases. No hardware traffic or timing was measured.
 
+## 2027-01-01 · First-position archive replay
+
+The [offline comparison helper](../experiments/qwen3-reference/layer-compare.md) checks two archived controls before comparing three residuals, final normalization and full logits. Synthetic checks only. No model run or parity decision.
+
 ## 2027-01-01 · Joined first block
 
 [Joined CPU and Metal first block](../experiments/qwen3-reference/joined-zero.md) completed nine pinned M2 diagnostics. Two V cache differences reached four attention coordinates. Parity remains Unchecked.

@@ -49,10 +49,10 @@ def reference_rows(trace_path, verification_path, expected):
     }
 
 
-def validated_rows(trace, expected):
+def validated_rows(trace, expected, *, precision=PRECISION):
     if (not isinstance(trace, dict) or trace.get("tokens") != [0]
             or type(trace["tokens"][0]) is not int
-            or trace.get("model_sha256") != expected["sha256"] or trace.get("precision") != PRECISION):
+            or trace.get("model_sha256") != expected["sha256"] or trace.get("precision") != precision):
         raise ValueError("candidate provenance differs from the pinned first-token contract")
     activations = trace.get("activations")
     if not isinstance(activations, dict) or activations.keys() != WIDTHS.keys() - {"logits"}:
