@@ -42,7 +42,7 @@ class ObservedChannel(Channel):
         return data
 
 
-def supervise(session, host, emit, deadline):
+def supervise(session, host, emit, deadline, after_free=None):
     for expected in diagnose.PHASES:
         name, peak = session.receive("phase", deadline)
         if name != expected or type(peak) is not int or peak <= 0:
@@ -50,6 +50,8 @@ def supervise(session, host, emit, deadline):
         emit(dict(event="phase", name=name, peak_rss_bytes=peak, time_ns=time.monotonic_ns()))
         host.sample()
         session.pipe.send(("continue", name), min(deadline, time.monotonic() + POLL))
+        if name == "freed" and after_free is not None:
+            after_free(session, host, deadline)
     while session.process.exitcode is None:
         host.poll()
         remaining = deadline - time.monotonic()
@@ -60,13 +62,14 @@ def supervise(session, host, emit, deadline):
         raise RuntimeError("diagnostic worker failed")
 
 
-def run_worker(process, parent, child, host, emit, deadline):
+def run_worker(process, parent, child, host, emit, deadline, *, after_free=None, shared=False):
     failure = None
     try:
-        host.start()
+        if not shared:
+            host.start()
         process.start()
         child.close()
-        supervise(Session(parent, process), host, emit, deadline)
+        supervise(Session(parent, process), host, emit, deadline, after_free)
     except BaseException as exc:
         failure = exc
         raise
@@ -103,14 +106,16 @@ def run_worker(process, parent, child, host, emit, deadline):
         attempt("worker", reap)
         attempt("child", child.close)
         attempt("parent", parent.close)
-        attempt("terminal", terminal)
+        if not shared:
+            attempt("terminal", terminal)
         for stage, exc in errors:
             emit(dict(event="cleanup_failed", stage=stage, error=type(exc).__name__, reason=str(exc)))
         if failure is not None:
             emit(dict(event="stop", error=type(failure).__name__, reason=str(failure)))
         elif errors:
             raise errors[0][1]
-    emit(dict(event="memory", swap_bytes=host.swap_bytes, flagged=host.flagged))
+    if not shared:
+        emit(dict(event="memory", swap_bytes=host.swap_bytes, flagged=host.flagged))
 
 
 def measure(models, library, artifact, controls, emit):
