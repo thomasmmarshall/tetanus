@@ -2,6 +2,10 @@
 
 #![forbid(unsafe_code)]
 
+mod packed;
+
+pub use packed::{PackedType, PackedView, packed_views};
+
 use std::collections::{BTreeMap, HashSet};
 use std::io::{self, BufReader, Read, Seek};
 
