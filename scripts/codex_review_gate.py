@@ -122,12 +122,16 @@ def pull_head(pull):
     return sha
 
 
-def pending_status(repo, head):
+def review_status(repo, head):
     statuses = github_api(f"repos/{repo}/commits/{head}/status")
     for status in statuses["statuses"]:
-        if status["context"] == STATUS_CONTEXT and status["state"] == "pending":
+        if status["context"] == STATUS_CONTEXT:
             return status
     return None
+
+
+def needs_refresh(status):
+    return status is None or status["state"] == "pending"
 
 
 def discover(repo):
@@ -138,7 +142,7 @@ def discover(repo):
     for page in pages:
         for pull in page:
             head = pull_head(pull)
-            if head is not None and pending_status(repo, head) is not None:
+            if head is not None and needs_refresh(review_status(repo, head)):
                 waiting.append(pull["number"])
                 if len(waiting) == 256:
                     return waiting
@@ -152,7 +156,7 @@ def reconcile(repo, number, scheduled=False):
         return
 
     status_url = f"repos/{repo}/statuses/{head}"
-    if scheduled and pending_status(repo, head) is None:
+    if scheduled and not needs_refresh(review_status(repo, head)):
         return
     run_url = f'{os.environ["GITHUB_SERVER_URL"]}/{repo}/actions/runs/{os.environ["GITHUB_RUN_ID"]}'
 
@@ -190,10 +194,12 @@ def reconcile(repo, number, scheduled=False):
     # Publish only if the inspected head is still current. Bot comments for a
     # newer head trigger a separate evaluation.
     if scheduled:
-        previous = pending_status(repo, head)
+        previous = review_status(repo, head)
         # Recover missed summary updates and late reactions while avoiding
         # repeated writes for reviews that are still in the same state.
-        if previous is None or (state == "pending" and previous["description"] == description):
+        if not needs_refresh(previous) or (
+            previous is not None and state == "pending" and previous.get("description") == description
+        ):
             return
     if pull_head(github_api(pull_url)) == head:
         publish(state, description)

@@ -180,6 +180,8 @@ class ReviewGateTest(unittest.TestCase):
         pull = {"number": 42, "state": "open", "base": {"ref": "main"}, "head": {"sha": HEAD}}
         generic = "Waiting for both Codex reviews to complete on this commit"
         running = "Codex code review completed, security review running"
+        stale = "Codex code review completed, security review on another commit"
+        clean = "Codex code and security reviews passed on this commit"
         unknown_security = {**review(unresolved=None), "has_any_findings": None}
         env = {
             "GITHUB_EVENT_NAME": "schedule",
@@ -189,7 +191,10 @@ class ReviewGateTest(unittest.TestCase):
             "GITHUB_RUN_ID": "123",
         }
         for prior, security, latest_head, expected in (
-            (generic, review(), HEAD, ("success", "Codex code and security reviews passed on this commit")),
+            (None, review(), HEAD, ("success", clean)),
+            (None, review(sha=OTHER_HEAD), HEAD, ("pending", stale)),
+            (None, review(), OTHER_HEAD, None),
+            (generic, review(), HEAD, ("success", clean)),
             (generic, review(unresolved=True), HEAD, ("failure", "Codex reported unresolved findings on this commit")),
             (generic, review(status="running"), HEAD, ("pending", running)),
             (running, unknown_security, HEAD, ("pending", AWAITING_ATTESTATION)),
@@ -197,12 +202,14 @@ class ReviewGateTest(unittest.TestCase):
             (running, review(), OTHER_HEAD, None),
         ):
             with self.subTest(prior=prior, security=security, latest_head=latest_head):
-                status = {"context": "Codex reviews", "state": "pending", "description": prior}
+                statuses = [] if prior is None else [{
+                    "context": "Codex reviews", "state": "pending", "description": prior,
+                }]
                 summary = [[comment(review(), security)]]
-                responses = [pull, {"statuses": [status]}, summary]
+                responses = [pull, {"statuses": statuses}, summary]
                 if security == unknown_security:
                     responses += [[], summary]
-                responses += [{"statuses": [status]}, {**pull, "head": {"sha": latest_head}}, {}]
+                responses += [{"statuses": statuses}, {**pull, "head": {"sha": latest_head}}, {}]
                 with patch.dict(os.environ, env), patch(
                     "codex_review_gate.github_api", side_effect=responses
                 ) as api:
@@ -216,7 +223,7 @@ class ReviewGateTest(unittest.TestCase):
                         [(f"repos/owner/repo/statuses/{HEAD}", f"state={expected[0]}", f"description={expected[1]}")],
                     )
 
-    def test_schedule_discovers_pending_prs_regardless_of_description(self):
+    def test_schedule_discovers_prs_without_a_terminal_gate_status(self):
         def pull(number, sha):
             return {"number": number, "state": "open", "base": {"ref": "main"}, "head": {"sha": sha}}
 
@@ -224,13 +231,14 @@ class ReviewGateTest(unittest.TestCase):
         pending = {"context": "Codex reviews", "state": "pending", "description": AWAITING_ATTESTATION}
         running = {**pending, "description": "Waiting for both Codex reviews to complete on this commit"}
         responses = [
-            [[pull(42, HEAD), pull(43, OTHER_HEAD), pull(44, another_head)]],
+            [[pull(42, HEAD), pull(43, OTHER_HEAD), pull(44, another_head), pull(45, "d" * 40)]],
             {"statuses": [pending]},
             {"statuses": [running]},
             {"statuses": []},
+            {"statuses": [{**pending, "state": "success"}]},
         ]
         with patch("codex_review_gate.github_api", side_effect=responses):
-            self.assertEqual(discover("owner/repo"), [42, 43])
+            self.assertEqual(discover("owner/repo"), [42, 43, 44])
 
     def test_gate_only_targets_open_pull_requests_to_main(self):
         pull = {"state": "open", "base": {"ref": "main"}, "head": {"sha": HEAD}}
