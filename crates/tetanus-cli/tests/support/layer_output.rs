@@ -64,6 +64,34 @@ impl OutputPipelines {
         plan: SequencePlan,
         bindings: &[NamedBinding<'_>],
     ) -> Result<(), String> {
+        // SAFETY: the caller upholds the documented encoder and resource contract.
+        unsafe { self.encode_output(encoder, plan, bindings, false) }
+    }
+
+    /// Normalize each active row and project only absolute position two.
+    /// Other logits rows stay untouched. Requires cache capacity three and
+    /// validates the ordinary full active bindings even if projection is skipped.
+    ///
+    /// # Safety
+    /// The caller must uphold the same contract as [Self::encode_named].
+    #[allow(dead_code)] // The selected output path has a separate integration.
+    pub unsafe fn encode_last_named(
+        &self,
+        encoder: &ProtocolObject<dyn MTLComputeCommandEncoder>,
+        plan: SequencePlan,
+        bindings: &[NamedBinding<'_>],
+    ) -> Result<(), String> {
+        // SAFETY: the caller upholds the documented encoder and resource contract.
+        unsafe { self.encode_output(encoder, plan, bindings, true) }
+    }
+
+    unsafe fn encode_output(
+        &self,
+        encoder: &ProtocolObject<dyn MTLComputeCommandEncoder>,
+        plan: SequencePlan,
+        bindings: &[NamedBinding<'_>],
+        last_only: bool,
+    ) -> Result<(), String> {
         if !ptr::eq(&*encoder.device(), &*self.device)
             || bindings
                 .iter()
@@ -83,7 +111,12 @@ impl OutputPipelines {
                 packed: binding.packed,
             })
             .collect();
-        output_bindings::validate(plan, &spans)?;
+        let last = if last_only {
+            output_bindings::validate_last(plan, &spans)?
+        } else {
+            output_bindings::validate(plan, &spans)?;
+            None
+        };
         let shape = norm_shape(plan);
         shape.spans()?;
 
@@ -102,6 +135,16 @@ impl OutputPipelines {
         let projection = named["output_weight"]
             .packed
             .ok_or("missing packed output shape")?;
+        let project = if last_only {
+            last.map(|row| (1, row.norm_offset, row.logits_offset))
+        } else {
+            Some((
+                shape.rows,
+                named["final_norm"].offset,
+                named["logits"].offset,
+            ))
+        };
+
         // SAFETY: the shared preflight established that named spans are
         // complete, disjoint and on this device. The caller owns the tracked,
         // serial lifetime, so the projection observes the preceding writes.
@@ -114,16 +157,25 @@ impl OutputPipelines {
                 dense("final_gain"),
                 dense("final_norm"),
             )?;
-            self.projection
-                .encode_prompt(
-                    encoder,
-                    projection,
-                    shape.rows,
-                    packed("output_weight"),
-                    packed("final_norm"),
-                    packed("logits"),
-                )
-                .map_err(|e| e.to_string())
+            if let Some((tokens, norm_offset, logits_offset)) = project {
+                self.projection
+                    .encode_prompt(
+                        encoder,
+                        projection,
+                        tokens,
+                        packed("output_weight"),
+                        metal_decode::BufferBinding {
+                            offset: norm_offset,
+                            ..packed("final_norm")
+                        },
+                        metal_decode::BufferBinding {
+                            offset: logits_offset,
+                            ..packed("logits")
+                        },
+                    )
+                    .map_err(|e| e.to_string())?;
+            }
+            Ok(())
         }
     }
 }
