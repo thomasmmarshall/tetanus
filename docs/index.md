@@ -335,7 +335,7 @@ All five [synthetic scale controls](../experiments/engine/provenance.md#syntheti
 
 ## 2027-01-01 · Instruct verification cache diagnostic
 
-[Cache control and backend sampling](../experiments/002/allocation.md) isolate the verification read and record backend initialization separately from native model open. The comparison requires a separate physical admission and cannot release generation.
+[Cache control and backend sampling](../experiments/002/allocation.md) isolate the verification read and record backend initialization separately from native model open. The admitted Instruct run remained at normal pressure through load, then stopped at empty-context allocation with pressure level 2 and +2,968 swap-out pages. It produced no token plans or approval.
 
 ## 2027-01-01 · Study 002 matched 4B development run registration
 
