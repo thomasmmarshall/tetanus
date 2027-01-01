@@ -1,5 +1,9 @@
 # Prior work · 2027-01-01
 
+## GGUF inventory · 2027-01-01
+
+Searched `GGUF tensor inspection gguf dump llama.cpp gguf-py tensor sizes layers experts memory`, `Candle Rust gguf tensor info inspect quantized dtype experts`, `GGUF tensor inspection per layer storage model quantization tensor quantization distribution`, `site:arxiv.org GGUF quantization format GGUF llama.cpp model storage empirical MoE model quantization analysis` and `site:x.com GGUF tensor viewer GGML inspect quantization`. The [GGUF specification](https://github.com/ggml-org/ggml/blob/master/docs/gguf.md) and [llama.cpp type table](https://github.com/ggml-org/llama.cpp/blob/master/gguf-py/gguf/constants.py) define the input. [llama.cpp's dump tool](https://github.com/ggml-org/llama.cpp/blob/master/gguf-py/gguf/scripts/gguf_dump.py), [gguf-inspect](https://pypi.org/project/gguf-inspect/) and [Hugging Face's viewer](https://huggingface.co/docs/hub/gguf) already expose GGUF tensors and metadata. The latter has a [public discussion](https://www.reddit.com/r/LocalLLaMA/comments/1bhwsbh). [GGUF-Metadata Prediction](https://arxiv.org/abs/2609.14864) fits measured throughput to metadata. This CLI focuses on an offline, manifest-scoped static storage account by layer, component, quantization and routed expert group. Indexed X yielded no relevant result and native X search was inaccessible. The pinned llama.cpp source view was unavailable via the web tool. Novelty remains open.
+
 Initial search of arXiv, public web, GitHub and web-indexed X results. No useful X match surfaced. Native X coverage remains unchecked. This is a starting bibliography. No novelty claim.
 
 | Search theme | Closest work | Implication |
