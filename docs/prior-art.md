@@ -730,6 +730,10 @@ the same control flow used by the all-layer executor. No directly
 matching paper or indexed X discussion surfaced. Native X search was
 unavailable. Novelty remains open.
 
+## E10 compact rollout embedding lookup · 2027-01-01
+
+Searched `llama.cpp ggml get_rows quantized embedding Q4_K GitHub token lookup row GGUF stride`, `site:arxiv.org quantized embedding lookup row language model embedding compression` and `site:x.com llama.cpp quantized token embedding get_rows packed row GGUF`. [llama.cpp's graph](https://github.com/ggml-org/llama.cpp/blob/master/src/llama-graph.cpp) selects embedding rows by token ID. [Quantized lookup table research](https://arxiv.org/abs/2610.21810) studies compressing and reconstructing rows on demand. This helper borrows the unchanged encoded payload of one row from a checked Qwen3 table for later Metal staging. Indexed X surfaced no directly relevant result and native X was unavailable. Novelty remains open.
+
 ## E10 all-layer sequence adapter · 2027-01-01
 
 Searched `llama.cpp Metal chunked prefill llama_batch token positions KV cache split GitHub test`, `site:arxiv.org chunked prefill KV cache split prompts inference Sarathi`, `llama.cpp chunked prompt logits rows llama_get_logits_ith batch github all tokens` and `site:x.com llama.cpp chunked prefill Metal KV cache position batch`. [llama.cpp's KV implementation](https://github.com/ggml-org/llama.cpp/blob/master/src/llama-kv-cache.cpp) places microbatches using cache positions, and its [public API](https://github.com/ggml-org/llama.cpp/blob/master/include/llama.h) exposes selected output rows in batch order. [SARATHI](https://arxiv.org/abs/2308.16369) splits prefill for inference scheduling. This fixed calibration reuses one arena across serial chunks and validates retained bytes at each completion before returning all three raw output rows. The compact embedding table contains only the two distinct token rows. Indexed X returned no direct match. Native X was unavailable. Novelty remains open.
