@@ -62,6 +62,8 @@ The [download manifest](../experiments/baseline-models.lock) fixes three Q4_K_M 
 
 ![Warm prompt and decode throughput](../experiments/baseline/throughput.svg)
 
+The [E01 replay contract](../experiments/engine/e01/protocol.md) fixes synthetic IDs, batch boundaries, logits requests, cache depths and placement for matched pp512 and tg128. The offline check accepts two exact synthetic records and rejects a one-token mismatch even when both records contain it. Observed execution records are pending. No inference or timing was performed.
+
 ## 2027-01-01 · T02 packed ternary Metal correctness screen
 
 On the [physical M2 screen](../experiments/engine/ternary-metal.md), packed and expanded Metal kernels each matched all 147 expected outputs exactly. The Q4 and full-layer comparisons remain open. Training stays on hold.
