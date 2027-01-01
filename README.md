@@ -33,7 +33,7 @@ The doctor command compiles Metal source at runtime and checks four GPU results 
 
 Pre-commit checks staged whitespace, rejects unstaged build changes, runs the CI checks, and runs the GPU check for build changes on macOS. Pull request CI runs the repository checks on Linux and cross-checks and lints the Apple Silicon target without linking. Hosted macOS CI runs native tests after relevant changes land on `main`, or when started manually. Native failures can therefore surface after merge. Hosted machines do not provide performance evidence. The path guard cannot detect secrets embedded in ordinary source files. Review staged content before pushing.
 
-The Codex review gate on `main` refreshes when the review bot posts or updates a PR comment. Scheduled reconciliation checks for late attestations, and maintainers can refresh a PR manually. Repository policy blocks `pull_request_target`.
+The required `Codex code review` check passes when the trusted bot reports a completed, clean code review for the current commit. Security review is paused. The gate refreshes on bot comment updates and checks pending or missing results on a schedule. If the bot summary is current and the check is stale, refresh it with `gh workflow run codex-reviews.yml --ref main -f pull_request=PR_NUMBER`. If the PR base changed, open a new PR directly against `main` with a new head commit.
 
 ## Run from a development checkout
 
