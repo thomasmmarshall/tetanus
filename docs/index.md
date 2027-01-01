@@ -271,7 +271,7 @@ Compare free and grammar-constrained decoding, independently add policy-neutral 
 
 ## 2027-01-01 · Study 002 matched Qwen3 harness
 
-The [offline harness protocol](../experiments/002/harness/protocol.md) pairs development prompts, answer constraints and final budgets across checkpoint-appropriate templates. The synthetic fixtures cover cap transitions, incomplete answers, context accounting and fail-closed receipts. No model execution or model-quality results. [Prior work](prior-art.md#matched-qwen3-reasoning-budget-harness--2027-01-01)
+The [offline harness protocol](../experiments/002/harness/protocol.md) pairs development prompts, answer constraints and final budgets across checkpoint-appropriate templates. The synthetic fixtures cover cap transitions, context exhaustion during forced closure, incomplete answers, artifact identity and fail-closed receipts. No model execution or model-quality results. [Prior work](prior-art.md#matched-qwen3-reasoning-budget-harness--2027-01-01)
 
 ## 2027-01-01 · Citation aggregate checks
 

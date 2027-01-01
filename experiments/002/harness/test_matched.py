@@ -96,6 +96,47 @@ class MatchedTests(unittest.TestCase):
                 self.assertFalse(rows[1].correct)
                 self.assertEqual(rows[1].receipt.total_tokens, 32)
 
+    def test_context_stop_during_forced_closure(self):
+        interrupted = replace(
+            THOUGHT, prompt_tokens=23, reasoning_tokens=8, boundary_tokens=0,
+            final_tokens=0, reasoning_stop=ReasoningStop.CLOSURE_INTERRUPTED,
+            final_stop=FinalStop.CONTEXT_LIMIT, answer=None, required_boundary_tokens=2,
+        )
+        for inserted in (0, 1):
+            with self.subTest(inserted=inserted):
+                rows = run_matched(
+                    CASES[:1], (INSTRUCT, THINKING), SETTINGS,
+                    lambda request: replace(interrupted, boundary_tokens=inserted)
+                    if request.arm.thinks else DIRECT,
+                )
+                self.assertFalse(rows[1].correct)
+                counts = summarize(rows)["thinking", "binding"]
+                self.assertEqual(counts["total_tokens"], 31 + inserted)
+                self.assertEqual(counts["reasoning_closure_interrupted"], 1)
+                self.assertEqual(counts["stop_context_limit"], 1)
+
+        for invalid in (
+            replace(interrupted, required_boundary_tokens=None),
+            replace(interrupted, required_boundary_tokens=1),
+            replace(interrupted, boundary_tokens=2),
+            replace(interrupted, reasoning_tokens=7),
+            replace(interrupted, final_tokens=1),
+            replace(interrupted, answer="YES"),
+            replace(interrupted, final_stop=FinalStop.INVALID),
+            replace(THOUGHT, required_boundary_tokens=2),
+        ):
+            with self.subTest(invalid=invalid), self.assertRaises(RunAborted):
+                run_matched(CASES[:1], (INSTRUCT, THINKING), SETTINGS,
+                            lambda request: invalid if request.arm.thinks else DIRECT)
+
+    def test_distinct_checkpoints_cannot_share_artifact(self):
+        def backend(_):
+            self.fail("artifact alias reached backend")
+
+        alias = replace(THINKING, artifact_id=INSTRUCT.artifact_id)
+        with self.assertRaisesRegex(ValueError, "distinct verified artifacts"):
+            run_matched(CASES, (INSTRUCT, alias), SETTINGS, backend)
+
     def test_inconsistent_receipts_abort_without_retry(self):
         for bad in (
             replace(THOUGHT, reasoning_tokens=9),
