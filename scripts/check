@@ -52,6 +52,12 @@ PYTHONPATH=experiments/002 python3 -B -m live.test_adapter
 PYTHONPATH=experiments/002 python3 -B -m live.test_token_parity
 PYTHONPATH=experiments/002 python3 -B -m live.test_replay
 python3 -B experiments/002/preflight/test_check.py
+(
+    replay_tmp=$(mktemp -d)
+    trap 'rm -rf "$replay_tmp"' EXIT
+    c++ -std=c++17 -Wall -Wextra -Werror experiments/engine/cli-pair/test_llama_replay.cpp -o "$replay_tmp/test"
+    "$replay_tmp/test"
+)
 python3 -B experiments/engine/e02/test_reconcile.py
 python3 -B experiments/qwen3-reference/test_gguf_oracle.py
 python3 -B experiments/qwen3-reference/test_greedy_oracle.py

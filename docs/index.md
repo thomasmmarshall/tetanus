@@ -232,6 +232,8 @@ The [download manifest](../experiments/baseline-models.lock) fixes three Q4_K_M 
 
 The [E01 replay contract](../experiments/engine/e01/protocol.md) fixes synthetic IDs, batch boundaries, logits requests, cache depths and placement for matched pp512 and tg128. The offline check accepts two exact synthetic records and rejects a one-token mismatch even when both records contain it. The E01 tg128 control expects effective batch and microbatch limits of 256 from its aligned causal context. A regression derives both workloads’ limits from the pinned clamp and requested settings. The llama.cpp adapter now captures per-request receipts and environment telemetry. Offline parser tests cover complete records, CPU output placement, duplicate placement and incomplete requests. On the [physical M2](../experiments/engine/e01/readiness.md), both observed controls matched pp512 and tg128 with zero swap-out increases across all four requests. The screen establishes work identity only.
 
+The [forced-input llama.cpp control](../experiments/engine/cli-pair/llama-replay.md) records the two timed phases and raw argmax winners for the same prompt and forced IDs on warmup and measured passes. The installed library build and synthetic controls passed. No latency or model result was collected.
+
 ## 2027-01-01 · E07 tiled prompt projection
 
 The [dense FP32 projection](../experiments/engine/e07/protocol.md) matched all 84,516 synthetic outputs exactly on a physical Apple M2. The tiled variant uses 2,048 bytes of static threadgroup scratch. Packed weights, model parity and performance remain open. [Prior work](prior-art.md#tiled-metal-prompt-projection--2027-01-01)
