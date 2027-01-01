@@ -691,6 +691,20 @@ native search was unavailable. Novelty is open.
 
 Searched `ggml Metal tensor buffer offset view arena alias lifetime layer cache per layer llama.cpp retrieval github neural network memory planning`, `TVM tensor alias storage planning lifetime buffer management static memory planner neural networks USMP arxiv`, `ggml metal ggml_metal_get_buffer_id tensor view offset ggml-metal-ops github` and `site:x.com llama.cpp Metal KV cache swapped layer buffer offset`. [GGML Metal's binding code](https://github.com/ggml-org/ggml/blob/master/src/ggml-metal/ggml-metal-ops.cpp) selects backing buffer and view offset. A [llama.cpp discussion](https://github.com/ggml-org/llama.cpp/issues/5623) illustrates why the backing buffer alone cannot identify a tensor. [TVM's unified static memory planning](https://github.com/apache/tvm-rfcs/blob/main/rfcs/0009_Unified_Static_Memory_Planning.md) addresses allocation and lifetimes. This control checks caller-assembled bindings against the existing fixed layout's layer and chunk after ordinary sequence validation. Indexed X returned no usable match. Native X was unavailable. Novelty remains open.
 
+## Prospective two-pin preflight · 2027-01-01
+
+Searched `arxiv language model evaluation reproducibility tokenization templates`,
+`site:github.com lm-evaluation-harness check integrity tokenizer`,
+`site:github.com/ggerganov/llama.cpp/discussions n_ctx n_ubatch actual size` and
+`site:x.com llama.cpp preflight tokenizer evaluation`.
+[Reproducible evaluation](https://arxiv.org/abs/2405.14782) discusses
+sensitivity to evaluation setup. [lm-evaluation-harness](https://github.com/EleutherAI/lm-evaluation-harness)
+provides an evaluation framework. [Ollama issue 18865](https://github.com/ollama/ollama/issues/18865)
+discusses capacity and microbatch settings on a different architecture.
+Here we compare all 324 case-bound token fingerprints against a prior
+vocabulary-only export during a supervised allocation preflight. No
+relevant indexed X result surfaced. Novelty remains open.
+
 ## Final aligned 4B capacity · 2027-01-01
 
 Searched `site:github.com ggml llama.cpp n_ctx_seq padding 256 n_ubatch`,

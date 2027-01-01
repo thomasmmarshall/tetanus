@@ -26,7 +26,8 @@ DIAGNOSTIC_CONTEXT = 1024
 MICROBATCH = 64
 
 
-def probe(channel, models, library, artifact, controls, context=DIAGNOSTIC_CONTEXT):
+def probe(channel, models, library, artifact, controls, context=DIAGNOSTIC_CONTEXT,
+          checkpoint=Checkpoint.INSTRUCT_2507, after_free=None):
     def edge(name):
         channel.send(("phase", name, resource.getrusage(resource.RUSAGE_SELF).ru_maxrss))
         if channel.recv() != ("continue", name):
@@ -37,9 +38,9 @@ def probe(channel, models, library, artifact, controls, context=DIAGNOSTIC_CONTE
         controls = dict(controls, context_limit=context)
         runtime = RuntimeSettings(controls["context_limit"], controls["batch_size"],
                                   controls["threads"], controls["metal"], microbatch=MICROBATCH)
-        with verify_checkpoint(Checkpoint.INSTRUCT_2507, models, uncached=True) as verified:
+        with verify_checkpoint(checkpoint, models, uncached=True) as verified:
             if verified.artifact_id != artifact:
-                raise ValueError("wrong Instruct identity")
+                raise ValueError("wrong checkpoint identity")
             edge("verified")
             with open_model(library, verified, runtime, after_backend=lambda: edge("backend")) as model:
                 edge("loaded")
@@ -47,6 +48,8 @@ def probe(channel, models, library, artifact, controls, context=DIAGNOSTIC_CONTE
                     validate_runtime(model.effective_settings, controls, diagnostic_microbatch=MICROBATCH)
                     edge("allocated")
                 edge("freed")
+                if after_free is not None:
+                    after_free(channel, verified, model)
             edge("unloaded")
         edge("closed")
     finally:
@@ -93,7 +96,14 @@ def measure(models, library, artifact, controls, emit):
 
 
 def main(protocol=PROTOCOL, run=measure, context=DIAGNOSTIC_CONTEXT):
-    parser = argparse.ArgumentParser(description=__doc__)
+    def single(models, library, plan, emit):
+        run(models, library, plan.arms[0].artifact_id, plan.config["settings"], emit)
+
+    launch(protocol, single, context, __doc__)
+
+
+def launch(protocol, run, context, description):
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--protocol", choices=(protocol,), required=True)
     parser.add_argument("--models", type=Path, required=True)
     parser.add_argument("--released-commit", required=True)
@@ -128,7 +138,7 @@ def main(protocol=PROTOCOL, run=measure, context=DIAGNOSTIC_CONTEXT):
                       diagnostic_context=context,
                       logical_batch=plan.config["settings"]["batch_size"], microbatch=MICROBATCH,
                       provenance=info, shim=digest(library.read_bytes())))
-            run(args.models, library, plan.arms[0].artifact_id, plan.config["settings"], emit)
+            run(args.models, library, plan, emit)
         except BaseException as exc:
             emit(dict(event="aborted", error=type(exc).__name__))
             raise

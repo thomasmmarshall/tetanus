@@ -122,6 +122,11 @@ the 64 MiB research stop. The two-pin preflight remains on hold.
 
 [Instruct 768](../experiments/002/final-capacity.md) reserved 108 MiB of F16 KV. System swap-outs stayed flat through teardown, but pressure remained at warning level in the terminal sample. This closes the capacity search. The run evaluated no tokens.
 
+## 2027-01-01 · Two-pin development preflight
+
+[Research preflight](../experiments/002/research-pair.md) checks all 324
+token plans under a single research budget. No generation or approval.
+
 ## 2027-01-01 · Instruct physical microbatch diagnostic
 
 [Physical microbatch 64](../experiments/002/allocation.md) retains logical batch 512 and the eight allocation barriers. The diagnostic recorded 21.50 MiB of Instruct Metal compute reservation, down from 172.01 MiB at microbatch 512. Pressure reached level 2 at empty-context allocation, with zero swap-out growth. The guard stopped the run before token preparation.
