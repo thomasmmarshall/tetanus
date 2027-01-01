@@ -1,0 +1,5 @@
+control,workload,tokens,batches,logits,depth_before,depth_after,sha256,native_swap_delta_pages,outer_swap_delta_pages,page_size,pressure_before,pressure_after,thermal_before,thermal_after
+A,pp512,512,1,1,0,512,1ded73b8880c14f03fa2f565f62444aa2177e7ec3ffcf953fadcc070bf2641c4,0,0,16384,normal,normal,fair,fair
+A,tg128,128,128,128,0,128,9175551d0e01c5dd85d2252c734db771dd1518240f1d6f2cce9c6fb0f3046021,0,0,16384,normal,normal,fair,fair
+B,pp512,512,1,1,0,512,1ded73b8880c14f03fa2f565f62444aa2177e7ec3ffcf953fadcc070bf2641c4,0,0,16384,normal,normal,fair,fair
+B,tg128,128,128,128,0,128,9175551d0e01c5dd85d2252c734db771dd1518240f1d6f2cce9c6fb0f3046021,0,0,16384,normal,normal,fair,fair
