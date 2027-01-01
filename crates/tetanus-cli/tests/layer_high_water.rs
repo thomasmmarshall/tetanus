@@ -211,3 +211,28 @@ fn sequence_phases_keep_at_most_one_prefix_and_drop_it_before_readback() {
         );
     }
 }
+
+#[test]
+fn sequence_residency_scenarios_charge_one_bundle_per_earlier_schedule() {
+    let arena = LayerLayout::new(SequencePlan::new(ROWS, 0, ROWS).unwrap(), true)
+        .unwrap()
+        .bytes();
+    let bundle = arena as u64 + 1_101_459_712_u64;
+    let checkpoint = 1_282_439_264_u64;
+    let prefix = 1_584_128_u64;
+    let output = (ROWS * (4 * H + VOCAB) * F32) as u64;
+    assert_eq!(bundle, 1_104_423_184);
+    for (previous, (encode, readback)) in [
+        (2_388_446_576, 2_388_783_984),
+        (3_492_869_760, 3_493_207_168),
+        (4_597_292_944, 4_597_630_352),
+        (5_701_716_128, 5_702_053_536),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let current_and_retained = checkpoint + (previous as u64 + 1) * bundle;
+        assert_eq!(current_and_retained + prefix, encode);
+        assert_eq!(current_and_retained + output, readback);
+    }
+}
