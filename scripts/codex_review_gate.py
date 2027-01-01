@@ -106,6 +106,28 @@ def pull_head(pull):
     return sha
 
 
+def awaiting_attestation(repo, head):
+    statuses = github_api(f"repos/{repo}/commits/{head}/status")
+    return any(
+        status["context"] == STATUS_CONTEXT
+        and status["state"] == "pending"
+        and status["description"] == AWAITING_ATTESTATION
+        for status in statuses["statuses"]
+    )
+
+
+def discover(repo):
+    pages = github_api(
+        f"repos/{repo}/pulls?state=open&base=main&per_page=100", "--paginate", "--slurp"
+    )
+    return [
+        pull["number"]
+        for page in pages
+        for pull in page
+        if awaiting_attestation(repo, pull_head(pull))
+    ][:256]
+
+
 def reconcile(repo, number, scheduled=False):
     pull_url = f"repos/{repo}/pulls/{number}"
     head = pull_head(github_api(pull_url))
@@ -113,16 +135,7 @@ def reconcile(repo, number, scheduled=False):
         return
 
     status_url = f"repos/{repo}/statuses/{head}"
-    def awaiting_attestation():
-        statuses = github_api(f"repos/{repo}/commits/{head}/status")
-        return any(
-            status["context"] == STATUS_CONTEXT
-            and status["state"] == "pending"
-            and status["description"] == AWAITING_ATTESTATION
-            for status in statuses["statuses"]
-        )
-
-    if scheduled and not awaiting_attestation():
+    if scheduled and not awaiting_attestation(repo, head):
         return
     run_url = f'{os.environ["GITHUB_SERVER_URL"]}/{repo}/actions/runs/{os.environ["GITHUB_RUN_ID"]}'
 
@@ -158,7 +171,7 @@ def reconcile(repo, number, scheduled=False):
                 break
     # The status belongs only to the head actually inspected. A synchronize
     # event schedules its own evaluation if the PR moved while we read comments.
-    if scheduled and (state != "success" or not awaiting_attestation()):
+    if scheduled and (state != "success" or not awaiting_attestation(repo, head)):
         return
     if pull_head(github_api(pull_url)) == head:
         publish(state, description)
@@ -167,12 +180,11 @@ def reconcile(repo, number, scheduled=False):
 def main():
     repo = os.environ["GITHUB_REPOSITORY"]
     if os.environ.get("GITHUB_EVENT_NAME") == "schedule":
-        pages = github_api(
-            f"repos/{repo}/pulls?state=open&base=main&per_page=100", "--paginate", "--slurp"
-        )
-        for page in pages:
-            for pull in page:
-                reconcile(repo, pull["number"], scheduled=True)
+        if "CODEX_REVIEW_PR" in os.environ:
+            reconcile(repo, int(os.environ["CODEX_REVIEW_PR"]), scheduled=True)
+        else:
+            with Path(os.environ["GITHUB_OUTPUT"]).open("a") as output:
+                print(f"pull_requests={json.dumps(discover(repo))}", file=output)
         return
 
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())

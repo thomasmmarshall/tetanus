@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from codex_review_gate import AWAITING_ATTESTATION, BOT_ID, BOT_LOGIN, evaluate, main, pull_head
+from codex_review_gate import AWAITING_ATTESTATION, BOT_ID, BOT_LOGIN, discover, evaluate, main, pull_head
 
 
 HEAD = "a" * 40
@@ -143,12 +143,13 @@ class ReviewGateTest(unittest.TestCase):
         success = {**pending, "state": "success"}
         env = {
             "GITHUB_EVENT_NAME": "schedule",
+            "CODEX_REVIEW_PR": "42",
             "GITHUB_REPOSITORY": "owner/repo",
             "GITHUB_SERVER_URL": "https://github.example",
             "GITHUB_RUN_ID": "123",
         }
         for expected in (False, True):
-            initial = [[[pull]], pull, {"statuses": [pending if expected else success]}]
+            initial = [pull, {"statuses": [pending if expected else success]}]
             if expected:
                 initial += [[[summary]], [[reaction]], [[summary]], {"statuses": [pending]}, pull, {}]
             with self.subTest(expected=expected), patch.dict(os.environ, env), patch(
@@ -157,6 +158,17 @@ class ReviewGateTest(unittest.TestCase):
                 main()
             writes = [call.args for call in api.call_args_list if "--method" in call.args]
             self.assertEqual([args[6] for args in writes], ["state=success"] if expected else [])
+
+    def test_schedule_discovers_only_waiting_prs(self):
+        def pull(number, sha):
+            return {"number": number, "state": "open", "base": {"ref": "main"}, "head": {"sha": sha}}
+
+        pending = {"context": "Codex reviews", "state": "pending", "description": AWAITING_ATTESTATION}
+        responses = [
+            [[pull(42, HEAD), pull(43, OTHER_HEAD)]], {"statuses": [pending]}, {"statuses": []}
+        ]
+        with patch("codex_review_gate.github_api", side_effect=responses):
+            self.assertEqual(discover("owner/repo"), [42])
 
     def test_gate_only_targets_open_pull_requests_to_main(self):
         pull = {"state": "open", "base": {"ref": "main"}, "head": {"sha": HEAD}}
