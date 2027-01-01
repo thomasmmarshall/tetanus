@@ -83,21 +83,12 @@ impl PackedDecode {
         }
     }
 
-    /// Encode a dispatch on an existing compute encoder. The caller handles
-    /// encoder completion, command submission and any synchronization.
-    ///
-    /// For numerical correctness, the read spans must contain initialized
-    /// GGUF little-endian blocks of the selected format and F32 activations.
-    /// Finite arithmetic is the caller's responsibility. GPU-private weights
-    /// are never copied to the host for inspection.
+    /// Encode a one-token packed projection.
     ///
     /// # Safety
     ///
-    /// Use an active encoder. Keep resources alive and accessible until the
-    /// command has completed, including backing storage for no-copy buffers.
-    /// Distinct buffer objects must not alias within the bound spans. Ensure
-    /// all prior writes are visible and order conflicting accesses, including
-    /// CPU accesses, resource reuse and hazards on untracked buffers.
+    /// The caller must satisfy the resource and synchronization conditions of
+    /// [`Self::encode_prompt`].
     pub unsafe fn encode(
         &self,
         encoder: &ProtocolObject<dyn MTLComputeCommandEncoder>,
@@ -106,9 +97,38 @@ impl PackedDecode {
         input: BufferBinding<'_>,
         output: BufferBinding<'_>,
     ) -> Result<(), DecodeError> {
+        // SAFETY: this is a one-token instance of the same binding contract.
+        unsafe { self.encode_prompt(encoder, shape, 1, weights, input, output) }
+    }
+
+    /// Encode one packed matrix-vector dispatch per token into an existing encoder.
+    /// Input rows are contiguous F32 in token order, with one element per matrix
+    /// column. Output rows are contiguous F32 in the same order, with one element
+    /// per matrix row. The whole request is validated before the first dispatch.
+    ///
+    /// The caller provides initialized little-endian GGUF blocks and F32
+    /// activations and owns encoder completion, command status and synchronization.
+    ///
+    /// # Safety
+    ///
+    /// Use an active encoder. Keep resources alive and accessible until the
+    /// command has completed, including backing storage for no-copy buffers.
+    /// Distinct buffer objects must not alias within the bound spans. Ensure
+    /// all prior writes are visible and order conflicting accesses, including
+    /// CPU accesses, resource reuse and hazards on untracked buffers.
+    pub unsafe fn encode_prompt(
+        &self,
+        encoder: &ProtocolObject<dyn MTLComputeCommandEncoder>,
+        shape: PackedShape,
+        tokens: usize,
+        weights: BufferBinding<'_>,
+        input: BufferBinding<'_>,
+        output: BufferBinding<'_>,
+    ) -> Result<(), DecodeError> {
         let pipeline = self.pipeline(shape.format);
         let bindings = [weights, input, output];
-        let ranges = shape.binding_ranges(
+        let ranges = shape.prompt_binding_ranges(
+            tokens,
             bindings.map(|binding| binding.offset),
             bindings.map(|binding| binding.buffer.length()),
         )?;
@@ -142,19 +162,27 @@ impl PackedDecode {
             depth: 1,
         };
         encoder.setComputePipelineState(pipeline);
-        // SAFETY: sizes, alignment, overlap and device identity were checked
-        // before binding. The caller guarantees external lifetime and hazards.
+        // SAFETY: the full matrix span, device and alignment were checked.
         // setBytes copies the initialized, repr(C) dispatch arguments.
         unsafe {
-            for (index, binding) in bindings.into_iter().enumerate() {
-                encoder.setBuffer_offset_atIndex(Some(binding.buffer), binding.offset, index);
-            }
+            encoder.setBuffer_offset_atIndex(Some(weights.buffer), weights.offset, 0);
             encoder.setBytes_length_atIndex(NonNull::from(&args).cast(), size_of_val(&args), 3);
         }
-        encoder.dispatchThreadgroups_threadsPerThreadgroup(
-            grid(shape.rows as usize),
-            grid(pipeline.threadExecutionWidth()),
-        );
+        for token in 0..tokens {
+            let input_offset = input.offset + token * shape.input_span;
+            let output_offset = output.offset + token * shape.output_span;
+            // SAFETY: the checked full spans bound every token offset and
+            // guarantee disjoint aligned reads and writes. The caller keeps
+            // the resources alive and synchronized through completion.
+            unsafe {
+                encoder.setBuffer_offset_atIndex(Some(input.buffer), input_offset, 1);
+                encoder.setBuffer_offset_atIndex(Some(output.buffer), output_offset, 2);
+            }
+            encoder.dispatchThreadgroups_threadsPerThreadgroup(
+                grid(shape.rows as usize),
+                grid(pipeline.threadExecutionWidth()),
+            );
+        }
         Ok(())
     }
 }

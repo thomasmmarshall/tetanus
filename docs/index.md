@@ -273,6 +273,8 @@ The [offline packing fault controls](../experiments/engine/e05/float-calibration
 
 The [E05 embedding lookup](../experiments/engine/e05/embeddings.md) expands selected Q4_K and Q6_K rows in token order into a contiguous F32 GPU buffer. The exact independent GGML screen is queued.
 
+The [serial packed prefill control](../experiments/engine/e05/serial-prefill.md) applies the same packed projection to each token row in one compute encoder. It fixes the layout and exact synthetic tail cases for comparison with a tiled kernel.
+
 ### Qwen3 FP32 Metal RMSNorm
 
 The [RMSNorm protocol](../experiments/engine/rms-norm.md) covers both token-wide rows and separate Q and K head rows before RoPE. The baseline uses one SIMD group per row with no global or threadgroup scratch. Physical numerical validation is pending. [Prior work](prior-art.md#qwen3-metal-rmsnorm--2027-01-01)
