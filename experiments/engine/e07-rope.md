@@ -38,3 +38,16 @@ The tap covers exactly the current chunk in token/head/channel order with `plan.
 The dedicated synthetic screen covers position zero and absolute positions 1 and 2 in `[0,42,42]`. Require the untapped and tapped Q and cache output bytes to agree, confirm the compact suffix and guards, and check that the actual F32 tap rounds to the stored F16 K at every written channel. Signed zeros are numerically equal in the K rounding check. Reject overlap, misalignment, truncation, a nonfinite tap or a mismatched conversion. The independent numerical reference remains separate from this same-source cache check.
 
 Host controls run via `cargo test --locked -p tetanus-cli --test metal_rope`. The separate physical command, pending a coordinator grant, is `cargo test --locked -p tetanus-cli --test metal_rope -- physical::qwen3_key_tap_matches_cache_and_preserves_untapped_results --exact --ignored --nocapture`. No numerical acceptance thresholds are introduced.
+
+### Physical tap screen · 2027-01-01
+
+The exclusive Apple M2 screen passed at `44a8c9001c3a6247c552c146df9d580d941e2e9c` with 8 GPU cores, 8 GB unified memory, macOS 27.3.1 (`26C91`), Rust 1.101.0 and Cargo 1.101.0. The locked default test profile selected one test and completed it. The MSL options and synthetic projections were those specified above.
+
+| Exact control | Logical elements | Result |
+| --- | ---: | --- |
+| Full F32 tap narrowed to the stored F16 K | 3,072 | Matched |
+| Compact suffix F32 tap narrowed to the stored F16 K at positions 1 and 2 | 2,048 | Matched |
+| Compact suffix tap versus corresponding full tap rows | 2,048 | Bit-identical |
+| Full tapped Q, K and V versus untapped Q, K and V | 6,144 Q, 3,072 K, 3,072 V | Bit-identical |
+
+The position-zero K tap matched the normalized F32 key. The suffix Q matched the ordinary full output slice, the existing K cache was preserved on suffix replay, and tap sentinels remained intact. The corrected negative probes rejected short, unaligned and aliased tap bindings. The same-source controls allow either sign of zero for cache rounding. This fixture checks tracing and cache representation. Model parity and numerical acceptance remain open.
