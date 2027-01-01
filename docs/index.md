@@ -181,6 +181,10 @@ A dependency-free Rust CPU reference using invented weights matched the independ
 
 On the physical 8 GiB M2, the layerwise Rust reference matched an independent GGML/PyTorch graph across all 28 layers on both registered sequences. Held-out maximum errors were `2.36e-11` for activations and `1.16e-13` for logits. Rust peak RSS was 413.8 MiB with zero system swap-outs. The separate llama.cpp CPU control matched Rust's top choice in all seven positions. [GGUF parity protocol](../experiments/qwen3-reference/protocol.md#pinned-qwen3-17b-gguf-parity--2027-01-01) · [Results](../experiments/qwen3-reference/results.md#pinned-qwen3-17b-gguf--2027-01-01) · [llama.cpp control](../experiments/qwen3-reference/runtime/results.md)
 
+## 2027-01-01 · Pinned Qwen3 sequence supervisor
+
+The [three-token supervisor](../experiments/qwen3-reference/block_sequence.py) checks four partitions of `[0, 42, 42]` for exact F32 agreement within each arm and verifies K/V cache rounding. It reports nine CPU versus Metal diagnostics per position as Unchecked. Only synthetic validator tests have run for this implementation. Worker integration and physical results are pending.
+
 ## 2027-01-01 · E04 offline parity controls
 
 The trace comparator detected transposed Q weights, shifted RoPE positions and
