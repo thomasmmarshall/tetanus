@@ -1,0 +1,3 @@
+kernel,fixtures,outputs_checked,mismatches,max_absolute_error
+ternary_packed,21,147,0,0
+ternary_expanded,21,147,0,0
