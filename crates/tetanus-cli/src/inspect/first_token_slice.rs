@@ -166,4 +166,4 @@ fn run(file: &[u8], header: &Header, mut observe: impl FnMut(Tap<'_>)) -> io::Re
 mod tests;
 
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
-mod pinned;
+pub(super) mod pinned;

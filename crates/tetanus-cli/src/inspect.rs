@@ -2,6 +2,8 @@
 mod first_token;
 #[cfg(test)]
 mod first_token_slice;
+#[cfg(all(test, target_os = "macos", target_arch = "aarch64"))]
+mod metal_zero;
 
 mod execution;
 mod layout;
@@ -402,3 +404,6 @@ mod tests {
         }
     }
 }
+
+#[cfg(all(test, target_os = "macos", target_arch = "aarch64"))]
+mod joined_zero;

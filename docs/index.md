@@ -2,6 +2,14 @@
 
 [Prior work](prior-art.md) · [Study 001](../experiments/001/protocol.md) · [Engine plan](engine.md) · [Ternary core](../experiments/engine/ternary.md)
 
+## 2027-01-01 · Activation summary payload
+
+The [synthetic byte ledger](../experiments/engine/forward/activation-bytes.md) counts captures, tile storage, metadata, reduction state and session scratch. At width 257 and seven valid rows, the F64 summary reduces value payload from 7,196 to 2,056 bytes against valid-only capture. At the block-zero width of 6,144 it doubles one-row payload and lowers three-row payload while increasing peak logical tap storage in both cases. No hardware traffic or timing was measured.
+
+## 2027-01-01 · Joined first block
+
+[Joined CPU and Metal first block](../experiments/qwen3-reference/joined-zero.md) registers nine position-zero diagnostics.
+
 ## 2027-01-01 · Pre-commit index lookups
 
 Hypothesis. Listing required entries once keeps Git process count independent of the number of required files. In the [synthetic hook fixture](../scripts/test-pre-commit), compare a clean alternate index and an ignored staged deletion of a late required input on the parent and candidate. Count Git ls-files processes, including the separate untracked scan. Require two on success and one on missing input. Stop on a changed diagnostic, acceptance mismatch or excess count. Preserve the per-file cases. No timing, model, seed or hardware measurement.
@@ -300,6 +308,8 @@ The [offline packing fault controls](../experiments/engine/e05/float-calibration
 The [E05 embedding lookup](../experiments/engine/e05/embeddings.md) expands selected Q4_K and Q6_K rows in token order into a contiguous F32 GPU buffer. All 25,600 selected values matched independent GGML results bit for bit on the physical M2.
 
 The [serial packed prefill control](../experiments/engine/e05/serial-prefill.md) applies the same packed projection to each token row in one compute encoder. All 420 synthetic outputs matched the independent scalar control exactly on Apple M2, including partial token tiles.
+
+The [synthetic three-token block sequence](../experiments/engine/forward/block-sequence.md) applies the same checked operators to [0,42,42] with explicit absolute positions and full-capacity cache bindings. The registered partition comparison is queued for the physical M2.
 
 ### Qwen3 FP32 Metal RMSNorm
 

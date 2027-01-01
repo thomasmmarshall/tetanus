@@ -1,5 +1,9 @@
 # Prior work · 2027-01-01
 
+## Activation summary transport · 2027-01-01
+
+Searched `activation statistics GPU reduce before CPU readback observer activation quantization PyTorch aminmax github issue`, `online activation statistics GPU streaming reduction Welford activation memory roofline flashattention IO arxiv` and `site:x.com GPU activation statistics reduction CPU readback Metal GPU buffer`. [FlashAttention](https://arxiv.org/abs/2205.14135) models memory traffic for tiled attention. [PPQ's observer](https://github.com/OpenPPL/ppq/blob/master/ppq/quantization/observer/range.py) reduces GPU activations to histograms before moving the summary to the CPU. [LLM Compressor](https://github.com/vllm-project/llm-compressor/blob/main/docs/guides/observers.md) synchronizes reduced activation statistics across ranks, and [PyTorch issue #172082](https://github.com/pytorch/pytorch/issues/172082) discusses GPU calibration encountering CPU observer state. This fixture compares padded and valid-only captures against equal-prompt channel means and counts simultaneous intermediate buffers and logical output payload separately. Indexed X found no directly relevant match and direct X search was unavailable. Novelty remains open.
+
 ## Arm collection and meter qualification · 2027-01-01
 
 Searched `site:arxiv.org MLPerf Power inference measurement synchronization accuracy`, `site:github.com mlcommons power timestamps server synchronization PTD`, `site:reddit.com power meter sampling rate short workload power measurement` and `site:x.com MLPerf energy meter sampling interval inference`. [MLPerf Power](https://arxiv.org/abs/2410.12032) and its [measurement policy](https://github.com/mlcommons/inference_policies/blob/master/power_measurement.adoc) address system boundaries and synchronized collection. [Meter sampling discussion](https://www.reddit.com/r/ElectricalEngineering/comments/17h1moo) considers cumulative readings and integration resolution. E00 couples per-request replay and pressure checks with a separate cumulative-meter uncertainty screen. No relevant indexed X result surfaced. Native X search was unavailable. Novelty remains open.
@@ -11,6 +15,10 @@ Searched `site:arxiv.org activation pruning LLM Wanda FLAP channel activations`,
 ## Identical-control calibration · 2027-01-01
 
 Searched `Kalibera Jones rigorous benchmarking bootstrap execution time`, `site:github.com benchmark paired bootstrap interleaving google benchmark`, `site:news.ycombinator.com benchmarking noise running benchmarks` and `site:x.com benchmarking noise interleaving paired benchmarks`. [Kalibera and Jones](https://evaluate.inf.usi.ch/node/364.html) discuss repeated executions and uncertainty. [Google Benchmark](https://github.com/google/benchmark/blob/main/docs/random_interleaving.md) interleaves repetitions. [Public discussion](https://news.ycombinator.com/item?id=49967427) describes round-robin controls under changing load. E00 applies balanced paired orders and a two-sided noise screen to fixed replay workloads with per-request swap flags. No relevant indexed X result surfaced. Native X was unavailable. Novelty remains open.
+
+## Joined first block · 2027-01-01
+
+Searched “arxiv Qwen3 technical report GQA”, “llama.cpp test backend ops compare CPU Metal intermediate tensors GGML github discussion”, “site:github.com/ggml-org/llama.cpp/issues Metal numerical differences CPU logits” and “site:x.com llama.cpp Metal CPU compare intermediate tensors”. No relevant indexed X post surfaced. The [Qwen3 report](https://arxiv.org/abs/2505.09388) describes the model family. [Backend operation tests](https://github.com/ggml-org/llama.cpp/blob/master/tests/test-backend-ops.cpp) compare operators and [GGML discussion 1063](https://github.com/ggml-org/ggml/discussions/1063) concerns cross-implementation logit disagreement. Here we localize differences at nine named boundaries within one real packed block, including independent values before cache rounding. Novelty remains open.
 
 ## Physical first-token capture · 2027-01-01
 
