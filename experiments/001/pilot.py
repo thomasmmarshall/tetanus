@@ -17,6 +17,13 @@ from typing import Protocol
 
 CLI = ["target/debug/tetanus", "evaluate"]
 MAX_CALLS = 24
+MAX_TOKENS = 256
+TEMPERATURE = 0
+SEED = 42
+SLOTS = 1
+CONTEXT = 4096
+THINKING = False
+CACHE_RAM = 0
 FACTS = [
     ("Capital of Japan?", "Tokyo"), ("Chemical symbol for gold?", "Au"),
     ("Largest planet in the Solar System?", "Jupiter"),
@@ -45,7 +52,7 @@ class Llama:
         self.port, self.key, self.grammar = port, key, grammar
 
     def generate(self, messages, remaining):
-        payload = dict(messages=messages, temperature=0, seed=42, max_tokens=remaining,
+        payload = dict(messages=messages, temperature=TEMPERATURE, seed=SEED, max_tokens=remaining,
                        model="local")
         if self.grammar is not None:
             payload["grammar"] = self.grammar
@@ -93,8 +100,8 @@ def server(name, *, verified=None):
         port = sock.getsockname()[1]
     key = secrets.token_hex(32)
     with sp.Popen(["llama-server", "--offline", "--no-ui", "--host", "127.0.0.1",
-                   "--port", str(port), "-m", str(path), "-np", "1", "-c", "4096",
-                   "--reasoning", "off", "--cache-ram", "0"],
+                   "--port", str(port), "-m", str(path), "-np", str(SLOTS), "-c", str(CONTEXT),
+                   "--reasoning", "on" if THINKING else "off", "--cache-ram", str(CACHE_RAM)],
                   env=server_env(key)) as proc:
         try:
             for _ in range(240):
@@ -149,15 +156,15 @@ def score_purchase(row, reply, evaluator):
 def episode(engine: Backend, row, prompt, tool=None, *, grade=None, observe=None):
     messages = [dict(role="user", content=prompt)]
     seen = set()
-    while row["tokens"] < 256:
-        reply, tokens, stop = engine.generate(messages, 256 - row["tokens"])
+    while row["tokens"] < MAX_TOKENS:
+        reply, tokens, stop = engine.generate(messages, MAX_TOKENS - row["tokens"])
         row["tokens"] += tokens
         if stop == "tool_calls":
             row["failure"] = "protocol"
             return
         if stop not in ("stop", "length"):
             raise RuntimeError(f"unexpected finish reason {stop}")
-        if stop == "length" or row["tokens"] > 256:
+        if stop == "length" or row["tokens"] > MAX_TOKENS:
             row["failure"] = "length"
             return
         call = re.fullmatch(r"CALL ([^\r\n]+)", reply.strip()) if tool else None

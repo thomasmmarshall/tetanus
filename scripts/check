@@ -35,6 +35,7 @@ cargo build --locked --bin tetanus
 python3 -B experiments/001/test_citation_report.py
 python3 -B experiments/001/test_citation.py
 python3 -B experiments/001/test_citation_adapter.py
+python3 -B experiments/001/test_citation_runner.py
 # rustc places intermediate objects beside the output and can shorten its basename.
 mask_tmp=$(mktemp -d)
 trap 'rm -rf "$mask_tmp"' EXIT
