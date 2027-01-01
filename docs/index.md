@@ -68,6 +68,10 @@ The [offline schedule and analysis](../experiments/engine/e00/protocol.md) check
 
 [Artifact pins and engine workload](../experiments/002/models.md) cover the matched 4B systems and later capacity comparison. Only repository metadata and static memory arithmetic were checked. No download or inference.
 
+## 2027-01-01 · 4B loader feasibility
+
+[Read-ahead controls and native engine gaps](../experiments/002/loader-feasibility.md) identify a source-level comparison and the full-lifetime evidence needed to distinguish delayed memory pressure. Offline assessment only.
+
 ## 2027-01-01 · Study 002 loader accounting
 
 [Instruct mapping audit](../experiments/002/loader.md) separates mapped spans from measured worker peak RSS and identifies an early pressure stop before the smaller context could be allocated. Further sizing runs remain on hold.
