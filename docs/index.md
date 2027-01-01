@@ -453,3 +453,7 @@ The [offline harness protocol](../experiments/002/harness/protocol.md) pairs dev
 The [offline ledger](../experiments/engine/e17.md) compares matched masked, compact and 128-aligned compact SwiGLU shapes using invented coordinates. At G64 the 65-channel compact down projection uses 3,456 packed bytes with or without channel alignment. The extra slots move from group tails into channel padding. In the same fixture alignment expands the gate and up projections and raises the total from 8,136 to 12,672 bytes. One compact down group spans different parent scale groups. That group needs a compatibility check before a lossless copy. No runtime or quality evidence.
 
 The [native K-block extension](../experiments/engine/e17.md#native-k-block-padding-protocol--2027-01-01) charges physical 256-input blocks for Q4_K and Q6_K. At hidden width 256 the compact down payload stays flat through 256 retained channels and doubles at 257. The same 512 physical columns cover both the compact 257 and channel-aligned 384 widths. The aligned arm adds gate and up rows. The ledger also tracks zeroed F32 input lanes and parent block mixing.
+
+## 2027-01-01 · E10 all-layer binding provenance
+
+The [host-only checks](../experiments/engine/forward/layer-provenance.md) verify that bound activation spans come from the intended layer and active chunk. The regressions exercise cross-layer cache swaps and stale residual inputs with legal shapes and disjoint spans.
