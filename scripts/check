@@ -30,6 +30,7 @@ python3 -B experiments/001/test_diagnostics.py
 python3 -B experiments/002/test_outcomes.py
 python3 -B experiments/002/test_development.py
 python3 -B experiments/002/harness/test_matched.py
+python3 -B experiments/002/preflight/test_check.py
 python3 -B experiments/engine/e02/test_reconcile.py
 python3 -B experiments/qwen3-reference/test_gguf_oracle.py
 python3 -B experiments/qwen3-reference/test_run_gguf.py
