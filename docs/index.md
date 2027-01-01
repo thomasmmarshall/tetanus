@@ -1,6 +1,6 @@
 # Tetanus · Research log
 
-[Prior work](prior-art.md) · [Study 001](../experiments/001/protocol.md) · [Engine plan](engine.md) · [Ternary core](../experiments/engine/ternary.md)
+[Prior work](prior-art.md) · [Study 001](../experiments/001/protocol.md) · [Engine plan](engine.md) · [Prospective Mac memory policy](../experiments/engine/memory-policy.md) · [Ternary core](../experiments/engine/ternary.md)
 
 ## 2027-01-01 · E10 sequence allocation phases
 
