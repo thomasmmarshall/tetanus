@@ -143,6 +143,10 @@ The host implementation exercises the ordered FP32 and compensated FP64 checks i
 
 The [first feed-forward slice](../experiments/engine/forward/protocol.md) streams valid post-SwiGLU products and projected rows to a callback. Synthetic checks compare intact, masked and physically compact weights against the independent F64 reference. Token inference and time per validated case remain open.
 
+## 2027-01-01 · Synthetic Qwen3 block composition
+
+The [offline one-token fixture](../experiments/engine/synthetic-block.md) combines a serial Metal encoding helper with independent CPU values for nine taps. Host controls cover Q4_K coordinates, grouping and write boundaries. No composed GPU run is reported.
+
 ## 2027-01-01 · Qwen3 residual and SwiGLU
 
 [Pointwise Metal protocol](../experiments/engine/pointwise.md) covers residual addition and the gated product for the first forward pass. All 14,434 residual sums matched their rounded references on the M2. The gated product preserved a small nonzero result with a large multiplier. General numerical acceptance remains open.
