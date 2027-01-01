@@ -1,4 +1,6 @@
 use super::fixture::{Fixture, cases};
+
+mod float;
 use std::ptr::{self, NonNull};
 
 use objc2::{rc::Retained, runtime::ProtocolObject};
@@ -38,6 +40,14 @@ fn grid(width: usize) -> MTLSize {
         height: 1,
         depth: 1,
     }
+}
+
+struct Matrix<'a> {
+    rows: usize,
+    shape: tetanus_cli::metal_decode::PackedShape,
+    packed: &'a [u8],
+    expanded: &'a [f32],
+    input: &'a [f32],
 }
 
 struct Screen {
@@ -81,21 +91,23 @@ impl Screen {
         }
     }
 
-    fn check(&self, case: &Fixture) {
-        let expected = case.expected();
+    fn run(&self, matrix: Matrix<'_>) -> (Vec<f32>, Vec<f32>) {
+        let columns = matrix.input.len();
+        assert_eq!(matrix.packed.len(), matrix.shape.weight_span());
+        assert_eq!(matrix.expanded.len(), matrix.rows * columns);
         let mut bytes = vec![0xed];
-        bytes.extend_from_slice(&case.packed);
+        bytes.extend_from_slice(matrix.packed);
         let weights = upload(&self.device, &bytes);
-        let expanded = upload(&self.device, &case.expanded);
+        let expanded = upload(&self.device, matrix.expanded);
 
         let mut shared = vec![SENTINEL];
-        shared.extend_from_slice(&case.input);
+        shared.extend_from_slice(matrix.input);
         shared.push(SENTINEL);
         let output_start = shared.len();
-        shared.extend(vec![f32::NAN; case.rows]);
+        shared.extend(vec![f32::NAN; matrix.rows]);
         shared.push(SENTINEL);
         let workspace = upload(&self.device, &shared);
-        let control = upload(&self.device, &vec![f32::NAN; case.rows]);
+        let control = upload(&self.device, &vec![f32::NAN; matrix.rows]);
         let input = BufferBinding {
             buffer: &workspace,
             offset: 4,
@@ -116,15 +128,15 @@ impl Screen {
         unsafe {
             assert_eq!(
                 self.packed
-                    .encode(&encoder, case.shape, packed, input, input),
+                    .encode(&encoder, matrix.shape, packed, input, input),
                 Err(DecodeError::OverlappingBindings(1, 2))
             );
             self.packed
-                .encode(&encoder, case.shape, packed, input, output)
+                .encode(&encoder, matrix.shape, packed, input, output)
                 .unwrap();
         }
         encoder.setComputePipelineState(&self.materialized);
-        let columns = u32::try_from(case.columns).unwrap();
+        let columns = u32::try_from(columns).unwrap();
         // SAFETY: the control uses dense rows and the same bounded input span,
         // and writes one checked element per dispatched threadgroup.
         unsafe {
@@ -137,7 +149,7 @@ impl Screen {
                 3,
             );
         }
-        encoder.dispatchThreadgroups_threadsPerThreadgroup(grid(case.rows), grid(1));
+        encoder.dispatchThreadgroups_threadsPerThreadgroup(grid(matrix.rows), grid(1));
         encoder.endEncoding();
         command.commit();
         command.waitUntilCompleted();
@@ -156,19 +168,31 @@ impl Screen {
                     workspace.contents().cast::<f32>().as_ptr(),
                     shared.len(),
                 ),
-                std::slice::from_raw_parts(control.contents().cast::<f32>().as_ptr(), case.rows),
+                std::slice::from_raw_parts(control.contents().cast::<f32>().as_ptr(), matrix.rows),
             )
         };
         assert_eq!(&workspace[..output_start], &shared[..output_start]);
-        assert_eq!(workspace[output_start + case.rows], SENTINEL);
+        assert_eq!(workspace[output_start + matrix.rows], SENTINEL);
+        (
+            workspace[output_start..output_start + matrix.rows].to_vec(),
+            control.to_vec(),
+        )
+    }
+
+    fn check(&self, case: &Fixture) {
+        let expected = case.expected();
+        let (packed, control) = self.run(Matrix {
+            rows: case.rows,
+            shape: case.shape,
+            packed: &case.packed,
+            expanded: &case.expanded,
+            input: &case.input,
+        });
         assert_eq!(control, expected, "materialized control");
         assert_eq!(
-            &workspace[output_start..output_start + case.rows],
-            expected,
+            packed, expected,
             "packed {:?}, {}x{}",
-            case.format,
-            case.rows,
-            case.columns
+            case.format, case.rows, case.columns
         );
     }
 }
