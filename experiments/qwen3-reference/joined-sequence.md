@@ -57,7 +57,8 @@ from the trace before computing absolute differences d in F64. Report
 include first and worst coordinates, unequal counts, model revision,
 build flags, OS and hashes. When no values differ the worst coordinate is
 a placeholder. The repeated ID has different attention discrepancies at
-positions 1 and 2. This comparison does not isolate their cause.
+positions 1 and 2. The [offline replay](attention-replay.md) separates stored-input effects from
+the native arithmetic difference on this capture.
 
 System swap-outs stayed at 3,586,336 pages of 16 KiB. Free memory was 60%
 before and 58% after the worker. No peak memory or speed claim follows.
