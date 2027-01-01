@@ -123,14 +123,17 @@ class AdapterTest(unittest.TestCase):
             args = SimpleNamespace(workload="pp512", directory=root / "capture", model=model, requests=2)
             with patch("adapter.read_json", return_value=manifest), patch(
                 "adapter.compile_adapter", return_value=(13368, "7b923e60a")
-            ), patch("adapter.swap_sample", return_value=(7, 16384)), patch(
+            ), patch("adapter.swap_sample", side_effect=[(2, 16384), (10, 16384)]), patch(
                 "adapter.sp.Popen", FakeProcess
             ), redirect_stderr(io.StringIO()) as diagnostic:
                 with self.assertRaisesRegex(ValueError, "effective.output_device"):
                     capture(args)
-            self.assertIn("swap-outs increased", diagnostic.getvalue())
+            self.assertIn("request 0: swap-outs increased", diagnostic.getvalue())
+            self.assertIn("request 0: outer swap-outs increased", diagnostic.getvalue())
             self.assertEqual(gates, [b"g"])
-            self.assertIn('"swap_after_pages":8', (args.directory / "requests.jsonl").read_text())
+            telemetry = read_json(args.directory / "requests.jsonl")
+            self.assertEqual((telemetry["swap_before_pages"], telemetry["swap_after_pages"]), (7, 8))
+            self.assertEqual((telemetry["outer_swap_before_pages"], telemetry["outer_swap_after_pages"]), (2, 10))
             self.assertIn('"status":"failed"', (args.directory / "requests.jsonl").read_text())
             self.assertIn('"process_id":555', (args.directory / "environment.jsonl").read_text())
             self.assertFalse((args.directory / "receipt-0.json").exists())

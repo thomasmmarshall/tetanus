@@ -155,6 +155,21 @@ def retain_completed(telemetry, environment_log, workload, metrics, environment)
         print(f"{workload} request {metrics['request']}: swap-outs increased", file=sys.stderr)
 
 
+def finish_outer_swap(bracket, workload, request):
+    if not bracket or "outer_swap_after_pages" in bracket or "outer_swap_error" in bracket:
+        return
+    try:
+        after, page_size = swap_sample()
+        before = bracket["outer_swap_before_pages"]
+        if page_size != bracket["outer_swap_page_size"] or after < before:
+            raise ValueError("inconsistent outer swap counters")
+        bracket["outer_swap_after_pages"] = after
+        if after > before:
+            print(f"{workload} request {request}: outer swap-outs increased", file=sys.stderr)
+    except (OSError, ValueError, sp.SubprocessError) as error:
+        bracket["outer_swap_error"] = str(error)
+
+
 def capture(args):
     manifest = read_json(MANIFEST)
     spec = manifest["workloads"][args.workload]
@@ -164,7 +179,8 @@ def capture(args):
               for token in batch["tokens"]]
     args.directory.mkdir(mode=0o700)
     current = 0
-    fallback = {}
+    observed = {}
+    outer_swap = {}
     with (args.directory / "requests.jsonl").open("x", buffering=1) as telemetry, (
         args.directory / "environment.jsonl"
     ).open("x", buffering=1) as environment_log:
@@ -183,7 +199,7 @@ def capture(args):
                     read_gate, write_gate = os.pipe()
                     with os.fdopen(read_gate, "rb") as child_gate, os.fdopen(write_gate, "wb", buffering=0) as gate:
                         before, page_size = swap_sample()
-                        fallback = dict(swap_before_pages=before, page_size=page_size)
+                        outer_swap = dict(outer_swap_before_pages=before, outer_swap_page_size=page_size)
                         with sp.Popen([exe, *map(str, (args.requests, spec["context"], settings["threads"],
                                       settings["batch"], settings["microbatch"], spec["batch_width"],
                                       child_gate.fileno())), *tokens], stdin=model, stdout=sp.PIPE, bufsize=0,
@@ -191,14 +207,16 @@ def capture(args):
                             selector.register(process.stdout, selectors.EVENT_READ)
                             try:
                                 for current in range(args.requests):
+                                    observed = {}
                                     if current:
                                         before, page_size = swap_sample()
-                                        fallback = dict(swap_before_pages=before, page_size=page_size)
+                                        outer_swap = dict(outer_swap_before_pages=before, outer_swap_page_size=page_size)
                                     gate.write(b"g")
                                     raw = read_request(process, selector, captured)
                                     [(control, work, metrics, environment)] = completed_requests(raw, current)
-                                    retain_completed(fallback, environment_log, args.workload,
+                                    retain_completed(observed, environment_log, args.workload,
                                                      metrics, environment)
+                                    finish_outer_swap(outer_swap, args.workload, current)
                                     logs = re.split(r"^E01 REQUEST (\d+)\s*$",
                                                     (args.directory / "adapter.log").read_text(), flags=re.M)
                                     if logs[2 * current + 1] != str(current):
@@ -214,27 +232,20 @@ def capture(args):
                                     if environment["interrupted"]:
                                         raise ValueError("pressure or thermal stop")
                                     (args.directory / f"receipt-{current}.json").write_text(canonical(receipt) + "\n")
-                                    print(canonical(dict(metrics, workload=args.workload, status="ok")), file=telemetry)
+                                    print(canonical(dict(observed, **outer_swap, workload=args.workload, status="ok")),
+                                          file=telemetry)
                                 if process.wait(timeout=10):
                                     current += 1
-                                    fallback = {}
+                                    observed = {}
+                                    outer_swap = {}
                                     raise ValueError(f"adapter exited {process.returncode} after replay")
                             finally:
                                 if process.poll() is None:
                                     process.kill()
         except (ValueError, OSError, IndexError, KeyError, sp.SubprocessError) as error:
-            if fallback and "swap_after_pages" not in fallback:
-                try:
-                    after, page_size = swap_sample()
-                    if page_size != fallback["page_size"] or after < fallback["swap_before_pages"]:
-                        raise ValueError("inconsistent failure swap counters")
-                    fallback["swap_after_pages"] = after
-                    if after > fallback["swap_before_pages"]:
-                        print(f"{args.workload} failed request {current}: swap-outs increased", file=sys.stderr)
-                except (OSError, ValueError, sp.SubprocessError) as swap_error:
-                    fallback["swap_error"] = str(swap_error)
-            print(canonical(dict(fallback, workload=args.workload, request=current, status="failed",
-                                 error=str(error))), file=telemetry)
+            finish_outer_swap(outer_swap, args.workload, current)
+            print(canonical(dict(observed, **outer_swap, workload=args.workload, request=current,
+                                 status="failed", error=str(error))), file=telemetry)
             raise
 
 

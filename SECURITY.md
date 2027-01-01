@@ -22,3 +22,5 @@ The optional `scripts/tetanus` development symlink builds and runs the local che
 - The Phase 2B example runs from the checked-in shell script with your account's permissions. Its documentation check compares the protocol as text. Run repository checks from a trusted checkout.
 
 - The Qwen3 GGUF parity experiment verifies the manifest length and SHA-256 on its opened input before loading weights. Use a trusted checkout, `shasum`, Python/PyTorch and GGML shared library. The experiment runs them with your account's privileges. Keep the GGUF file stable during the run and store raw traces under the ignored `runs/` directory.
+
+- The E01 replay adapter compiles local code with Clang and runs the binary with your account’s permissions. Use a trusted checkout, Homebrew installation and package receipts, `clang`, `pkg-config`, and ambient environment, headers and shared libraries. The launcher verifies the size and SHA-256 of an open GGUF descriptor and passes that same descriptor to the child. Use a trusted model directory and keep the file stable through mapping and execution. Store receipts and diagnostics in ignored local storage.
