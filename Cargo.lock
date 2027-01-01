@@ -102,7 +102,9 @@ dependencies = [
  "objc2-foundation",
  "objc2-metal",
  "pulldown-cmark",
+ "tetanus-engine",
  "tetanus-gguf",
+ "tetanus-reference",
 ]
 
 [[package]]

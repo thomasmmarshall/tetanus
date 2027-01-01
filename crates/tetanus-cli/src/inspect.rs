@@ -1,5 +1,7 @@
 #[cfg(test)]
 mod first_token;
+#[cfg(test)]
+mod first_token_slice;
 
 mod execution;
 mod layout;

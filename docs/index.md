@@ -174,6 +174,16 @@ Synthetic checks cover independently normalized Q/K heads, identity RoPE at
 position zero, ties-to-even binary16 cache encoding, contiguous GQA sharing,
 and F32 residual overflow rejection. The operators are test-gated pending integration.
 
+## 2027-01-01 · First-token CPU slice
+
+The test-gated runner processes only token ID 0 at position 0. On a two-layer
+synthetic fixture with a Q4_K tied embedding and F32 layer weights, it compares
+both layer residuals, final RMS output and all vocabulary scores to the
+independent F64 model. The frozen coordinate limit is
+`2e-5 + 4e-4 × |reference|` to allow for F32 arithmetic and F16 value-cache
+rounding. Any mismatch fails the test. A fresh invocation must reproduce every
+logit exactly. This does not exercise a checkpoint or claim throughput.
+
 ## 2027-01-01 · Apple bindings build time
 
 Enabling only the Foundation and Metal APIs used by the CLI should shorten a clean build. Compare default features at e45d5b7 with restricted features on the same Mac. Run one offline `cargo check --locked --workspace --all-targets` per configuration with a fresh target directory and a populated crate cache. Keep the change only if elapsed time falls and all checks and the Metal doctor pass.
