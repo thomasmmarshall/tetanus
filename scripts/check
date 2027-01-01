@@ -11,6 +11,7 @@ scripts/test-download
 scripts/test-report
 scripts/test-pre-commit
 python3 -B experiments/001/test_pilot.py
+python3 -B experiments/001/test_diagnostics.py
 
 python3 -B scripts/test_codex_review_gate.py
 cargo fmt --all -- --check

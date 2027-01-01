@@ -515,6 +515,44 @@ mod tests {
     }
 
     #[test]
+    fn diagnostics_use_disjoint_paired_development_families() {
+        let sets = [
+            development_pairs(),
+            fixture_pairs(DIAGNOSTIC_SEED, 8),
+            fixture_pairs(GATE_SEED, PAIRS),
+        ];
+        let mut fingerprints = BTreeSet::new();
+        for pairs in sets {
+            assert_eq!(
+                pairs
+                    .iter()
+                    .filter(|[a, _]| a.expected.missing.is_some())
+                    .count(),
+                2
+            );
+            for [a, b] in pairs {
+                let common_records = |case: &Case| {
+                    case.files
+                        .iter()
+                        .filter(|(_, text)| !text.starts_with("Payment policy "))
+                        .cloned()
+                        .collect::<Vec<_>>()
+                };
+                assert_eq!(a.invoice, b.invoice);
+                assert_eq!(common_records(&a), common_records(&b));
+                assert!(fingerprints.insert(common_records(&a)));
+                assert_eq!(a.expected.missing, b.expected.missing);
+                if a.expected.missing.is_some() {
+                    assert_eq!(a.expected, b.expected);
+                } else {
+                    assert_ne!(a.expected.decision, b.expected.decision);
+                }
+            }
+        }
+        assert_eq!(fingerprints.len(), 48);
+    }
+
+    #[test]
     fn development_fixtures_pass_self_check() {
         self_check().unwrap();
     }

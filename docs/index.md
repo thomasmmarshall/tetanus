@@ -128,3 +128,5 @@ All ten renderer tests passed on Apple M2 with the locked debug test profile, in
 [Preregistered comparisons](../experiments/001/diagnostics-protocol.md) · [Prior work](prior-art.md#format-arithmetic-and-retrieval-diagnostics--2027-01-01)
 
 Compare free and grammar-constrained decoding, independently add policy-neutral arithmetic, and test whether a worked exchange improves verified invoice reads and exact copying. Repeat the strict 20-pair guided inline feasibility gate on fresh development families with only the grammar enabled.
+
+[Measured diagnostics](../experiments/001/diagnostics-results.md) · 104 episodes on the M2. The grammar raised strict schema validity from 0/16 to 16/16 on matched prompts. A worked tool example raised verified invoice read-and-copy success from 0/8 to 8/8. Supplied arithmetic yielded no fully correct pair. The fresh grammar-only feasibility gate stayed at 0/20 against a threshold of 16/20. Evidence was the most frequent field failure. System swap-outs increased. Pruning remains paused.
