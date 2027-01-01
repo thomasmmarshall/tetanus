@@ -1,0 +1,192 @@
+"""Run from the repository root on macOS with the debug CLI built."""
+import contextlib
+import hashlib
+import http.client
+import json
+import os
+from pathlib import Path
+import random
+import re
+import secrets
+import signal
+import socket
+import subprocess as sp
+import sys
+import time
+from typing import Protocol
+
+CLI = ["target/debug/tetanus", "evaluate"]
+FACTS = [
+    ("Capital of Japan?", "Tokyo"), ("Chemical symbol for gold?", "Au"),
+    ("Largest planet in the Solar System?", "Jupiter"),
+    ("Which country contains the city of Lima?", "Peru"),
+    ("Who wrote Hamlet? Surname only.", "Shakespeare"),
+    ("How many sides has a hexagon? Use a digit.", "6"),
+    ("Capital of Kenya?", "Nairobi"), ("Chemical symbol for sodium?", "Na"),
+]
+FORMAT = ("\nTo use a command, reply only with CALL followed by a space and one "
+          "command, for example CALL ls. Wait for its result. Otherwise return "
+          "only the five answer lines. No Markdown.")
+
+
+class Backend(Protocol):
+    def generate(self, messages: list, remaining: int) -> tuple[str, int, str]:
+        """Return assistant text, charged generated tokens and stop reason."""
+        ...
+
+
+class Llama:
+    def __init__(self, port, key):
+        self.port, self.key = port, key
+
+    def generate(self, messages, remaining):
+        with contextlib.closing(http.client.HTTPConnection("127.0.0.1", self.port, timeout=65)) as conn:
+            conn.request("POST", "/v1/chat/completions", json.dumps(dict(
+                messages=messages, temperature=0, seed=42, max_tokens=remaining,
+                model="local")), {"Content-Type": "application/json",
+                                 "Authorization": "Bearer " + self.key})
+            response = conn.getresponse()
+            data = json.load(response)
+            if response.status != 200:
+                raise RuntimeError(data)
+            choice = data["choices"][0]
+            return (choice["message"]["content"] or "", data["usage"]["completion_tokens"],
+                    choice["finish_reason"])
+
+
+def swaps():
+    return int(re.search(r"Swapouts:\s+(\d+)", sp.check_output(["vm_stat"], text=True))[1])
+
+
+@contextlib.contextmanager
+def server(name):
+    rows = Path("experiments/baseline-models.lock").read_text().splitlines()
+    _, _, _, _, size, digest = next(line.split() for line in rows if line.split()[0] == name)
+    path = Path(os.getenv("TETANUS_MODELS_DIR", "models")) / (name + ".gguf")
+    if int(size) >= 8_000_000_000 or path.stat().st_size != int(size):
+        raise ValueError("unexpected or oversized model")
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(2**20), b""):
+            h.update(chunk)
+    if h.hexdigest() != digest:
+        raise ValueError("manifest mismatch")
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    key = secrets.token_hex(32)
+    with sp.Popen(["llama-server", "--offline", "--no-ui", "--host", "127.0.0.1",
+                   "--port", str(port), "-m", str(path), "-np", "1", "-c", "4096",
+                   "--reasoning", "off", "--cache-ram", "0"],
+                  env={**os.environ, "LLAMA_API_KEY": key}) as proc:
+        try:
+            for _ in range(240):
+                if proc.poll() is not None:
+                    raise RuntimeError("server exited")
+                try:
+                    with contextlib.closing(http.client.HTTPConnection("127.0.0.1", port, timeout=2)) as conn:
+                        conn.request("GET", "/health")
+                        if conn.getresponse().status == 200:
+                            break
+                except OSError:
+                    pass
+                time.sleep(.25)
+            else:
+                raise RuntimeError("startup failed")
+            yield Llama(port, key)
+        finally:
+            proc.terminate()
+
+
+def evaluate(*args, answer=""):
+    return sp.check_output(CLI + list(args), input=answer, text=True).strip()
+
+
+def command(proc, cmd):
+    proc.stdin.write((cmd + "\n").encode())
+    proc.stdin.flush()
+    status, size = proc.stdout.readline().split()
+    result = proc.stdout.read(int(size))
+    if len(result) != int(size):
+        raise RuntimeError("short tool reply")
+    return status.decode() + " " + result.decode()
+
+
+def episode(engine: Backend, row, prompt, tool=None):
+    messages = [dict(role="user", content=prompt)]
+    seen = set()
+    while row["tokens"] < 256:
+        reply, tokens, stop = engine.generate(messages, 256 - row["tokens"])
+        row["tokens"] += tokens
+        if stop != "stop" or row["tokens"] > 256:
+            row["failure"] = "length"
+            return
+        call = re.fullmatch(r"CALL ([^\r\n]+)", reply.strip()) if tool else None
+        if not call:
+            if row["arm"] == "recall":
+                row["correct"] = reply.strip().casefold() == FACTS[row["id"]][1].casefold()
+                row["failure"] = "" if row["correct"] else "recall"
+            else:
+                score = evaluate("score", str(row["id"]), row["world"], answer=reply)
+                row["correct"] = score.startswith("correct=true")
+                row["failure"] = "schema" if "schema_error" in score else ",".join(
+                    re.findall(r"(decision|amounts|evidence|missing)=false", score))
+            return
+        if row["calls"] >= 24:
+            row["failure"] = "calls"
+            return
+        cmd = call[1]
+        row["calls"] += 1
+        row["repeats"] += int(cmd in seen)
+        seen.add(cmd)
+        result = command(tool, cmd)
+        row["invoice"] |= result.startswith("ok Invoice ")
+        row["errors"] += int(result.startswith("error "))
+        messages.extend([dict(role="assistant", content=reply), dict(role="user", content=result)])
+    row["failure"] = "length"
+
+
+def timeout(*_):
+    raise TimeoutError
+
+
+def run(engine, arm, i, world):
+    row = dict(arm=arm, id=i, world=world, correct=False, calls=0, repeats=0,
+               errors=0, invoice=False, tokens=0)
+    if arm == "recall":
+        prompt = FACTS[i][0] + " Reply with just the answer, no punctuation."
+        session = contextlib.nullcontext()
+    else:
+        prompt = evaluate("case", str(i), world, *arm.split("-")) + FORMAT
+        session = sp.Popen(CLI + ["tools", str(i), world], stdin=sp.PIPE, stdout=sp.PIPE)
+    with session as tool:
+        start_pages = swaps()
+        start = time.monotonic()
+        signal.alarm(60)
+        try:
+            episode(engine, row, prompt, tool)
+        except TimeoutError:
+            row.update(correct=False, failure="timeout")
+        finally:
+            signal.alarm(0)
+        row["ms"] = round(1000 * (time.monotonic() - start))
+        row["swap_pages"] = swaps() - start_pages
+    return row
+
+
+def cases():
+    jobs = [(a + "-" + b, i, w) for a in ("inline", "tools")
+            for b in ("minimal", "checklist") for i in range(1, 21) for w in "ab"]
+    jobs.extend(("recall", i, "") for i in range(len(FACTS)))
+    random.Random(42).shuffle(jobs)
+    return jobs
+
+
+if __name__ == "__main__":
+    signal.signal(signal.SIGALRM, timeout)
+    for model in sys.argv[1:]:
+        before = swaps()
+        with server(model) as backend:
+            for job in cases():
+                print(json.dumps(dict(model=model, **run(backend, *job))), flush=True)
+        print(model, "whole run swap-out delta", swaps() - before, file=sys.stderr)
