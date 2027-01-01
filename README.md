@@ -31,7 +31,7 @@ llama-cli --list-devices
 
 The doctor command compiles Metal source at runtime and checks four GPU results on the CPU. No offline Metal compiler or model weights are needed. If the GPU is invisible in a sandbox, verify on the physical Mac with GPU access. A missing device fails the check.
 
-Pre-commit checks staged whitespace, rejects unstaged build changes, runs the CI checks, and runs the GPU check for build changes on macOS. CI checks tracked file paths, formatting, Clippy and locked tests on Linux and macOS. Hosted machines do not provide performance evidence. The path guard cannot detect secrets embedded in ordinary source files. Review staged content before pushing.
+Pre-commit checks staged whitespace, rejects unstaged build changes, runs the CI checks, and runs the GPU check for build changes on macOS. Pull request CI runs the repository checks on Linux and cross-checks and lints the Apple Silicon target without linking. Hosted macOS CI runs native tests after relevant changes land on `main`, or when started manually. Native failures can therefore surface after merge. Hosted machines do not provide performance evidence. The path guard cannot detect secrets embedded in ordinary source files. Review staged content before pushing.
 
 ## Terminal chat
 
