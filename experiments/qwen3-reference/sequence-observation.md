@@ -94,3 +94,51 @@ TETANUS_MODELS_DIR="$model_directory" python3 -B experiments/qwen3-reference/seq
   --released --output-dir runs/sequence-observation-01 --reference "$calibration_trace" \
   --reference-verification "$calibration_verification"
 ```
+
+## Physical result · 2027-01-01
+
+One coordinator invocation at `2ddc6eb9e31ff64e216d5f38d398f9bd945ab67d`
+on an 8 GB Apple M2 running macOS 27.3.1 (26C91) completed with worker
+and supervisor exit 0. The [aggregate](sequence-observation.json) includes
+the pinned build, model and archive digests and all five comparison metrics
+per position. The worker used one fresh KV session per schedule. No seed,
+warmup or explicit autorelease pool was used.
+
+All 480,384 F32 values per schedule matched the single three-token chunk
+bit for bit. For each output row of width n and difference d between stored
+Metal and reference values, report max |d| and sqrt(sum(d²)/n).
+
+| Position | Input | Top ID in both | Logit max absolute error | Logit RMS error |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 0 | 74592 | 0.000557002 | 0.000119811 |
+| 1 | 42 | 16 | 0.003656947 | 0.000855630 |
+| 2 | 42 | 0 | 0.002824366 | 0.000606378 |
+
+The inputs were fixed. The second input differs from the first winning
+ID, so this run cannot validate feeding predictions back into the model.
+Agreement at the maximum leaves numerical parity Unchecked.
+
+All nine host pairs and 23 phase observations reported 3,597,052 swap-out
+pages of 16,384 bytes each. Every schedule delta and the trailing-window
+maximum were zero. The seventh host pair reported warning pressure and
+the next returned to normal within 1.08 s. Four phase samples from first
+upload through first serialization also showed warning. No critical sample
+occurred. The live monitor accepted the run. The absolute deadline was
+not archived for independent replay.
+
+| Schedule | Metal uploaded (B) | Metal released (B) | Metal serialized (B) | Worker footprint serialized (B) |
+| --- | ---: | ---: | ---: | ---: |
+| 3 | 1,104,723,968 | 3,620,864 | 655,360 | 1,328,252,488 |
+| 1+1+1 | 1,104,723,968 | 3,620,864 | 655,360 | 1,327,646,352 |
+| 1+2 | 1,104,723,968 | 3,620,864 | 655,360 | 1,327,695,456 |
+| 2+1 | 1,104,986,112 | 3,883,008 | 917,504 | 1,328,039,520 |
+
+Verified-source footprint was 1,286,899,032 B and Metal allocation was
+65,536 B. Worker lifetime peak reached 2,432,239,920 B at the third
+upload. The final sample after dropping the checkpoint still showed
+1,328,039,520 B. An immediate sample cannot determine when the system
+reclaims memory. Device allocation fell by 1,101,103,104 B at each
+release and another 2,965,504 B by serialization. These boundaries give
+no evidence of an entire previous upload accumulating per schedule.
+They do not establish deallocation of individual objects or explain
+the earlier failed run. No pool intervention is indicated by this result.
