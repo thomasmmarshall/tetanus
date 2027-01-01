@@ -88,6 +88,12 @@ The [offline schedule and analysis](../experiments/engine/e00/protocol.md) check
 
 [Prior work](prior-art.md#checkout-launcher--2027-01-01). A symlink to [the launcher](../scripts/tetanus) should follow local source changes and stop on build failure. [The regression test](../scripts/test-launcher) builds a synthetic Rust binary, modifies its output and introduces a compile error. Require the expected output on both successful launches, preserved arguments and working directory, default and overridden model paths, then a failing exit with no stale output. Stop at any mismatch. All cases passed locally on macOS with Rust 1.101.0. No inference or performance measurement.
 
+## 2027-01-01 · Prospective 4B memory diagnostic
+
+[Monitored Instruct allocation](../experiments/002/memory.md) preregisters a
+single empty context with bounded warning and swap exposure. No generation,
+performance comparison or change to historical readiness.
+
 ## 2027-01-01 · Empty-context capacity diagnostic
 
 [Instruct 1,024-position allocation](../experiments/002/allocation.md) retains the 512/64 batch settings. All 324 native token plans fit arithmetically. The physical diagnostic stopped at level-2 pressure after model load, with zero swap-out growth. Context allocation, KV and compute reservations were not measured.

@@ -647,6 +647,20 @@ Searched `site:arxiv.org numerical precision reproducibility LLM inference logit
 
 Searched `ggml Metal tensor buffer offset view arena alias lifetime layer cache per layer llama.cpp retrieval github neural network memory planning`, `TVM tensor alias storage planning lifetime buffer management static memory planner neural networks USMP arxiv`, `ggml metal ggml_metal_get_buffer_id tensor view offset ggml-metal-ops github` and `site:x.com llama.cpp Metal KV cache swapped layer buffer offset`. [GGML Metal's binding code](https://github.com/ggml-org/ggml/blob/master/src/ggml-metal/ggml-metal-ops.cpp) selects backing buffer and view offset. A [llama.cpp discussion](https://github.com/ggml-org/llama.cpp/issues/5623) illustrates why the backing buffer alone cannot identify a tensor. [TVM's unified static memory planning](https://github.com/apache/tvm-rfcs/blob/main/rfcs/0009_Unified_Static_Memory_Planning.md) addresses allocation and lifetimes. This control checks caller-assembled bindings against the existing fixed layout's layer and chunk after ordinary sequence validation. Indexed X returned no usable match. Native X was unavailable. Novelty remains open.
 
+## Prospective 4B allocation under monitored pressure · 2027-01-01
+
+Searched `site:github.com macOS vm_stat swapouts memory pressure monitor`,
+`site:github.com discussions macos swap inference memory pressure mlx`,
+`site:x.com macos vm_stat swapouts pressure` and
+`arxiv apple silicon inference memory pressure swapping`.
+[Check_MK](https://github.com/ThomasKaiser/Check_MK/blob/master/agents/check_mk_agent.macosx)
+covers host monitoring. [Ollama issue 16030](https://github.com/ollama/ollama/issues/16030)
+discusses inference under memory pressure. [BaseRT](https://arxiv.org/abs/2607.19438)
+addresses Apple inference on different hardware. None establishes a safe
+swap budget for our M2. Here we test a prospective operational policy at
+specific allocation barriers and during blocked reads. No relevant indexed
+X result surfaced. Novelty remains open.
+
 ## Study 002 tokenizer and termination parity · 2027-01-01
 
 Searched `site:github.com ggml llama.cpp test-tokenizer huggingface`,
