@@ -92,6 +92,8 @@ The [FP32 calibration plan](../experiments/engine/e07/calibration.md) specifies 
 
 On the [physical M2 exact screen](../experiments/engine/e07-attention.md#physical-exact-screen-result--2027-01-01), all 459,264 analytic outputs matched. The position-sensitive whole-prompt and chunked outputs agreed bit for bit. The [physical floating-point calibration](../experiments/engine/e07-attention.md#physical-floating-point-calibration--2027-01-01) recorded unchecked errors for 7,828 finite outputs across seven cases. The [portable validator tests](../experiments/engine/e07-attention.md#portable-tests-of-the-exact-validator--2027-01-01) reject planted causal, grouping and output-completeness failures using the same exact fixture. Model parity and performance remain open.
 
+The [Qwen3 Metal RoPE and cache-write protocol](../experiments/engine/e07-rope.md) records the fixed geometry, absolute positions, F32 and F16 trace boundaries, and synthetic host checks. The physical operator screen and model integration remain pending.
+
 ## 2027-01-01 · E05 and E07 validation
 
 [Metal operator contract](../experiments/engine/metal-validation.md) and [prior work](prior-art.md#metal-dispatch-and-numerical-screens--2027-01-01). An offline comparison helper separates calibration statistics from a numerical verdict. No GPU results or floating-point tolerances yet.
