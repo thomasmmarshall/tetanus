@@ -92,6 +92,10 @@ On the [physical M2 exact screen](../experiments/engine/e07-attention.md#physica
 
 On the [physical M2 screen](../experiments/engine/ternary-metal.md), packed and expanded Metal kernels each matched all 147 expected outputs exactly. The Q4 and full-layer comparisons remain open. Training stays on hold.
 
+## 2027-01-01 · E07 dense numerical preregistration
+
+The [dense prompt rule](../experiments/engine/e07/dense-guard.md) requires each output to match ordered CPU FMA and pass a separate absolute check scaled by the sum of product magnitudes. Seed 29 remains reserved. This entry records no development results.
+
 ## 2027-01-01 · Dense Qwen3 reference
 
 A dependency-free Rust CPU reference using invented weights matched the independent PyTorch oracle within `2.69e-8` maximum absolute logit error. Full-sequence, prefix and cached decode agreed exactly on the fixture. The [synthetic results](../experiments/qwen3-reference/results.md) and [Qwen3-1.7B parity plan](../experiments/qwen3-reference/protocol.md) document the scope and the checks still needed for model weights. The review follow-up exercised large and mixed-magnitude activations, a strongly negative SwiGLU gate and exact per-layer cache rollback. The oracle and decode comparisons met the same tolerances.
