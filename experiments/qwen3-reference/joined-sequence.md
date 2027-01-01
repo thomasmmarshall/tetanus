@@ -35,3 +35,29 @@ Stop on a pin, dispatch or validation failure, missing telemetry, any
 swap-out increase or less than 10% memory free at either worker boundary.
 The worker bracket covers the entire comparison. It cannot attribute memory
 changes to individual partitions. Keep raw traces local. No automatic retry.
+
+## Physical calibration · 2027-01-01
+
+On the 8 GiB Apple M2, the single authorized worker at
+`54ee46c2b2e2773172d3995c3c3fcf6bbe08e03d` completed all four schedules.
+For each backend separately, all nine taps at all three positions matched
+the full pass bit for bit across every split. All eight backend/schedule
+combinations reproduced their own F32-to-binary16 K and V rounding including
+zero signs. **Cross-backend numerical parity remains Unchecked.**
+
+| Position | ID | Unequal K / 1024 | Unequal V / 1024 | Attention max | Residual max | Residual RMS |
+|---|---:|---:|---:|---:|---:|---:|
+| 0 | 0 | 0 | 2 | 6.10352e-5 | 1.26064e-5 | 3.92508e-6 |
+| 1 | 42 | 7 | 7 | 1.15603e-4 | 3.02196e-5 | 5.56050e-6 |
+| 2 | 42 | 2 | 7 | 1.21325e-4 | 3.55244e-5 | 6.00090e-6 |
+
+K and V counts compare widened cache values across backends. Restore F32
+from the trace before computing absolute differences d in F64. Report
+`max(d)` and `sqrt(sum(d*d)/count)`. The [27 aggregate rows](sequence-aggregates.json)
+include first and worst coordinates, unequal counts, model revision,
+build flags, OS and hashes. When no values differ the worst coordinate is
+a placeholder. The repeated ID has different attention discrepancies at
+positions 1 and 2. This comparison does not isolate their cause.
+
+System swap-outs stayed at 3,586,336 pages of 16 KiB. Free memory was 60%
+before and 58% after the worker. No peak memory or speed claim follows.
