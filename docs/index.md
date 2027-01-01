@@ -1,6 +1,6 @@
 # Tetanus · Research log
 
-[Prior work](prior-art.md) · [Study 001](../experiments/001/protocol.md)
+[Prior work](prior-art.md) · [Study 001](../experiments/001/protocol.md) · [Engine plan](engine.md) · [Ternary core](../experiments/engine/ternary.md)
 
 ## 2027-01-01 · Static GGUF inventory
 
@@ -94,3 +94,11 @@ Both runs passed on hosted `ubuntu-latest` runners. The single ordered compariso
 **Smoke check result.** On the physical Apple M2, macOS 27.3.1 and Rust 1.101.0, the default styled output, `NO_COLOR=1`, and `TETANUS_CHAT_NATIVE=1` each completed both turns and exited successfully. The styled case displayed heading, list and fenced-code styles while keeping the Markdown text and indentation. Each run had a zero system swap-out page delta. The first styled run exposed the backend prompt and first reply arriving on the same stdout line even though the terminal echoed the user's newline separately. A renderer regression test now covers that boundary. No inference timing or model quality claim is made.
 
 Independent review found that an unterminated code fence could style subsequent turns as code and that a shorter fence could close a longer one. The original checks covered only completed three-character fences. Synthetic regression cases now cover a canceled turn and four-character fences with short or suffixed closers. A physical Mac rerun interrupted generation inside an open code block, styled the next reply's heading, and exited cleanly. System swap-outs rose by 13,120 pages during that run.
+
+## 2027-01-01 · Rust and Metal inference programme
+
+[Design and model priorities](engine.md) · [Agent assignments](../experiments/engine/tasks.md) · [Comparison protocol](../experiments/engine/protocol.md) · [Search record](prior-art.md#model-specific-metal-inference--2027-01-01)
+
+Planning only. Start with Qwen3 1.7B and distinguish runtime gains, physical weight compaction and task outcomes. The register identifies parallel work, shared fixtures and exclusive physical measurements. Keep llama.cpp as the per-model control. No new engine results or adoption decisions.
+
+**[Ternary reasoning core](../experiments/engine/ternary.md).** T01–T04 test whether the retained MLP can be trained for packed ternary execution. Screen the hardware first, then compare matched students, mixed precision and whole decisions per joule. [Ternary references](prior-art.md#ternary-core-on-apple-silicon--2027-01-01)
