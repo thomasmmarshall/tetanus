@@ -68,3 +68,40 @@ grant for the exact merged SHA and a clean dedicated checkout. Execute once.
 ```sh
 python3 -B experiments/002/memory.py --protocol instruct-memory768-v1 --models "$MODELS" --released-commit "$SHA" --mac-slot-granted
 ```
+
+## Observation · 2027-01-01
+
+The single authorized run at
+`aba6c7361a20b599cc130264cda9b661cea91400` completed all eight barriers.
+The native runtime confirmed 768 positions, batch 512, microbatch 64
+and 37/37 layers offloaded. The Metal KV buffer matched the 108 MiB
+prediction. Metal and CPU compute buffers were 11.19 and 3.19 MiB.
+CPU output was 0.58 MiB. Worker peak RSS reached 2,390,835,200 bytes
+at the loaded barrier. These counters do not establish physical residency.
+
+The [14 host samples](final-capacity.tsv) report nanoseconds from the start
+of the baseline probe. Named barriers identify forced samples with the
+worker peak RSS recorded just before each probe. A dash means no RSS
+reading. The worker joined with exit 0 before the terminal probe and
+the parent exited 0. All samples recorded 3,597,052 system swap-outs
+with 16,384-byte pages. Both cumulative and maximum trailing growth
+were zero bytes.
+
+Pressure was normal (1) at baseline. The first warning (2) appeared at
+load and the last six samples all showed warning, spanning 118,494,042 ns
+through the terminal observation. No recovery was observed. The longest
+probe took 11,776,875 ns and the largest completion gap was 1,102,448,625 ns.
+The supervisor enforced the deadline live. Its exact origin and the join
+timestamp were unavailable for replay.
+
+The host was Mac14,2, Apple M2, 8 GiB, macOS 27.3.1 (26C91), Python 3.9.6,
+Apple clang 21.0.0 (clang-2100.3.34.2), llama.cpp 1.2.0 and GGML 1.4.0.
+The shim used `-std=c11 -O2 -Wall -Wextra -Werror -dynamiclib` and SHA-256
+`86d74bc053a2493eb6219dfb3abe4dc490d85a304e936d0f095af113a17790c0`.
+The [Instruct pin](candidates.lock) and [registration](registration.json)
+matched the 1,024 control.
+
+This closes the capacity search. The change in system swap relative to
+the control cannot be attributed to context size. No tokens were evaluated.
+Thinking allocation, research preflight and generation remain untested
+by this diagnostic.

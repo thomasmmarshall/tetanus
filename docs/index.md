@@ -112,9 +112,7 @@ the 64 MiB research stop. The two-pin preflight remains on hold.
 
 ## 2027-01-01 · Final aligned 4B capacity
 
-[Instruct 768](../experiments/002/final-capacity.md) preserves all 324
-token budgets. One prospective empty-context diagnostic, no generation
-or further capacity search.
+[Instruct 768](../experiments/002/final-capacity.md) reserved 108 MiB of F16 KV. System swap-outs stayed flat through teardown, but pressure remained at warning level in the terminal sample. This closes the capacity search. The run evaluated no tokens.
 
 ## 2027-01-01 · Instruct physical microbatch diagnostic
 
