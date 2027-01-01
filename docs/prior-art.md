@@ -667,6 +667,19 @@ discussion or X result surfaced. Novelty remains open.
 
 Searched `site:arxiv.org batch invariant inference numeric determinism LLM batching`, `site:github.com llama.cpp different logits batch size reproducibility discussion` and `site:x.com batch invariant inference logits chunked prefill`. [LLM-42](https://arxiv.org/abs/2601.17768) discusses deterministic inference under varying batching. [llama.cpp issue 7228](https://github.com/ggml-org/llama.cpp/issues/7228) compares repeatability across backends and batch settings. This check compares F32 bits at five named outputs per position across four partitions of a single calibration sequence and separately reports F64 deviations. Indexed X search yielded no relevant post. Native X search unavailable. Novelty remains open.
 
+## E10 Metal lifetime observation · 2027-01-01
+
+Searched `site:developer.apple.com Metal command buffer retainedReferences resources completed autoreleasepool`,
+`site:github.com objc2 autoreleasepool Metal commandBuffer memory`,
+`site:arxiv.org Metal GPU inference memory residency Apple Silicon` and
+`site:x.com Metal autoreleasepool commandBuffer memory leak`.
+[Apple's Metal guidance](https://developer.apple.com/videos/play/wwdc2022/10101/)
+and the [locked objc2-metal queue bindings](https://docs.rs/objc2-metal/0.3.2/objc2_metal/trait.MTLCommandQueue.html)
+inform the distinction between completing work and releasing resources.
+Here one device supplies allocation samples on both sides of the Rust upload
+owners' scope. No direct indexed X result was available and native X was
+inaccessible. Novelty remains open.
+
 ## E10 all-layer sequence adapter · 2027-01-01
 
 Searched `llama.cpp Metal chunked prefill llama_batch token positions KV cache split GitHub test`, `site:arxiv.org chunked prefill KV cache split prompts inference Sarathi`, `llama.cpp chunked prompt logits rows llama_get_logits_ith batch github all tokens` and `site:x.com llama.cpp chunked prefill Metal KV cache position batch`. [llama.cpp's KV implementation](https://github.com/ggml-org/llama.cpp/blob/master/src/llama-kv-cache.cpp) places microbatches using cache positions, and its [public API](https://github.com/ggml-org/llama.cpp/blob/master/include/llama.h) exposes selected output rows in batch order. [SARATHI](https://arxiv.org/abs/2308.16369) splits prefill for inference scheduling. This fixed calibration reuses one arena across serial chunks and validates retained bytes at each completion before returning all three raw output rows. The compact embedding table contains only the two distinct token rows. Indexed X returned no direct match. Native X was unavailable. Novelty remains open.
