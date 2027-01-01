@@ -112,3 +112,9 @@ Independent review found that an unterminated code fence could style subsequent 
 Planning only. Start with Qwen3 1.7B and distinguish runtime gains, physical weight compaction and task outcomes. The register identifies parallel work, shared fixtures and exclusive physical measurements. Keep llama.cpp as the per-model control. No new engine results or adoption decisions.
 
 **[Ternary reasoning core](../experiments/engine/ternary.md).** T01–T04 test whether the retained MLP can be trained for packed ternary execution. Screen the hardware first, then compare matched students, mixed precision and whole decisions per joule. [Ternary references](prior-art.md#ternary-core-on-apple-silicon--2027-01-01)
+
+## 2027-01-01 · Inline terminal Markdown
+
+Hypothesis: bounded line parsing can style mixed LLM output without altering copied source or stalling the prompt. Compare synthetic UTF-8 replies in styled and plain modes, including one-byte reads. Require byte equality after removing renderer escapes, expected style spans, prompt visibility before the next read and bounded pending text. Stop on any mismatch. No model, seed, calibration or performance measurement. [Search](prior-art.md#inline-terminal-markdown--2027-01-01)
+
+All ten renderer tests passed on Apple M2 with the locked debug test profile, including a one-byte mixed reply, EOF without newline, literal delimiters and bounded lookahead. Plain mode retained the source. No inference run.
