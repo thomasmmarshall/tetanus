@@ -42,6 +42,21 @@ cargo test --locked -p tetanus-cli --test metal_prompt calibration::prompt_proje
 
 Require one executed test and all 36 report rows. Record the revision, macOS and Rust versions, device and pipeline execution widths. This is a numerical calibration without model inference, timing or a development verdict.
 
-## Status
+## Physical results · 2027-01-01
 
-The physical Apple M2 passed both host-only tests on macOS 27.3.1 (26C91) with Homebrew Rust 1.101.0. The input manifest contains all 24 checked operand digests. Physical calibration is pending.
+The physical Apple M2 ran both host-only tests and the dedicated GPU calibration on `3bbe571f1bd2355594685fad8419e42d22106f99`, macOS 27.3.1 (26C91) and Homebrew Rust 1.101.0, using the locked test profile and the MSL settings above. Both pipelines reported 32 threads per SIMD group. The GPU command ran one test and completed with all 36 [aggregate rows](calibration-results.csv) and 16,110 finite FP64 comparisons. Scalar, tiled and chunked tiled outputs agreed at every cell, and all output guard cells survived. The three rows for each shape and pattern appear in scalar whole, tiled whole and tiled chunked order. All FP64 verdicts are Unchecked.
+
+| Pattern | Max absolute error | Largest per-case RMS | Max relative error | Max error divided by sum of absolute terms |
+| --- | ---: | ---: | ---: | ---: |
+| Mixed | 17.3513 | 2.12242 | 1.2410 × 10⁻⁵ | 4.15835 × 10⁻⁷ |
+| Cancel | 11.7071 | 1.27278 | null | 1.78814 × 10⁻⁷ |
+| Residual | 16.0643 | 1.34742 | 1.77330 × 10¹⁴ | 1.68594 × 10⁻⁷ |
+
+An independent host replay regenerated the 24 frozen input digests and accumulated each dot product in increasing K order using C `fmaf(a[k], w[k], sum)` from initial FP32 zero. It used an independent compensated summation of FP64 products for the reference. The replay reproduced all reported maximum absolute and relative errors and worst absolute coordinates exactly. Per-case RMS agreed within 10⁻¹² relative. The calibration did not export GPU values per cell, so this comparison is at the aggregate boundary.
+
+The two residual outliers occurred at different coordinates in the 33×31×65 case:
+
+- At token 9, row 14, the largest absolute residual error was 16.0643. The analytical FP64 residual was approximately 0.000102605 while the sum of absolute products was about 1.13175 × 10⁸. The error divided by that term sum was 1.41942 × 10⁻⁷.
+- The replay located the largest relative error at token 17, row 17. It returned about 1.88797 for a reference of −1.06467 × 10⁻¹⁴. Dividing by that near-zero reference gives a relative error of 1.77330 × 10¹⁴. Dividing the same absolute error by the sum of absolute products, 3.35045 × 10⁷, gives about 5.635 × 10⁻⁸.
+
+Identical accumulation order produces the same cancellation loss in all three GPU paths. Relative error near a zero reference is strongly affected by the denominator. Absolute error still matters for what consumes the projection. These observations do not establish an acceptance bound for real-model tensors. The numerical owner retains the tolerance decision. Seed 29 remains unused.
