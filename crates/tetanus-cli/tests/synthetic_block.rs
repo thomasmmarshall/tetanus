@@ -132,3 +132,58 @@ fn detects_incomplete_writes_and_corruption() {
         data[i] ^= 1;
     }
 }
+
+use block::block_bindings;
+#[path = "support/block_cache.rs"]
+pub mod cache;
+#[path = "support/block_taps.rs"]
+pub mod taps;
+
+#[test]
+fn fixture_adapter_preserves_spans_and_packed_shapes() {
+    let fixture = BlockFixture::new();
+    let spans: Vec<_> = fixture
+        .bindings()
+        .map(|(name, span, packed)| block_bindings::Binding {
+            name,
+            buffer: 1,
+            offset: span.start,
+            extent: span.len(),
+            capacity: fixture.bytes().len(),
+            packed,
+        })
+        .collect();
+    block_bindings::validate(&spans).unwrap();
+    assert_eq!(spans.iter().filter(|b| b.packed.is_some()).count(), 7);
+}
+
+#[test]
+fn consistent_head_swap_needs_an_independent_value_tap() {
+    let fixture = BlockFixture::new();
+    let mut data = fixture.mock_readback();
+    // The CPU expects one in head zero. Move it to head one in all GPU
+    // views. Both routing and same-source rounding still agree.
+    let mut cpu = vec![0.0; block::KV];
+    cpu[0] = 1.0;
+    let v = fixture.span("v").start + block::D * 4;
+    data[v..v + 4].copy_from_slice(&1.0f32.to_le_bytes());
+    let cache = fixture.span("v_cache_f16").start + block::D * 2;
+    data[cache..cache + 2].copy_from_slice(&0x3c00u16.to_le_bytes());
+    for h in [2, 3] {
+        let i = fixture.span("attention").start + h * block::D * 4;
+        data[i..i + 4].copy_from_slice(&1.0f32.to_le_bytes());
+    }
+    fixture.check_readback(&data).unwrap();
+    let lookup = |name: &str| data.get(fixture.span(name));
+    cache::check_value_cache(lookup).unwrap();
+    let views = cache::extract_position_zero(lookup).unwrap();
+    for (_, view, rows, cols) in block::POSITION_ZERO_TAPS {
+        assert_eq!(views[view].len(), rows * cols, "{view}");
+    }
+    let report = taps::compare(&cpu, &views["v"], block::KV / block::D, block::D).unwrap();
+    assert_eq!(
+        report.first_difference,
+        Some(taps::Coordinate { row: 0, col: 0 })
+    );
+    assert_eq!(report.metrics.max_abs, 1.0);
+}

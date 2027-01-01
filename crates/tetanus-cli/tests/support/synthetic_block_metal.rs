@@ -1,6 +1,8 @@
-use super::{BlockFixture, D, EPSILON, FF, H, KV, STEPS, Step::*, matrix};
+use super::block_bindings;
+use super::{BlockFixture, D, EPSILON, FF, H, KV, STEPS, Step::*};
 use objc2::runtime::ProtocolObject;
 use objc2_metal::{MTLBuffer, MTLComputeCommandEncoder, MTLDevice};
+use std::collections::BTreeMap;
 use tetanus_cli::{
     metal_attention::{
         self as attn, AttentionBuffers, AttentionPlan, AttentionShape, MetalAttention,
@@ -11,6 +13,16 @@ use tetanus_cli::{
     metal_prompt,
     metal_rope::{MetalRope, RopeBuffers, RopePlan},
 };
+
+/// One exact tensor span. Offsets and extents are bytes within this Metal
+/// buffer, independent of any file offset. Only matrix weights carry a shape.
+pub struct NamedBinding<'a> {
+    pub name: &'static str,
+    pub buffer: &'a ProtocolObject<dyn MTLBuffer>,
+    pub offset: usize,
+    pub extent: usize,
+    pub packed: Option<decode::PackedShape>,
+}
 
 pub struct BlockPipelines {
     norm: RmsNorm,
@@ -47,22 +59,63 @@ impl BlockPipelines {
         if buffer.length() < fixture.bytes().len() {
             return Err("short synthetic block arena".into());
         }
-        let offset = |name: &str| fixture.span(name).start;
-        let dense = |name| metal_prompt::BufferBinding {
-            buffer,
-            offset: offset(name),
+        let bindings: Vec<_> = fixture
+            .bindings()
+            .map(|(name, span, packed)| NamedBinding {
+                name,
+                buffer,
+                offset: span.start,
+                extent: span.len(),
+                packed,
+            })
+            .collect();
+        // SAFETY: the fixture provides the complete tracked layout above.
+        unsafe { self.encode_named(encoder, &bindings) }
+    }
+
+    /// Record the fixed position-zero schedule. V and both caches have
+    /// distinct destinations. For the pre-cache K rotation tap read k_norm
+    /// (identity at zero). Discard the entire command on any error.
+    ///
+    /// # Safety
+    /// Use an active serial Apple Silicon compute encoder with tracked
+    /// resources. Different buffer objects must not alias storage. Initialize
+    /// input, gains and packed weights in their declared formats. Retain all
+    /// backing through completion without concurrent mutation or access to
+    /// destinations. Read outputs only after successful completion.
+    pub unsafe fn encode_named(
+        &self,
+        encoder: &ProtocolObject<dyn MTLComputeCommandEncoder>,
+        bindings: &[NamedBinding<'_>],
+    ) -> Result<(), String> {
+        let spans: Vec<_> = bindings
+            .iter()
+            .map(|b| block_bindings::Binding {
+                name: b.name,
+                buffer: std::ptr::from_ref(b.buffer).addr(),
+                offset: b.offset,
+                extent: b.extent,
+                capacity: b.buffer.length(),
+                packed: b.packed,
+            })
+            .collect();
+        block_bindings::validate(&spans)?;
+        let by_name: BTreeMap<_, _> = bindings.iter().map(|b| (b.name, b)).collect();
+        let dense = |name: &str| metal_prompt::BufferBinding {
+            buffer: by_name[name].buffer,
+            offset: by_name[name].offset,
         };
-        let packed = |name| decode::BufferBinding {
-            buffer,
-            offset: offset(name),
+        let packed = |name: &str| decode::BufferBinding {
+            buffer: by_name[name].buffer,
+            offset: by_name[name].offset,
         };
-        let cache = |name| attn::BufferBinding {
-            buffer,
-            byte_offset: offset(name),
+        let cache = |name: &str| attn::BufferBinding {
+            buffer: by_name[name].buffer,
+            byte_offset: by_name[name].offset,
         };
-        // SAFETY: the closed fixture layout assigns each tensor a unique,
-        // aligned span. Each primitive checks device and extent again. Serial
-        // dispatch order preserves dependencies under the caller contract.
+        // SAFETY: the preflight checked the entire schedule for missing names,
+        // overlapping spans and shape errors. Primitive checks cover devices.
+        // Caller ensures cross-object disjointness and ordered lifetimes.
         unsafe {
             for step in STEPS {
                 match step {
@@ -76,9 +129,15 @@ impl BlockPipelines {
                         self.norm
                             .encode(encoder, shape, EPSILON, dense(x), dense(g), dense(y))?;
                     }
-                    Project(x, w, y, n, k) => self
+                    Project(x, w, y, _, _) => self
                         .projection
-                        .encode(encoder, matrix(n, k), packed(w), packed(x), packed(y))
+                        .encode(
+                            encoder,
+                            by_name[w].packed.ok_or("missing packed shape")?,
+                            packed(w),
+                            packed(x),
+                            packed(y),
+                        )
                         .map_err(|e| e.to_string())?,
                     Rope => self.rope.encode(
                         encoder,

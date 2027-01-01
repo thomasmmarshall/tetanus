@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use super::block::{FF, H, KV, STEPS, Step::*};
+use super::{FF, H, KV, STEPS, Step::*};
 use tetanus_cli::metal_decode::{PackedFormat, PackedShape};
 
 /// Offsets, extents and capacities are bytes. Buffer identities are local to a
