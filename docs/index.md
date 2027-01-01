@@ -312,6 +312,14 @@ plan, caps, sweep order, scorer denominators and abort criteria. The associated
 [JSON](../experiments/002/registration.json) pins raw split exports and the candidate
 manifest. The token preflight and model run remain pending.
 
+## 2027-01-01 · Study 002 matched outcome report
+
+The [independent outcome report](../experiments/002/outcomes.py) joins a completed
+324-cell development ledger to the public generators' scoring exports. It preserves
+family, variant and paired counts, signed proof depths and shortcut controls. Review
+the scripted checks with `python3 -B experiments/002/test_outcomes.py`. The
+fixtures exercise aggregation before checkpoint execution.
+
 ## 2027-01-01 · Study 002 integrated rehearsal
 
 [Development assembly](../experiments/002/integration.md) joins 24 logic and 84 word prompts with independent keys. A scripted two-arm rehearsal preserved the registered pair denominators and caught an inverted control. No checkpoint generation.

@@ -380,6 +380,22 @@ raises compute as a confound. The local [run registration](../experiments/002/re
 short caps, exact independent contrast scoring and a checkpoint-resident counterbalanced schedule.
 Novelty remains open.
 
+## Study 002 matched outcome reporting · 2027-01-01
+
+Searched `contrast sets paired evaluation NLP Gardner CheckList behavior testing GitHub paired accuracy`,
+`paired classification cross tab McNemar benchmark model assessment matched pairs descriptive`,
+`site:github.com marcotcr checklist behavioral testing NLP invariance directional expectation`,
+`site:aclweb.org Beyond Accuracy Behavioral Testing NLP Models CheckList`,
+`site:x.com NLP contrast sets CheckList behavioral testing matched evaluation` and
+`site:x.com marcotcr CheckList behavioral testing NLP contrast sets`. Indexed X
+results were inconclusive. Native X was outside the accessible search.
+[Contrast Sets](https://arxiv.org/abs/2004.02709) use local gold-changing edits.
+[CheckList](https://github.com/marcotcr/checklist) also tests invariance.
+The [minimal-pairs repository](https://github.com/heralddi/minimal-pairs)
+aligns models on the same units to compare their successes. The local scorer
+keeps paired correctness, observed label changes and incomplete receipts
+separate and reports descriptive matched counts. Novelty remains open.
+
 ## Matched Qwen3 reasoning-budget harness · 2027-01-01
 
 Searched `arxiv Qwen3 technical report thinking budget 2505.09388`, `Qwen3 technical report thinking budget 2507 instruct thinking apply chat template official huggingface Qwen`, `site:huggingface.co/Qwen/Qwen3-4B-Instruct-2507 enable_thinking not supported template`, `llama.cpp reasoning budget grammar Qwen3 thinking github discussion reasoning budget`, `site:x.com Qwen 4B Thinking 2507 QwenLM thinking budget`, and `site:x.com/QwenLM "Qwen3-4B-Thinking-2507" budget`. Indexed X searches yielded no relevant posts. Direct X coverage was unavailable.

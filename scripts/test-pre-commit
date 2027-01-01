@@ -11,6 +11,7 @@ git init -q
 git config --local core.excludesFile /dev/null
 set -- scripts/tetanus scripts/test-launcher scripts/test-mask-doc scripts/test-pre-commit .github/workflows/codex-reviews.yml \
     experiments/001/citation_adapter.py experiments/001/test_citation_adapter.py \
+    experiments/002/outcomes.py experiments/002/test_outcomes.py \
     experiments/002/development.py experiments/002/test_development.py \
     experiments/002/registration.json experiments/002/registration.md \
     experiments/001/citation_runner.py experiments/001/test_citation_runner.py \
