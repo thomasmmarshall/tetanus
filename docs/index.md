@@ -2,6 +2,10 @@
 
 [Prior work](prior-art.md) · [Study 001](../experiments/001/protocol.md) · [Engine plan](engine.md) · [Ternary core](../experiments/engine/ternary.md)
 
+## 2027-01-01 · Precision at equal total bytes
+
+[Protocol and results](../experiments/engine/budget/protocol.md). With the header, bitmap, scales, code tails and row alignment charged, mixed two-/four-bit precision won four of 12 synthetic comparisons against fixed three-bit, lost four and tied four. Six mixed allocations occupied the full budget without fill. The concentrated family flipped from a loss at width 128 to wins at widths 129 and 255.
+
 ## 2027-01-01 · Synthetic low-bit reconstruction
 
 [Protocol and results](../experiments/engine/lowbit/protocol.md). An independent decoder verified 72 payloads and error records across ternary mean, fitted ternary, mixed and uniform four-bit layouts. Fitting improved all 18 matched ternary comparisons at the same byte count. The mixed bitmap added eight bytes without reducing error on exact ternary fixtures. At width 129, group width 64 reduced the fitted payload by 112 bytes versus group width 128 by avoiding 64 padding slots per row. The study used invented weights and assessed reconstruction and payload size.

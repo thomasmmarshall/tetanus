@@ -335,6 +335,12 @@ Searched `site:arxiv.org SliceGPT FLAP gated MLP row column structured pruning c
 
 Searched for `exact quantized channel pruning repacking group scale preserve ternary LLM GitHub GPTQ group scales`, `site:arxiv.org ternary weight groupwise quantization scales BitNet pruning`, and `site:x.com GPTQ group scales pruning repacking exact scale`. No useful indexed X discussion surfaced. [GPTQModel's group-aware discussion](https://github.com/ModelCloud/GPTQModel/wiki/GPTQ) describes limiting permutations to preserve quantization groups. [JointQ](https://arxiv.org/abs/2611.20384) allows scale refitting with integer codes held fixed. E16 tests exact preservation across original group boundaries while holding ternary signs fixed and copying stored scale bits. Novelty remains open.
 
+## Equal-byte precision study · 2027-01-01
+
+Searched literature, repositories and public discussion for `mixed precision quantization exact target bit rate byte budget knapsack fixed uniform llm HAWQ SliM-LLM padding metadata GitHub` and indexed X for `site:x.com mixed precision LLM quantization knapsack exact bit budget ExLlama llama.cpp`. Native X search was unavailable and indexed X returned no relevant discussion.
+
+[SliM-LLM](https://arxiv.org/abs/2405.14917) budgets groupwise precision informed by salience. [HAWQ](https://arxiv.org/abs/1905.03696) uses Hessian spectra for layerwise selection. [RAM](https://arxiv.org/abs/2609.33923) allocates under exact byte budgets using propagated error proxies. [GPT-QModel](https://github.com/ModelCloud/GPTQModel/blob/main/docs/quantization-config-design.md) distinguishes the quantized payload from the full checkpoint size. This offline control uses tiny fully enumerated byte allocations, an in-band header and row alignment, and directly scores invented weights. Novelty remains open.
+
 ## Synthetic grouped low-bit reconstruction · 2027-01-01
 
 Searched the public web, literature and repositories for `LLM low bit grouped mixed precision ternary quantization BitNet GPTQ SpQR reconstruction group scales padding llama.cpp github` and indexed X for `site:x.com ternary BitNet absmean group quantization mixed precision SpQR`. Native X search was unavailable and indexed X returned no relevant posts. Public repository documentation and method descriptions were accessible.

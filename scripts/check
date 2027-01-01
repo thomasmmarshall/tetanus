@@ -7,6 +7,14 @@ if [ -n "$blocked" ]; then
     exit 1
 fi
 scripts/check-models
+(
+    precision_tmp=$(mktemp -d)
+    trap 'rm -rf "$precision_tmp"' EXIT
+    rustfmt --edition 2024 --check experiments/engine/budget/study.rs
+    rustc --edition 2024 -D warnings experiments/engine/budget/study.rs -o "$precision_tmp/study"
+    "$precision_tmp/study" > "$precision_tmp/results.csv"
+    diff -u experiments/engine/budget/results.csv "$precision_tmp/results.csv"
+)
 scripts/test-download
 scripts/test-launcher
 scripts/test-report
