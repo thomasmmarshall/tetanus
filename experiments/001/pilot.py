@@ -114,14 +114,16 @@ def evaluate(*args, answer=""):
 
 
 def command(proc, cmd):
-    if len(cmd.encode()) > 4096 + len("scratch-set "):
-        return "error command exceeds the byte limit"
-    proc.stdin.write((cmd + "\n").encode())
+    oversized = len(cmd.encode()) > 4096 + len("scratch-set ")
+    # An empty command is rejected by Rust and still debits its budget meter.
+    proc.stdin.write(b"\n" if oversized else (cmd + "\n").encode())
     proc.stdin.flush()
     status, size = proc.stdout.readline().split()
     result = proc.stdout.read(int(size))
     if len(result) != int(size):
         raise RuntimeError("short tool reply")
+    if oversized and result == b"unsupported virtual command":
+        return "error command exceeds the byte limit"
     return status.decode() + " " + result.decode()
 
 

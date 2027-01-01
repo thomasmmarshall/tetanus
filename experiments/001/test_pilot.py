@@ -33,15 +33,17 @@ class PilotTests(unittest.TestCase):
 
     def test_oversized_utf8_call_cannot_break_framing(self):
         fake = Fake(("CALL scratch-set " + "£" * 2049, 50, "stop"),
-                    ("CALL ls", 3, "stop"), ("bad", 2, "stop"))
-        proc = SimpleNamespace(stdin=io.BytesIO(), stdout=io.BytesIO(b"ok 4\nD123"))
+                    ("CALL budget", 3, "stop"), ("bad", 2, "stop"))
+        rejected = b"unsupported virtual command"
+        frames = b"error %d\n%sok 8\n22 calls" % (len(rejected), rejected)
+        proc = SimpleNamespace(stdin=io.BytesIO(), stdout=io.BytesIO(frames))
         row = dict(id=1, world="a", arm="tools-minimal", tokens=0, calls=0,
                    invoice=False, errors=0, repeats=0)
         with patch("pilot.evaluate", return_value="correct=false schema_error=bad"):
             pilot.episode(fake, row, "prompt", proc)
         self.assertEqual(row["errors"], 1)
-        self.assertEqual(proc.stdin.getvalue(), b"ls\n")
-        self.assertEqual(fake.history[2][0][-1]["content"], "ok D123")
+        self.assertEqual(proc.stdin.getvalue(), b"\nbudget\n")
+        self.assertEqual(fake.history[2][0][-1]["content"], "ok 22 calls")
 
     def test_scratch_cannot_impersonate_invoice(self):
         for cmd, expected in [("scratch-get", False), ("cat D123", True)]:
