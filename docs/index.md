@@ -95,6 +95,10 @@ Test whether disabling debug information and incremental compilation for the Lin
 
 Both runs passed on hosted `ubuntu-latest` runners. The single ordered comparison does not isolate Cargo profile effects from runner variance. The Apple target step took a second longer in the trial.
 
+## 2027-01-01 · E16 scale provenance
+
+[Candidate contract and counterexamples](../experiments/engine/provenance.md). A down row can mix source groups even at an aligned retained width. Test whether one stored scale can preserve the selected codes before attributing differences to the runtime. Synthetic protocol only.
+
 ## 2027-01-01 · Phase 2B structured masks
 
 The [Phase 2B protocol](../experiments/phase2b/protocol.md) specifies matched-width random, magnitude, activation and differential SwiGLU masks at 5%, 10%, 20%, 25% and 40%. Use Qwen3.5-0.8B for instrumentation and gate the Qwen3-4B comparison on the intact parent's Study 001 pilot. Keep calibration, development and sealed test families separate.
