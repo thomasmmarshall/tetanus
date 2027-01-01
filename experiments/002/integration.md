@@ -6,7 +6,7 @@ The matched harness uses a common constrained final-answer vocabulary per capabi
 
 ## Query sensitivity
 
-Group the distracted and missing prompts by identical archive text within family, across subjects. Count a pair only if both answers are correct. A rule that ignores the question can get 12/24 individual responses yet zero of the 12 pairs. The integration report includes that paired score for each shortcut, using the actual direct response for recall reuse. The generator’s marginal ceiling alone cannot detect this distinction. Always answering missing passes the missing arm alone. Interpret that count alongside query sensitivity.
+Before invoking any backend, validate the visible mappings against their keys and parse every archive. Group the distracted and missing prompts by identical archive text within family, across subjects. Count a pair only if both answers are correct. A rule that ignores the question can get 12/24 individual responses yet zero of the 12 pairs. The integration report includes that paired score for each shortcut, using the actual direct response for recall reuse. The generator’s marginal ceiling alone cannot detect this distinction. Always answering missing passes the missing arm alone. Interpret that count alongside query sensitivity.
 
 ## Interfaces and limits
 

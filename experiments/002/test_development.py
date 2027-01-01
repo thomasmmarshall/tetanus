@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import Mock, patch
 
 import development as dev
 from harness.matched import Arm, Checkpoint, FinalStop, ReasoningStop, Receipt, Settings
@@ -79,9 +80,20 @@ class Development(unittest.TestCase):
             with self.assertRaises(ValueError):
                 dev.paired(self.cases, broken)
 
-    def test_reject_inverted_control(self):
-        from unittest.mock import patch
+    def test_bad_archive_aborts_before_backend(self):
+        index = next(i for i, case in enumerate(self.cases) if case.id.endswith("-distracted"))
+        case = self.cases[index]
+        before, text, after = case.prompt.partition(dev.archive_text(case.prompt))
+        reversed_rows = "\n".join(reversed(text.splitlines()))
+        for archive, error in ((reversed_rows, "unmatched"), ("broken", "invalid archive")):
+            cases = list(self.cases)
+            cases[index] = replace(case, prompt=before + archive + after)
+            backend = Mock()
+            with patch.object(dev, "development", return_value=cases), self.assertRaisesRegex(ValueError, error):
+                dev.evaluate(self.binary, ARMS, SETTINGS, backend)
+            backend.assert_not_called()
 
+    def test_reject_inverted_control(self):
         original = dev.join
 
         def corrupt(exports, vocabulary):

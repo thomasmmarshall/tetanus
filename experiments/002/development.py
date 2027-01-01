@@ -1,6 +1,7 @@
 """Join the two public development generators to the backend-injected harness."""
 from collections import Counter, defaultdict
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -99,7 +100,40 @@ def development(binary):
                     (ROOT / "recall/choices.tsv").read_text())
 
 
-def paired(cases, rows):
+def prepare_archives(cases):
+    """Resolve every public archive and query pair before spending a token."""
+    by_id = {case.id: case for case in cases}
+    archives = defaultdict(list)
+    rules = {}
+    for unit, family, capability, variant, _ in roster():
+        if capability != "evidence-recovery":
+            continue
+        ident = f"{unit}-{variant}"
+        case = by_id[ident]
+        query = re.search(r"\n\nWhat label is recorded for the exact subject ([^?\n]+)\?", case.prompt)
+        if not query or case.prompt.count("Archive:\n") != 1:
+            raise ValueError("invalid archive prompt")
+        text = archive_text(case.prompt)
+        records = {}
+        for line in text.splitlines():
+            key, separator, value = line.partition(" = ")
+            if (not separator or not key or key in records or value not in case.choices
+                    or value == "missing"):
+                raise ValueError("invalid archive row")
+            records[key] = value
+        if (len(records) != (1 if variant == "oracle" else 3)
+                or records.get(query[1], "missing") != case.expected):
+            raise ValueError("archive disagrees with reference")
+        rules[ident] = evidence_baselines(case.prompt)
+        if variant in ("distracted", "missing"):
+            archives[family, text].append(ident)
+    for ids in archives.values():
+        if sorted(i.rsplit("-", 1)[1] for i in ids) != ["distracted", "missing"]:
+            raise ValueError("unmatched archive")
+    return archives, rules
+
+
+def paired(cases, rows, prepared=None):
     """Count all-correct units and answer changes separately within each arm."""
     by_id = {case.id: case for case in cases}
     if (len(rows) != len(by_id) or {row.case_id for row in rows} != by_id.keys()
@@ -114,7 +148,7 @@ def paired(cases, rows):
         answers[row.case_id] = (row.receipt.answer if row.receipt.final_stop is FinalStop.COMPLETE
                                 else None)
     baselines = {}
-    archives = defaultdict(list)
+    archives, rules = prepare_archives(cases) if prepared is None else prepared
 
     def contrast(family, name, ids):
         labels = [answers[i] for i in ids]
@@ -135,14 +169,9 @@ def paired(cases, rows):
         for scope in (capability, family + "/" + capability):
             groups[scope + "/" + variant].update(total=1, correct=int(passed))
         if capability == "evidence-recovery":
-            prompt = by_id[ident].prompt
-            baselines[ident] = evidence_baselines(prompt, answers[unit + "-direct"] or "")
-            if variant in ("distracted", "missing"):
-                archives[family, archive_text(prompt)].append(ident)
+            baselines[ident] = dict(rules[ident], recall_reuse=answers[unit + "-direct"] or "")
 
     for (family, _), ids in archives.items():
-        if sorted(i.rsplit("-", 1)[1] for i in ids) != ["distracted", "missing"]:
-            raise ValueError("unmatched archive")
         contrast(family, "query", ids)
 
     for unit, family, _, variant, _ in roster():
@@ -161,7 +190,8 @@ def paired(cases, rows):
 
 def evaluate(binary, arms, settings, backend):
     cases = development(binary)
+    prepared = prepare_archives(cases)
     arms = tuple(arms)
     rows = run_matched(cases, arms, settings, backend)
-    return rows, {arm.id: paired(cases, [row for row in rows if row.arm_id == arm.id])
+    return rows, {arm.id: paired(cases, [row for row in rows if row.arm_id == arm.id], prepared)
                   for arm in arms}
