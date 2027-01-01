@@ -235,6 +235,8 @@ Both runs passed on hosted `ubuntu-latest` runners. The single ordered compariso
 
 [Activation tap protocol](../experiments/engine/e16/activation.md) and [Rust API](../crates/tetanus-reference/src/activation.rs). Check prompt-weighted channel scores and dense versus gathered outputs on explicit floating-point inputs.
 
+[Bounded activation tiles](../experiments/engine/e16/tiled-activation.md) exercise exact prompt means across tile boundaries, with explicit physical ends and padding.
+
 ## 2027-01-01 · E16 scale provenance
 
 [Candidate contract and counterexamples](../experiments/engine/provenance.md). A down row can mix source groups even at an aligned retained width. Test whether one stored scale can preserve the selected codes before attributing differences to the runtime. Synthetic protocol only.

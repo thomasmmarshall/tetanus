@@ -1,0 +1,9 @@
+# E16 · Bounded activation tiles
+
+Hypothesis. Feeding tiles to the existing prompt reducer preserves the mean absolute activation per channel across tile boundaries. Reducer state consists of two width-sized F64 vectors and scalar metadata. The caller can refill its F32 tile and validity mask after each push.
+
+For each channel, compute the mean over prompts of the mean of absolute F32 values widened to F64 over valid rows. Use exclusive physical end positions to close prompts even when a tile crosses a boundary. Compare exact channel scores at widths 4 and 257 on three prompts of physical lengths (4, 4, 4) and valid prefix lengths (1, 2, 4). The seven valid row magnitudes are (2, 4, 8, 12, 16, 20, 24) multiplied by channel index plus one, with alternating signs. Padding contains NaN. The expected score is 26/3 times the channel multiplier, computed as a single exact integer numerator divided by three. Replay the same rows as an unpadded input with ends (1, 3, 7). Compare fixed tile heights 1, 3, 4 and 5.
+
+Stop at the first score mismatch or unexpected acceptance of invalid inputs. Check empty and non-increasing prompt ends, zero width, inconsistent tile shape, empty tile, physical overshoot, incomplete stream, all-padding prompt and nonfinite valid values. Width and end positions describe one layer and one family. Fixtures are deterministic synthetic development controls with no calibration or sealed evaluation. Run `cargo test --locked -p tetanus-reference tiled_` in the default debug profile. No timing or model evaluation is registered.
+
+Both focused tests passed on Apple M2 with Rust 1.101.0, host `aarch64-apple-darwin`, no extra build flags, and the sources in this change based on `2a064aadd206b2c6f9037c5eb27fe54f248cfd6e`. All 16 score comparisons (two widths, padded and unpadded layouts, four tile heights) matched exactly and every malformed stream returned the expected error.

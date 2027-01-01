@@ -110,6 +110,64 @@ impl PromptMeans {
     }
 }
 
+/// Prompt-weighted means from borrowed, row-major F32 tiles for one layer and family.
+///
+/// Prompt ends are exclusive physical row offsets, including padding. Discard
+/// the reducer after any error.
+pub struct TiledPromptMeans<'a> {
+    means: PromptMeans,
+    width: usize,
+    rows: usize,
+    prompt_ends: &'a [usize],
+}
+
+impl<'a> TiledPromptMeans<'a> {
+    pub fn new(width: usize, prompt_ends: &'a [usize]) -> Result<Self, Error> {
+        if prompt_ends.first().copied().unwrap_or(0) == 0
+            || !prompt_ends.windows(2).all(|pair| pair[0] < pair[1])
+        {
+            return Err(Error::InvalidShape);
+        }
+        Ok(Self {
+            means: PromptMeans::new(width)?,
+            width,
+            rows: 0,
+            prompt_ends,
+        })
+    }
+
+    /// Push a nonempty tile with one validity flag per physical row.
+    pub fn push(&mut self, values: &[f32], valid: &[bool]) -> Result<(), Error> {
+        let end_row = self
+            .rows
+            .checked_add(valid.len())
+            .ok_or(Error::InvalidShape)?;
+        if valid.is_empty()
+            || self.width.checked_mul(valid.len()) != Some(values.len())
+            || end_row > self.prompt_ends.last().copied().unwrap_or(self.rows)
+        {
+            return Err(Error::InvalidShape);
+        }
+
+        for (values, &valid) in values.chunks_exact(self.width).zip(valid) {
+            self.means.row(values, valid)?;
+            self.rows += 1;
+            if self.prompt_ends.first() == Some(&self.rows) {
+                self.means.end_prompt()?;
+                self.prompt_ends = &self.prompt_ends[1..];
+            }
+        }
+        Ok(())
+    }
+
+    pub fn finish(self) -> Result<Vec<f64>, Error> {
+        if !self.prompt_ends.is_empty() {
+            return Err(Error::InvalidShape);
+        }
+        self.means.finish()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -142,6 +200,82 @@ mod tests {
         m.end_prompt().unwrap();
         m.row(&[0.], false).unwrap();
         assert!(m.finish().is_err());
+    }
+
+    #[test]
+    fn tiled_means_are_independent_of_tile_boundaries_and_padding() {
+        let valid_magnitudes = [2., -4., 8., -12., 16., -20., 24.];
+        let padded = [
+            2.,
+            f32::NAN,
+            f32::NAN,
+            f32::NAN,
+            -4.,
+            8.,
+            f32::NAN,
+            f32::NAN,
+            -12.,
+            16.,
+            -20.,
+            24.,
+        ];
+        for width in [4, 257] {
+            for (magnitudes, ends) in [
+                (&valid_magnitudes[..], [1, 3, 7]),
+                (&padded[..], [4, 8, 12]),
+            ] {
+                for tile_height in [1, 3, 4, 5] {
+                    let mut reducer = TiledPromptMeans::new(width, &ends).unwrap();
+                    let mut tile = Vec::with_capacity(width * tile_height);
+                    let mut valid = Vec::with_capacity(tile_height);
+                    for rows in magnitudes.chunks(tile_height) {
+                        tile.clear();
+                        valid.clear();
+                        for &magnitude in rows {
+                            valid.push(magnitude.is_finite());
+                            tile.extend((1..=width).map(|channel| magnitude * channel as f32));
+                        }
+                        reducer.push(&tile, &valid).unwrap();
+                    }
+                    let actual = reducer.finish().unwrap();
+                    let expected: Vec<_> = (1..=width)
+                        .map(|channel| f64::from(26 * channel as u32) / 3.)
+                        .collect();
+                    assert_eq!(
+                        actual, expected,
+                        "width {width}, ends {ends:?}, height {tile_height}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn tiled_means_reject_invalid_shapes_boundaries_and_values() {
+        for ends in [&[][..], &[0][..], &[1, 1][..], &[2, 1][..]] {
+            assert!(matches!(
+                TiledPromptMeans::new(1, ends),
+                Err(Error::InvalidShape)
+            ));
+        }
+        assert!(matches!(
+            TiledPromptMeans::new(0, &[1]),
+            Err(Error::InvalidShape)
+        ));
+        for (values, valid, error) in [
+            (&[][..], &[][..], Error::InvalidShape),
+            (&[1., 2.][..], &[true][..], Error::InvalidShape),
+            (&[1., 2.][..], &[true, true][..], Error::InvalidShape),
+            (&[f32::NAN][..], &[false][..], Error::InvalidShape),
+            (&[f32::NAN][..], &[true][..], Error::NonFinite),
+        ] {
+            let mut reducer = TiledPromptMeans::new(1, &[1]).unwrap();
+            assert_eq!(reducer.push(values, valid), Err(error));
+        }
+
+        let mut reducer = TiledPromptMeans::new(1, &[1, 2]).unwrap();
+        reducer.push(&[1.], &[true]).unwrap();
+        assert_eq!(reducer.finish(), Err(Error::InvalidShape));
     }
 
     #[test]
