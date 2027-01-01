@@ -43,6 +43,18 @@ def has_fresh_attestation(reactions, summary_updated_at):
     return False
 
 
+def review_progress(review, head_sha):
+    sha = review.get("commit_sha")
+    if not sha:
+        return "waiting for current commit"
+    if sha != head_sha:
+        return "on another commit"
+    status = review.get("status")
+    if status in ("queued", "running", "completed", "failed"):
+        return status
+    return "pending"
+
+
 def evaluate(comments, head_sha, reactions=()):
     summaries = [
         comment
@@ -67,14 +79,18 @@ def evaluate(comments, head_sha, reactions=()):
     reviews = [summary.get(kind) for kind in REVIEW_TYPES]
     if not all(isinstance(review, dict) for review in reviews):
         return "failure", "Incomplete Codex review summary"
+    code, security = reviews
     current = [review for review in reviews if review.get("commit_sha") == head_sha]
     if any(review.get("has_unresolved_findings") is True for review in current):
         return "failure", "Codex reported unresolved findings on this commit"
     if len(current) != len(REVIEW_TYPES) or any(
         review.get("status") != "completed" for review in reviews
     ):
-        return "pending", "Waiting for both Codex reviews to complete on this commit"
-    code, security = reviews
+        return (
+            "pending",
+            f"Codex code review {review_progress(code, head_sha)}, "
+            f"security review {review_progress(security, head_sha)}",
+        )
     if code.get("has_unresolved_findings") is False:
         if security.get("has_unresolved_findings") is False:
             return "success", "Codex code and security reviews passed on this commit"
@@ -106,26 +122,27 @@ def pull_head(pull):
     return sha
 
 
-def awaiting_attestation(repo, head):
+def pending_status(repo, head):
     statuses = github_api(f"repos/{repo}/commits/{head}/status")
-    return any(
-        status["context"] == STATUS_CONTEXT
-        and status["state"] == "pending"
-        and status["description"] == AWAITING_ATTESTATION
-        for status in statuses["statuses"]
-    )
+    for status in statuses["statuses"]:
+        if status["context"] == STATUS_CONTEXT and status["state"] == "pending":
+            return status
+    return None
 
 
 def discover(repo):
     pages = github_api(
         f"repos/{repo}/pulls?state=open&base=main&per_page=100", "--paginate", "--slurp"
     )
-    return [
-        pull["number"]
-        for page in pages
-        for pull in page
-        if awaiting_attestation(repo, pull_head(pull))
-    ][:256]
+    waiting = []
+    for page in pages:
+        for pull in page:
+            head = pull_head(pull)
+            if head is not None and pending_status(repo, head) is not None:
+                waiting.append(pull["number"])
+                if len(waiting) == 256:
+                    return waiting
+    return waiting
 
 
 def reconcile(repo, number, scheduled=False):
@@ -135,7 +152,7 @@ def reconcile(repo, number, scheduled=False):
         return
 
     status_url = f"repos/{repo}/statuses/{head}"
-    if scheduled and not awaiting_attestation(repo, head):
+    if scheduled and pending_status(repo, head) is None:
         return
     run_url = f'{os.environ["GITHUB_SERVER_URL"]}/{repo}/actions/runs/{os.environ["GITHUB_RUN_ID"]}'
 
@@ -152,6 +169,7 @@ def reconcile(repo, number, scheduled=False):
     # Invalidate a previous result if fetching the current review summary fails.
     if not scheduled:
         publish("pending", "Checking current Codex reviews")
+
     def issue_items(kind):
         pages = github_api(
             f"repos/{repo}/issues/{number}/{kind}?per_page=100", "--paginate", "--slurp"
@@ -171,8 +189,12 @@ def reconcile(repo, number, scheduled=False):
                 break
     # Publish only if the inspected head is still current. Bot comments for a
     # newer head trigger a separate evaluation.
-    if scheduled and (state != "success" or not awaiting_attestation(repo, head)):
-        return
+    if scheduled:
+        previous = pending_status(repo, head)
+        # Recover missed summary updates and late reactions while avoiding
+        # repeated writes for reviews that are still in the same state.
+        if previous is None or (state == "pending" and previous["description"] == description):
+            return
     if pull_head(github_api(pull_url)) == head:
         publish(state, description)
 
