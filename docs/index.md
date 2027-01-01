@@ -627,3 +627,5 @@ The [four-token prompt integration](../experiments/engine/cli-pair.md#four-token
 [Native session kernel selection](../experiments/engine/cli-pair/candidates.md)
 
 [Latest paired replay and next steps](handover-2027-01-01.md#latest-matched-replay) · [12 pairs](../experiments/engine/cli-pair/battery-next.csv)
+
+[Sequential native replay gates](../experiments/engine/cli-pair/ratchet.md)

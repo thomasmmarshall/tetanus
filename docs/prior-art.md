@@ -942,3 +942,14 @@ remains open.
 ### Scale-after-partial decode matvec · 2027-01-01
 
 Searched `llama.cpp Metal Q4_K Q6_K mul_mv scale partial accumulation simdgroup GitHub`, `arxiv fused dequantization matrix vector groupwise weight only AWQ TinyChat scales dot product GEMV`, `site:github.com/ggml-org/llama.cpp discussion metal optimize Q4_K Q6_K matvec dequant scale` and `site:x.com llama.cpp Metal Q4_K dequantization dot product accumulation scales`. [AWQ and TinyChat](https://arxiv.org/abs/2306.00978) motivate fused weight-only kernels. [llama.cpp’s Q4_K OpenCL matvec](https://fossies.org/linux/misc/llama.cpp-1.1.1.tar.gz/llama.cpp-1.1.1/ggml/src/ggml-opencl/kernels/mul_mv_q4_k_f32_flat.cl) also scales code-dot and activation-sum partials, and [a Q4_K discussion](https://github.com/ggml-org/llama.cpp/discussions/6760) explains the separate offset term. This Metal candidate accumulates eight products per lane, uses one 32-lane SIMD group per row and leaves the independent packed decode control available under the existing ABI. These sources provide no M2 result for this mapping. Indexed X yielded no close result and direct search was unavailable. Novelty remains open.
+
+### Q4_K row pairs · 2027-01-01
+
+Searched `ggml metal Q4_K mul_mv rows per simdgroup vectorize llama.cpp`,
+`site:arxiv.org quantized GEMV multiple rows SIMD Apple GPU Metal`, and
+`site:x.com Metal Q4_K matvec multiple rows SIMD llama.cpp`. The
+[ggml dispatcher](https://github.com/ggml-org/llama.cpp/blob/master/ggml/src/ggml-metal/ggml-metal-device.cpp)
+also selects kernels based on shape. Here a pair shares the correction
+sum for a Q4_K group as well as the activations. See the prior grouped
+decode and paired Q6_K entries. No directly matching paper or X result
+identified, native X unavailable. Novelty remains open.
