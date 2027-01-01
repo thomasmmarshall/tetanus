@@ -1,5 +1,19 @@
 # Prior work · 2027-01-01
 
+## E10 per-chunk failure ordering · 2027-01-01
+
+Searched `Metal command buffer error waitUntilCompleted autoreleasepool GPU
+resource lifetime Metal validation test github`, `site:arxiv.org fault
+injection resource lifetime GPU asynchronous error propagation`, and
+`site:x.com Metal waitUntilCompleted autoreleasepool error GPU memory
+lifetime`. [Apple's wait documentation](https://developer.apple.com/documentation/metal/mtlcommandbuffer/waituntilcompleted%28%29)
+defines the completion boundary. [MNN's Metal backend](https://github.com/alibaba/MNN/blob/master/source/backend/metal/MetalBackend.mm)
+joins completion handlers before accessing live state and reports command
+errors. This fixture injects submit, sample and validation failures into
+the same control flow used by the all-layer executor. No directly
+matching paper or indexed X discussion surfaced. Native X search was
+unavailable. Novelty remains open.
+
 ## E10 chunked allocation lifetimes · 2027-01-01
 
 Searched `arxiv Sarathi chunked prefill KV cache partition memory github vllm chunked prefill activation memory`, `github vllm discussions chunked prefill peak activation memory cache logits`, and `site:x.com chunked prefill activation memory KV cache Sarathi vLLM`. [Sarathi](https://arxiv.org/abs/2308.16369) splits prefill and preallocates KV capacity. [vLLM's configuration documentation](https://github.com/vllm-project/vllm/blob/main/docs/configuration/optimization.md) covers prefill chunking and scheduler limits. The repository discussion search surfaced the configuration guide rather than a directly relevant snapshot-lifetime discussion. This ledger keeps a fixed three-position arena and accounts for host copies used to validate the retained prefix between chunks. Indexed X had no directly relevant result and native search was unavailable. Novelty remains open.
