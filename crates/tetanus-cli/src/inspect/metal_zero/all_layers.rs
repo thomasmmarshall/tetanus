@@ -16,6 +16,8 @@ mod layer_layout;
 mod layer_output;
 #[path = "../../../tests/support/layer_output_layout.rs"]
 mod layer_output_layout;
+#[path = "../../../tests/support/layer_provenance.rs"]
+mod layer_provenance;
 #[path = "../../../tests/support/layer_schema.rs"]
 mod layer_schema;
 #[path = "../../../tests/support/output_bindings.rs"]
@@ -174,14 +176,15 @@ pub(in crate::inspect) fn run(file: &[u8], header: &Header) -> io::Result<Rows> 
         coefficient(&weights.output_weight, &projection),
         activation("logits", &arena, layout.logits()),
     ];
-    let portable = outputs.each_ref().map(|b| Binding {
+    let describe = |b: &NamedBinding<'_>| Binding {
         name: b.name,
         buffer: std::ptr::from_ref(b.buffer).addr(),
         offset: b.offset,
         extent: b.extent,
         capacity: b.buffer.length(),
         packed: b.packed,
-    });
+    };
+    let portable = outputs.each_ref().map(describe);
     layer_output_layout::validate_layout_bindings(
         &layout,
         plan,
@@ -204,6 +207,15 @@ pub(in crate::inspect) fn run(file: &[u8], header: &Header) -> io::Result<Rows> 
             }
             bindings.push(activation(name, &arena, range));
         }
+        let spans = bindings.iter().map(describe).collect::<Vec<_>>();
+        layer_provenance::validate_layer_bindings(
+            &layout,
+            plan,
+            index,
+            std::ptr::from_ref(&*arena).addr(),
+            &spans,
+        )
+        .map_err(invalid)?;
         groups.push(bindings);
     }
     let queue = device

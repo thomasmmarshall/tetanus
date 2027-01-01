@@ -68,3 +68,66 @@ fn pinned_block_sequence() -> Result<(), Box<dyn std::error::Error>> {
     writeln!(trace, "}}")?;
     Ok(())
 }
+
+#[test]
+#[ignore = "requires explicit full-stack release and a physical Mac correctness slot"]
+fn pinned_all_layers() -> Result<(), Box<dyn std::error::Error>> {
+    if cfg!(debug_assertions) || std::env::var("TETANUS_ALL_LAYERS_RELEASE").as_deref() != Ok("1") {
+        return Err("requires explicit full-stack release and optimized build".into());
+    }
+    let path = std::env::var_os("TETANUS_ALL_LAYERS_TRACE").ok_or("missing trace destination")?;
+    let mut trace =
+        std::io::BufWriter::new(OpenOptions::new().write(true).create_new(true).open(path)?);
+    let (bytes, digest) = first_token_slice::pinned::verified_model()?;
+    let header = tetanus_gguf::read(Cursor::new(&bytes), bytes.len() as u64)?;
+    let rows = metal_zero::all_layers::run(&bytes, &header)?;
+    write_layers(&mut trace, digest, &rows)?;
+    trace.flush()?;
+    Ok(())
+}
+
+fn write_layers(
+    out: &mut impl Write,
+    digest: &str,
+    rows: &[(&str, Vec<f32>)],
+) -> std::io::Result<()> {
+    let get = |key: &str, width| {
+        rows.iter()
+            .find(|(name, _)| *name == key)
+            .map(|(_, values)| values)
+            .filter(|v| v.len() == width && v.iter().all(|x| x.is_finite()))
+            .ok_or_else(|| std::io::Error::other(format!("invalid layer output {key}")))
+    };
+    if rows.len() != 5 {
+        return Err(std::io::Error::other("expected five layer outputs"));
+    }
+    write!(
+        out,
+        "{{\"tokens\":[0],\"precision\":\"metal-f32-f16-kv\",\"model_sha256\":\"{digest}\",\"activations\":{{"
+    )?;
+    for (i, name) in ["000.residual", "013.residual", "027.residual", "final_norm"]
+        .iter()
+        .enumerate()
+    {
+        let sep = if i == 0 { "" } else { "," };
+        write!(out, "{sep}\"{name}\":[{:?}]", get(name, 2048)?)?;
+    }
+    writeln!(out, "}},\"logits\":[{:?}]}}", get("logits", 151936)?)
+}
+
+#[test]
+fn full_stack_writer_requires_every_logit_and_named_residual() {
+    let mut rows: Vec<_> = ["000.residual", "013.residual", "027.residual", "final_norm"]
+        .into_iter()
+        .map(|name| (name, vec![0.; 2048]))
+        .collect();
+    rows.push(("logits", vec![1.; 151936]));
+    write_layers(&mut std::io::sink(), "fixture", &rows).unwrap();
+    rows[4].1.pop();
+    assert!(write_layers(&mut std::io::sink(), "fixture", &rows).is_err());
+    rows[4].1.push(f32::NAN);
+    assert!(write_layers(&mut std::io::sink(), "fixture", &rows).is_err());
+    rows[4].1[151935] = 1.;
+    rows[1].0 = "000.residual";
+    assert!(write_layers(&mut std::io::sink(), "fixture", &rows).is_err());
+}
