@@ -51,7 +51,11 @@ fn fixture(
 
 fn activation(token: usize, k: usize) -> i32 {
     let value = ((token * 11 + k * 7) % 19) as i32 - 9;
-    if k % 5 == 0 { value * 128 } else { value }
+    if k.is_multiple_of(5) {
+        value * 128
+    } else {
+        value
+    }
 }
 
 fn weight(row: usize, k: usize) -> i32 {
