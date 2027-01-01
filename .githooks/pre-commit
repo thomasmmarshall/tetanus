@@ -33,6 +33,7 @@ set -- .github/workflows/codex-reviews.yml .githooks/pre-commit .githooks/pre-pu
     experiments/qwen3-reference/runtime/control.py experiments/qwen3-reference/runtime/test_control.py \
     experiments/engine/lowbit/study.rs experiments/engine/lowbit/verify.py \
     experiments/engine/lowbit/results.csv \
+    experiments/qwen3-reference/first_token.py experiments/qwen3-reference/test_first_token.py \
     experiments/qwen3-reference/run_gguf.py experiments/qwen3-reference/test_gguf_oracle.py \
     experiments/qwen3-reference/test_run_gguf.py
 # Required paths above are literal ASCII filenames. Git quotes unusual names
