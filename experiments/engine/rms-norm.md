@@ -37,3 +37,27 @@ cargo test --locked -p tetanus-cli --test metal_norm gpu::rms_norm_synthetic_scr
 The second command must execute one test, report the device and pipeline execution width, and emit the per-shape error data. Keep diagnostics local. No performance, energy or model-parity claim follows from this screen.
 
 [Prior work](../../docs/prior-art.md#qwen3-metal-rmsnorm--2027-01-01)
+
+## RMSNorm · 2027-01-01
+
+The physical Apple M2 completed the RMSNorm synthetic screen at `a7e46ca62e036425eb4a4affdab718bd3e33d9fa`, on macOS 27.3.1 (26C91) and Homebrew Rust 1.101.0. The locked Cargo test profile ran exactly one dedicated test and reported a SIMD execution width of 32. The Metal runtime compiled MSL 2.4 with fast math disabled. The synthetic cases used no model or seed.
+
+The test emitted 13 rows and checked 20,718 finite outputs against FP64. The hand-calculated anchor and zero rows matched exactly. Output prefixes, suffixes and padded row tails retained their sentinels. The extreme fixture's small channel remained positive and normal. The encoder rejected all six invalid cases before dispatch, covering zero/subnormal epsilon, short gain, a misaligned offset and overlap with either read buffer.
+
+| Fixture | Rows | Width | Outputs | Max absolute error | RMS absolute error |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `exact` | 1 | 2 | 2 | 0 | 0 |
+| `zeros` | 2 | 3 | 6 | 0 | 0 |
+| `one_channel` | 2 | 1 | 2 | 2.3323182829493305E-8 | 1.8438548839203433E-8 |
+| `tail31` | 2 | 31 | 62 | 1.4500977374432011E-7 | 3.755559411629739E-8 |
+| `width32` | 3 | 32 | 96 | 1.2849424768646145E-7 | 3.837536187342825E-8 |
+| `tail33` | 2 | 33 | 66 | 1.1664629240293323E-7 | 3.192057297190641E-8 |
+| `hidden_t1` | 1 | 2048 | 2048 | 1.8263277068442108E-7 | 3.9489019266783026E-8 |
+| `q_t1` | 16 | 128 | 2048 | 2.223286390545809E-7 | 3.5155425408435845E-8 |
+| `k_t1` | 8 | 128 | 1024 | 2.1483734702343327E-7 | 3.6311765023526025E-8 |
+| `hidden_t3` | 3 | 2048 | 6144 | 2.502876732535242E-7 | 4.7436027027098206E-8 |
+| `q_t3` | 48 | 128 | 6144 | 2.5396353020568085E-7 | 3.3466220615300715E-8 |
+| `k_t3` | 24 | 128 | 3072 | 2.223286390545809E-7 | 3.71055459340373E-8 |
+| `extreme` | 2 | 2 | 4 | 1.2101617152815436E-8 | 6.050808576407718E-9 |
+
+The largest absolute error was 2.5396353020568085E-7 on the synthetic three-token Q head layout. The largest per-fixture RMS error was 4.7436027027098206E-8 on the three-token hidden layout. All 13 FP64 verdicts were Unchecked. The registered fixtures' mathematical outputs are well inside the later half-FP32-maximum domain limit. The largest conservative absolute output bound is √2 × 2¹²⁰ for the extreme fixture, about 0.56% of the finite FP32 maximum. The shader and registered inputs did not change when the upper-limit contract was narrowed. This execution did not check model parity, derive an acceptance tolerance or measure throughput.
