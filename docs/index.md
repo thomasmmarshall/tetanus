@@ -153,7 +153,7 @@ The [synthetic activation readback oracle](../experiments/engine/forward/activat
 
 ## 2027-01-01 · Synthetic Qwen3 block composition
 
-The [offline one-token fixture](../experiments/engine/synthetic-block.md) combines a serial Metal encoding helper with independent CPU values for nine taps. Host controls cover Q4_K coordinates, named Q4_K and Q6_K bindings, grouping, cache rounding and tap diagnostics. No composed GPU run is reported.
+The [offline one-token fixture](../experiments/engine/synthetic-block.md) combines a serial Metal encoding helper with independent CPU values for nine taps. Host controls cover Q4_K coordinates, named Q4_K and Q6_K bindings, grouping, cache rounding and tap diagnostics. The registered composed screen compares one arena with 30 independent Metal buffers. Execution is pending.
 
 ## 2027-01-01 · Qwen3 residual and SwiGLU
 

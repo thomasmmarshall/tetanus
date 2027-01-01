@@ -27,3 +27,15 @@ The hypothesis is that changing placement preserves the same schedule and observ
 For fresh token [0], compare flattened head-major Q and K norms, Q and K rotation, V, widened stored K and V, attention and block residual. The pre-cache F32 `k_rope` view aliases `k_norm` only at position zero. Read each completed logical span without padding. First check that the GPU's own F32 V rounds to the stored binary16 V. Compare independent CPU and GPU taps separately, retaining count, maximum absolute error, RMS, first worst coordinate and first numerically unequal coordinate. Either sign of zero compares equal for numerical differences. Matching attention against the stored V alone misses a simultaneous permutation of V and its query groups. Keep the independent V comparison even when both structural checks succeed.
 
 Stop on invalid bindings, completion failure, missing or nonfinite data, shape disagreement or failed exact controls. Independent differences remain Unchecked. These are offline guards. No model execution, tolerance, dispatch timing or development seed is authorized here.
+
+## Composed position-zero screen
+
+Hypothesis: one tracked arena and 30 distinct tracked buffers produce identical bytes for the same synthetic block. Run the arena first, then the separate-buffer placement with 256 guard bytes on both sides of each tensor. Both use the same pipelines, locked default test profile, existing per-operator MSL settings and serial schedule. Require four-byte offsets for both half caches, matching the RoPE and attention bindings. The controls use the fixed analytical fixture above, without weights from a model or a random seed.
+
+After explicit exclusive admission on a physical Apple Silicon Mac, run exactly once:
+
+```sh
+MTL_DEBUG_LAYER=1 cargo test --locked -p tetanus-cli --test block_screen -- --ignored --exact composed_position_zero --nocapture
+```
+
+Require one executed test. Stop on command failure, incomplete writes, nonfinite values, changed immutable bytes or guards, failed rotation, cache or routing checks, missing reports or the first different placement byte. Check V rounding including signed zero and K against rounded normalized K at zero allowing either zero sign. Retain the nine independent tap reports per placement, including the first difference, worst coordinate, maximum absolute difference and RMS. From the same readbacks record post_swiglu count, nonfinite count, sum of absolute values accumulated in F64 and maximum absolute error against the analytical F64 oracle. Keep cross-backend comparisons Unchecked. Record the exact commit, environment and aggregate rows after execution. No timing or real-model conclusion follows from this control.

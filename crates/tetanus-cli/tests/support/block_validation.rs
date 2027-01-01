@@ -7,7 +7,7 @@ use super::block::{BlockFixture, D, H, KV, POSITION_ZERO_TAPS};
 #[path = "block_cache.rs"]
 pub mod cache;
 #[path = "block_oracle.rs"]
-mod oracle;
+pub mod oracle;
 #[path = "block_taps.rs"]
 pub mod taps;
 
