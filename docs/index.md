@@ -183,6 +183,8 @@ Planning only. Start with Qwen3 1.7B and distinguish runtime gains, physical wei
 
 On the [physical M2 screen](../experiments/engine/e05/protocol.md#physical-metal-results--2027-01-01), the Q4_K and Q6_K Metal kernels each matched all 126 synthetic scalar outputs exactly. The separate materialized FP32 control matched the same outputs. Calibration, real-model parity and timing remain open.
 
+The [E05 floating-point calibration protocol](../experiments/engine/e05/float-calibration.md) freezes synthetic mixed-magnitude and cancellation cases, a GGML/F64 oracle, and per-case error reporting for both Metal paths. The physical calibration is queued.
+
 ### E08 · Scratch memory across GPU completion boundaries
 
 The [synthetic protocol](../experiments/engine/e08/protocol.md) compares dedicated offsets with reuse after the last scheduled and pending GPU accesses. The planner charges conversion copies and KV capacity before allocating scratch. Six host correctness tests passed. Reuse reduced simulated scratch by 96.53% and increased median planning time from 995 to 4,543 ns per call. Physical memory use remains unmeasured.
