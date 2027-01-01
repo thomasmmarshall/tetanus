@@ -46,7 +46,7 @@ class Diagnostic(unittest.TestCase):
             trace.append("exit " + name)
 
         def load(library, verified, runtime, *, after_backend):
-            self.assertEqual((runtime.batch, runtime.microbatch), (512, 64))
+            self.assertEqual((runtime.context_limit, runtime.batch, runtime.microbatch), (1024, 512, 64))
             after_backend()
             return scoped("model", model)
 
@@ -58,9 +58,12 @@ class Diagnostic(unittest.TestCase):
         with (patch.object(d, "verify_checkpoint", autospec=True, return_value=scoped("file", Mock(artifact_id="a"))) as verify,
               patch.object(d, "open_model", side_effect=load),
               patch.object(d, "validate_runtime") as validate):
-            d.probe(channel, None, None, "a", d.read_registration()["settings"])
+            registered = d.read_registration()["settings"]
+            d.probe(channel, None, None, "a", registered)
+        self.assertEqual(registered["context_limit"], 2048)
+        model.open_context.assert_called_once_with(1024, registered["seed"])
         verify.assert_called_once_with(d.Checkpoint.INSTRUCT_2507, None, uncached=True)
-        validate.assert_called_once_with(model.effective_settings, d.read_registration()['settings'],
+        validate.assert_called_once_with(model.effective_settings, dict(registered, context_limit=1024),
                                          diagnostic_microbatch=64)
         self.assertEqual(trace, ["spawn", "enter file", "verified", "backend", "enter model", "loaded",
                                  "enter context", "allocated", "exit context", "freed",

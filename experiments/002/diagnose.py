@@ -21,7 +21,8 @@ from supervisor import Monitor, host_sample
 
 
 PHASES = ("spawn", "verified", "backend", "loaded", "allocated", "freed", "unloaded", "closed")
-PROTOCOL = "instruct-ub64-v1"
+PROTOCOL = "instruct-context1024-v1"
+DIAGNOSTIC_CONTEXT = 1024
 MICROBATCH = 64
 
 
@@ -33,6 +34,7 @@ def probe(channel, models, library, artifact, controls):
 
     try:
         edge("spawn")
+        controls = dict(controls, context_limit=DIAGNOSTIC_CONTEXT)
         runtime = RuntimeSettings(controls["context_limit"], controls["batch_size"],
                                   controls["threads"], controls["metal"], microbatch=MICROBATCH)
         with verify_checkpoint(Checkpoint.INSTRUCT_2507, models, uncached=True) as verified:
@@ -123,6 +125,7 @@ def main():
             info = metadata(args.released_commit, plan)
             library = compile_shim(directory / "shim.dylib")
             emit(dict(event="diagnostic", argv=sys.argv, diagnostic=PROTOCOL,
+                      diagnostic_context=DIAGNOSTIC_CONTEXT,
                       logical_batch=plan.config["settings"]["batch_size"], microbatch=MICROBATCH,
                       provenance=info, shim=digest(library.read_bytes())))
             measure(args.models, library, plan.arms[0].artifact_id, plan.config["settings"], emit)

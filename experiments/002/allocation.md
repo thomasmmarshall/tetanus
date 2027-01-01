@@ -8,7 +8,48 @@ before allocating the empty context. An earlier or later change or a clean
 exit does not support this prediction. This probe is diagnostic only.
 It cannot authorize generation or complete either checkpoint preflight.
 
-## Instruct-ub64-v1 · 2027-01-01
+## Instruct-context1024-v1 · 2027-01-01
+
+At `c86e6dbd7edc6de04d027d6699bd2b3fef04d525` the native
+[development inventory](inventory.md) counted all 324 untruncated prompts
+including template tokens. Maximum required lengths for Instruct,
+Thinking-128 and Thinking-512 were 217, 348 and 732. The largest includes
+203 prompt tokens, 512 sampled thought tokens, one closure and 16 final
+tokens. This leaves 292 positions at 1,024. No case selection or clipping.
+The matched study remains registered at 2,048 positions.
+
+Hypothesis for one empty Instruct context: halving the context to 1,024
+reduces the F16 KV reservation from 288 to 144 MiB and permits normal
+pressure with zero swap-out growth through teardown. Predicted bytes are
+`1024 × 36 layers × 8 KV heads × 128 components × 2 (K,V) × 2 bytes`.
+Check exact total and per-sequence capacities in the native shim and
+independently verify the Python capacity readback. A missing allocation
+leaves KV size unmeasured. Any guard stop fails readiness.
+
+Hold the preceding 512 logical batch, 64 physical microbatch, one output,
+descriptor cache policy, Instruct model, seed, M2 host and all eight
+barriers fixed. Compare peak RSS at each edge, effective native settings,
+KV and compute reservations, first abnormal sample and overall swap delta.
+These samples cannot establish causation. An empty context cannot verify
+generation stability or numerical parity. This changes only the allocation
+diagnostic. No matched data are pooled across runtime configurations.
+
+Require a fresh grant and clean checkout at the exact merged revision.
+Execute once, with no retries or decode. Retain the 180-second deadline,
+five-minute reservation including setup, and exclusive cleanup through
+worker exit. No approval can be issued. Stop on any non-normal pressure,
+swap counter change, invalid telemetry, failed identity or settings check,
+invalid barrier or timeout.
+
+```sh
+python3 -B experiments/002/diagnose.py --protocol instruct-context1024-v1 --models "$MODELS" --released-commit "$SHA" --mac-slot-granted
+```
+
+The scripted worker checks that only the diagnostic requests 1,024 and
+the original 2,048 settings are unchanged after teardown. All eight barrier
+faults remain covered.
+
+## Historical Instruct-ub64-v1 · 2027-01-01
 
 The cache diagnostic first saw warning pressure and 2,968 additional
 16 KiB swap-out pages while the empty context was live. The hypothesis

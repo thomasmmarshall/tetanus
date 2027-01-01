@@ -145,7 +145,8 @@ struct study_context *study_context_open_batched(struct llama_model *model, int3
     params.offload_kqv = params.op_offload = metal;
     params.embeddings = false;
     run->ctx = llama_init_from_model(model, params);
-    if (!run->ctx || llama_n_ctx_seq(run->ctx) < (uint32_t) limit ||
+    if (!run->ctx || llama_n_ctx(run->ctx) != (uint32_t) limit ||
+        llama_n_ctx_seq(run->ctx) != (uint32_t) limit ||
         llama_n_batch(run->ctx) != (uint32_t) batch ||
         llama_n_ubatch(run->ctx) != (uint32_t) microbatch ||
         llama_n_seq_max(run->ctx) != 1 ||
