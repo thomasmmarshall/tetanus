@@ -2,8 +2,9 @@
 mod gpu;
 #[cfg(target_os = "macos")]
 mod hardware;
+mod inference;
 
-const USAGE: &str = "usage: tetanus doctor | hardware";
+const USAGE: &str = "usage: tetanus doctor | hardware | models list | benchmark <model-id>";
 
 fn main() -> Result<(), String> {
     let args = std::env::args_os()
@@ -24,6 +25,7 @@ fn main() -> Result<(), String> {
             #[cfg(not(target_os = "macos"))]
             Err("Metal requires macOS".into())
         }
+        [cmd, ..] if cmd == "models" || cmd == "benchmark" => inference::run(&args),
         _ => Err(USAGE.into()),
     }
 }

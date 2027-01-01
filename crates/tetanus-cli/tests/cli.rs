@@ -22,3 +22,18 @@ fn unsupported_hosts_do_not_report_a_gpu_pass() {
     assert!(!result.status.success());
     assert!(String::from_utf8_lossy(&result.stderr).contains("Metal requires macOS"));
 }
+
+#[test]
+fn model_inventory_does_not_require_weights_or_an_engine() {
+    let output = Command::new(env!("CARGO_BIN_EXE_tetanus"))
+        .args(["models", "list"])
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let list = String::from_utf8(output.stdout).unwrap();
+    for row in include_str!("../../../experiments/baseline-models.lock").lines() {
+        let id = row.split_whitespace().next().unwrap();
+        assert!(list.contains(&format!("{id}\tmodels/{id}.gguf\tmissing")));
+    }
+}
