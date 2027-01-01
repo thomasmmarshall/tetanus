@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from codex_review_gate import BOT_ID, BOT_LOGIN, evaluate, main, pull_head
+from codex_review_gate import AWAITING_ATTESTATION, BOT_ID, BOT_LOGIN, evaluate, main, pull_head
 
 
 HEAD = "a" * 40
@@ -44,6 +44,41 @@ class ReviewGateTest(unittest.TestCase):
             with self.subTest(security=security):
                 self.assertEqual(evaluate([comment(review(), security)], HEAD)[0], "pending")
                 self.assertEqual(evaluate([comment(security, review())], HEAD)[0], "pending")
+
+    def test_null_security_fields_need_a_fresh_reaction_from_codex(self):
+        unknown_security = {**review(unresolved=None), "has_any_findings": None}
+        summary = {**comment(review(), unknown_security), "updated_at": "2027-01-01T14:19:47Z"}
+        attestation = {
+            "content": "+1",
+            "user": {"id": BOT_ID, "login": BOT_LOGIN, "type": "User"},
+            "created_at": "2027-01-01T14:19:49Z",
+        }
+        self.assertEqual(evaluate([summary], HEAD), ("pending", AWAITING_ATTESTATION))
+        self.assertEqual(evaluate([summary], HEAD, [attestation])[0], "success")
+        self.assertEqual(
+            evaluate([summary], HEAD, [{**attestation, "created_at": summary["updated_at"]}])[0],
+            "success",
+        )
+        for reaction in (
+            {**attestation, "created_at": "2027-01-01T14:19:46Z"},
+            {**attestation, "created_at": "unknown"},
+            {**attestation, "content": "eyes"},
+            {**attestation, "user": {"id": 123, "login": BOT_LOGIN}},
+            {**attestation, "user": {"id": BOT_ID, "login": "different[bot]"}},
+        ):
+            with self.subTest(reaction=reaction):
+                self.assertEqual(evaluate([summary], HEAD, [reaction])[0], "pending")
+        for code, security in (
+            (review(unresolved=None), unknown_security),
+            (review(), {**unknown_security, "has_any_findings": True}),
+            (review(), {**unknown_security, "commit_sha": OTHER_HEAD}),
+            (review(), {**unknown_security, "status": "in_progress"}),
+            (review(), review(unresolved=None)),
+            (review(), {**unknown_security, "has_unresolved_findings": True}),
+        ):
+            with self.subTest(code=code, security=security):
+                changed = {**summary, "body": comment(code, security)["body"]}
+                self.assertNotEqual(evaluate([changed], HEAD, [attestation])[0], "success")
 
     def test_unresolved_finding_in_either_current_review_blocks_merge(self):
         finding = review(unresolved=True)

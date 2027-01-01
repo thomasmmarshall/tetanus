@@ -1,10 +1,12 @@
 """Combine the trusted Codex review summary into one commit status."""
 
+from datetime import datetime
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
+import time
 
 
 BOT_ID = 199175422
@@ -13,14 +15,39 @@ MARKER = "codex-review-state:v1"
 SUMMARY = re.compile(r"<!--\s*codex-review-state:v1\s+({.*?})\s*-->", re.DOTALL)
 REVIEW_TYPES = ("code_review", "security_review")
 STATUS_CONTEXT = "Codex reviews"
+AWAITING_ATTESTATION = "Waiting for the Codex bot to confirm both reviews are clean"
 
 
-def evaluate(comments, head_sha):
+def is_codex(user):
+    return bool(user) and user.get("id") == BOT_ID and user.get("login") == BOT_LOGIN
+
+
+def github_timestamp(value):
+    if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", value):
+        return None
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def has_fresh_attestation(reactions, summary_updated_at):
+    summary_time = github_timestamp(summary_updated_at)
+    if summary_time is None:
+        return False
+    for reaction in reactions:
+        if reaction.get("content") == "+1" and is_codex(reaction.get("user")):
+            reaction_time = github_timestamp(reaction.get("created_at"))
+            if reaction_time is not None and reaction_time >= summary_time:
+                return True
+    return False
+
+
+def evaluate(comments, head_sha, reactions=()):
     summaries = [
         comment
         for comment in comments
-        if (comment.get("user") or {}).get("id") == BOT_ID
-        and comment["user"].get("login") == BOT_LOGIN
+        if is_codex(comment.get("user"))
         and comment["user"].get("type") == "Bot"
         and MARKER in (comment.get("body") or "")
     ]
@@ -43,13 +70,25 @@ def evaluate(comments, head_sha):
     current = [review for review in reviews if review.get("commit_sha") == head_sha]
     if any(review.get("has_unresolved_findings") is True for review in current):
         return "failure", "Codex reported unresolved findings on this commit"
-    if all(
-        review.get("commit_sha") == head_sha
-        and review.get("status") == "completed"
-        and review.get("has_unresolved_findings") is False
-        for review in reviews
+    if len(current) != len(REVIEW_TYPES) or any(
+        review.get("status") != "completed" for review in reviews
     ):
-        return "success", "Codex code and security reviews passed on this commit"
+        return "pending", "Waiting for both Codex reviews to complete on this commit"
+    code, security = reviews
+    if code.get("has_unresolved_findings") is False:
+        if security.get("has_unresolved_findings") is False:
+            return "success", "Codex code and security reviews passed on this commit"
+        # Codex can complete security review with null finding fields. Its
+        # documented +1 on the PR confirms both completed reviews were clean.
+        if (
+            "has_unresolved_findings" in security
+            and security["has_unresolved_findings"] is None
+            and "has_any_findings" in security
+            and security["has_any_findings"] is None
+        ):
+            if has_fresh_attestation(reactions, summaries[0].get("updated_at")):
+                return "success", "Codex confirmed both completed reviews were clean"
+            return "pending", AWAITING_ATTESTATION
     return "pending", "Waiting for clean code and security reviews on this commit"
 
 
@@ -97,10 +136,23 @@ def main():
 
     # Invalidate a previous result if fetching the current review summary fails.
     publish("pending", "Checking current Codex reviews")
-    pages = github_api(
-        f"repos/{repo}/issues/{number}/comments?per_page=100", "--paginate", "--slurp"
-    )
-    state, description = evaluate((comment for page in pages for comment in page), head)
+    def issue_items(kind):
+        pages = github_api(
+            f"repos/{repo}/issues/{number}/{kind}?per_page=100", "--paginate", "--slurp"
+        )
+        return (item for page in pages for item in page)
+
+    state, description = evaluate(issue_items("comments"), head)
+    if description == AWAITING_ATTESTATION:
+        # The bot can add its reaction after the summary edit that triggered
+        # this run. GitHub has no Actions event for reaction creation.
+        for attempt in range(7):
+            if attempt:
+                time.sleep(5)
+            reactions = list(issue_items("reactions"))
+            state, description = evaluate(issue_items("comments"), head, reactions)
+            if description != AWAITING_ATTESTATION:
+                break
     # The status belongs only to the head actually inspected. A synchronize
     # event schedules its own evaluation if the PR moved while we read comments.
     if pull_head(github_api(pull_url)) == head:
