@@ -830,6 +830,10 @@ the same control flow used by the all-layer executor. No directly
 matching paper or indexed X discussion surfaced. Native X search was
 unavailable. Novelty remains open.
 
+## E10 one requested vocabulary projection · 2027-01-01
+
+Searched `llama.cpp last token logits output selection llama_batch logits flag ggml graph output gather GitHub`, `arxiv last token logits prefill inference selective output projection chunked prefill Sarathi` and `site:x.com llama.cpp only last token logits prefill output selection`. [llama.cpp's batch implementation](https://github.com/ggml-org/llama.cpp/blob/master/src/llama-batch.cpp) and [public API](https://github.com/ggml-org/llama.cpp/blob/master/include/llama.h) describe selecting which input tokens produce outputs. [SARATHI](https://arxiv.org/abs/2308.16369) splits the prompt into chunks for scheduling. Here final RMS still covers all active rows, and the adapter writes only the absolute position-two vocabulary row into the existing retained destination. Indexed X produced no directly relevant discussion. Native X was unavailable. Novelty remains open.
+
 ## E10 compact rollout embedding lookup · 2027-01-01
 
 Searched `llama.cpp ggml get_rows quantized embedding Q4_K GitHub token lookup row GGUF stride`, `site:arxiv.org quantized embedding lookup row language model embedding compression` and `site:x.com llama.cpp quantized token embedding get_rows packed row GGUF`. [llama.cpp's graph](https://github.com/ggml-org/llama.cpp/blob/master/src/llama-graph.cpp) selects embedding rows by token ID. [Quantized lookup table research](https://arxiv.org/abs/2610.21810) studies compressing and reconstructing rows on demand. This helper borrows the unchanged encoded payload of one row from a checked Qwen3 table for later Metal staging. Indexed X surfaced no directly relevant result and native X was unavailable. Novelty remains open.
