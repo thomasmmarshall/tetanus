@@ -8,7 +8,7 @@
 
 ## 2027-01-01 · E00 calibration preparation
 
-The [offline schedule and analysis](../experiments/engine/e00/protocol.md) check whether identical controls can exclude an apparent 10% gain in either direction. Synthetic checks cover bias, noise and pressure. The [arm collector and meter protocol](../experiments/engine/e00/collection.md) require complete per-request telemetry and matched receipts. Live supervision, a qualified meter and physical results remain pending.
+The [offline schedule and analysis](../experiments/engine/e00/protocol.md) check whether identical controls can exclude an apparent 10% gain in either direction. Synthetic checks cover bias, noise and pressure. The [arm collector and meter protocol](../experiments/engine/e00/collection.md) require matched receipts and nested swap counters. Startup-only increases also block readiness. Live supervision, a qualified meter and physical results remain pending.
 
 ## 2027-01-01 · Development launcher
 
@@ -80,11 +80,11 @@ The [E01 replay contract](../experiments/engine/e01/protocol.md) fixes synthetic
 
 The [dense FP32 projection](../experiments/engine/e07/protocol.md) matched all 84,516 synthetic outputs exactly on a physical Apple M2. The tiled variant uses 2,048 bytes of static threadgroup scratch. Packed weights, model parity and performance remain open. [Prior work](prior-art.md#tiled-metal-prompt-projection--2027-01-01)
 
-The [FP32 calibration plan](../experiments/engine/e07/calibration.md) specifies seed 17 mixed magnitudes, exact cancellation and one-ULP residuals. The host preflight checked the FP64 references and all 24 input digests. Physical calibration is pending. [Prior work](prior-art.md#dense-fp32-prompt-calibration--2027-01-01)
+The [FP32 calibration plan](../experiments/engine/e07/calibration.md) specifies seed 17 mixed magnitudes, exact cancellation and one-ULP residuals. On the physical Apple M2, all three GPU paths agreed across 16,110 comparisons. Cancellation produced large relative errors when the FP64 reference was near zero. Every FP64 verdict remains Unchecked. [Prior work](prior-art.md#dense-fp32-prompt-calibration--2027-01-01)
 
 ## 2027-01-01 · E07 bounded causal attention
 
-On the [physical M2 exact screen](../experiments/engine/e07-attention.md#physical-exact-screen-result--2027-01-01), all 459,264 analytic outputs matched. The position-sensitive whole-prompt and chunked outputs agreed bit for bit. The [physical floating-point calibration](../experiments/engine/e07-attention.md#physical-floating-point-calibration--2027-01-01) recorded unchecked errors for 7,828 finite outputs across seven cases. Model parity and performance remain open.
+On the [physical M2 exact screen](../experiments/engine/e07-attention.md#physical-exact-screen-result--2027-01-01), all 459,264 analytic outputs matched. The position-sensitive whole-prompt and chunked outputs agreed bit for bit. The [physical floating-point calibration](../experiments/engine/e07-attention.md#physical-floating-point-calibration--2027-01-01) recorded unchecked errors for 7,828 finite outputs across seven cases. The [portable validator tests](../experiments/engine/e07-attention.md#portable-tests-of-the-exact-validator--2027-01-01) reject planted causal, grouping and output-completeness failures using the same exact fixture. Model parity and performance remain open.
 
 ## 2027-01-01 · E05 and E07 validation
 
@@ -195,6 +195,8 @@ On the [physical M2 screen](../experiments/engine/e05/protocol.md#physical-metal
 
 The [E05 floating-point calibration](../experiments/engine/e05/float-results.md) records 152 aggregate rows on the physical M2. Both GPU paths returned exact zeros on the zero-input and exact-cancellation controls. Some near-cancellation cases rounded to zero despite a nonzero F64 reference. Development tolerances remain open.
 
+The [offline packing fault controls](../experiments/engine/e05/float-calibration.md#host-packing-fault-controls) exercised Q4_K scale/minimum high bits and Q6_K high-plane and signed-scale bits through the calibration fixture writer. All four planted faults changed only the targeted probe as expected.
+
 ### E08 · Scratch memory across GPU completion boundaries
 
 The [synthetic protocol](../experiments/engine/e08/protocol.md) compares dedicated offsets with reuse after the last scheduled and pending GPU accesses. The planner charges conversion copies and KV capacity before allocating scratch. Six host correctness tests passed. Reuse reduced simulated scratch by 96.53% and increased median planning time from 995 to 4,543 ns per call. Physical memory use remains unmeasured.
@@ -228,3 +230,5 @@ Compare free and grammar-constrained decoding, independently add policy-neutral 
 ## 2027-01-01 · E17 synthetic representation costs
 
 The [offline ledger](../experiments/engine/e17.md) compares matched masked, compact and 128-aligned compact SwiGLU shapes using invented coordinates. At G64 the 65-channel compact down projection uses 3,456 packed bytes with or without channel alignment. The extra slots move from group tails into channel padding. In the same fixture alignment expands the gate and up projections and raises the total from 8,136 to 12,672 bytes. One compact down group spans different parent scale groups. That group needs a compatibility check before a lossless copy. No runtime or quality evidence.
+
+The [native K-block extension](../experiments/engine/e17.md#native-k-block-padding-protocol--2027-01-01) charges physical 256-input blocks for Q4_K and Q6_K. At hidden width 256 the compact down payload stays flat through 256 retained channels and doubles at 257. The same 512 physical columns cover both the compact 257 and channel-aligned 384 widths. The aligned arm adds gate and up rows. The ledger also tracks zeroed F32 input lanes and parent block mixing.

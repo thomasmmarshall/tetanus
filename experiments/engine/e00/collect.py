@@ -100,8 +100,14 @@ def collect(root):
                     pressure = level
             receipt = replay.read_json(folder / f"receipt-{request}.json")
             replay.require_match(contracts[workload], receipt, str(key))
-            writer.writerow((*key, elapsed, integer(timing, "swap_before_pages", 0),
-                             integer(timing, "swap_after_pages", 0), pressure, "ok"))
+            outer_before = integer(timing, "outer_swap_before_pages", 0)
+            outer_after = integer(timing, "outer_swap_after_pages", 0)
+            native_before = integer(timing, "swap_before_pages", 0)
+            native_after = integer(timing, "swap_after_pages", 0)
+            if ("outer_swap_error" in timing or integer(timing, "outer_swap_page_size") != size
+                    or not outer_before <= native_before <= native_after <= outer_after):
+                raise ValueError(f"{key}: invalid swap boundaries")
+            writer.writerow((*key, elapsed, outer_before, outer_after, pressure, "ok"))
     stream.seek(0)
     calibrate.analyze(stream)
     return stream.getvalue()
