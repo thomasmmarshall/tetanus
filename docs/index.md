@@ -430,7 +430,7 @@ The [preflight protocol](../experiments/002/preflight/protocol.md) checks both f
 
 The [vocabulary-only inventory](../experiments/002/inventory.md) checks exact native rendered lengths across the complete 324-cell development roster. Its 1024 and 1536 capacity comparisons include each arm’s full generation reserve. All 324 native token plans fit both capacities arithmetically, with a maximum requirement of 732 tokens. The vocabulary-only run had zero swap-out growth. Physical context fit is untested. [Prior work](prior-art.md#exact-development-token-inventory--2027-01-01)
 
-The [offline context budget audit](../experiments/002/context-budget-audit.md) checks histogram integrity, coverage and complete prompt fit against the registered reserves. Five synthetic boundary controls passed. The physical inventory aggregate is pending.
+The [offline context budget audit](../experiments/002/context-budget-audit.md) checks histogram integrity, coverage and complete prompt fit against the registered reserves. Its independent check of the complete inventory found all 324 cells fit within 1,024 positions without prompt truncation, with at least 292 positions to spare.
 
 ## 2027-01-01 · Study 002 output reservation
 
