@@ -15,4 +15,17 @@ MTL_DEBUG_LAYER=1 cargo test --locked -p tetanus-cli --test block_sequence \
   gpu::partitioned_block_matches_full_prompt -- --ignored --exact --nocapture
 ```
 
-Require one executed GPU test and report its exact SHA, macOS and GPU, Cargo test profile, and all tested partitions. Keep raw diagnostics local. No performance or GPU result is recorded here.
+Require one executed GPU test and report its exact SHA, macOS and GPU, Cargo test profile, and all tested partitions. Keep raw diagnostics local. This correctness screen collects no performance measurements.
+
+## Physical partition screen · 2027-01-01
+
+The exact filter above ran once at commit `4b6abd2a76b9d9a1ab66b86a8ecaf7d94c9f57d1` on the physical 8 GiB Apple M2 (Mac14,2, arm64), macOS 27.3.1 (26C91), and Homebrew Rust 1.101.0 under the default locked Cargo test profile. The log confirmed Metal API Validation, one pass and two filtered-out tests.
+
+| Schedule for [0,42,42] | Chunks at absolute positions | Named spans bit-identical to [3] |
+|---|---|---:|
+| [3] | [0,3) | Control |
+| [1,1,1] | [0,1), [1,2), [2,3) | 30 / 30 |
+| [1,2] | [0,1), [1,3) | 30 / 30 |
+| [2,1] | [0,2), [2,3) | 30 / 30 |
+
+All four schedules produced finite output views, including both full F16 caches, and preserved read-only bytes and arena guards. Each full cache started poisoned with nonfinite F16 values. The test checked the completed arena, so it cannot reveal an early write that a later chunk overwrites. The span comparison also does not check against an independent whole-block numerical oracle. No F32 rotated K tap, real model, timing or throughput was part of this screen.
