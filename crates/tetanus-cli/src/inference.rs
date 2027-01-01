@@ -1,6 +1,6 @@
 use std::fs;
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::PathBuf;
 use std::process::Command;
 
 const USAGE: &str = "usage: tetanus models list | tetanus benchmark <model-id>";
@@ -9,17 +9,13 @@ const MODEL_LOCK: &str = include_str!("../../../experiments/baseline-models.lock
 
 pub(super) struct Model {
     pub(super) id: &'static str,
-    path: String,
+    pub(super) path: String,
     pub(super) expected_size: u64,
 }
 
 impl Model {
-    fn check_file(&self) -> Result<(), String> {
-        self.check_path(Path::new(&self.path))
-    }
-
-    pub(super) fn check_path(&self, path: &Path) -> Result<(), String> {
-        let metadata = fs::metadata(path).map_err(|error| match error.kind() {
+    pub(super) fn check_file(&self) -> Result<(), String> {
+        let metadata = fs::metadata(&self.path).map_err(|error| match error.kind() {
             io::ErrorKind::NotFound => "missing".into(),
             _ => error.to_string(),
         })?;
@@ -37,6 +33,12 @@ impl Model {
     }
 }
 
+fn models_dir() -> PathBuf {
+    std::env::var_os("TETANUS_MODELS_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("models"))
+}
+
 pub(super) fn locked_models() -> impl Iterator<Item = Result<Model, String>> {
     MODEL_LOCK.lines().enumerate().map(|(index, line)| {
         let invalid_row = || format!("invalid baseline-models.lock row {}", index + 1);
@@ -49,7 +51,11 @@ pub(super) fn locked_models() -> impl Iterator<Item = Result<Model, String>> {
             .ok_or_else(invalid_row)?;
         Ok(Model {
             id,
-            path: format!("models/{id}.gguf"),
+            path: models_dir()
+                .join(format!("{id}.gguf"))
+                .into_os_string()
+                .into_string()
+                .map_err(|_| "model directory must be UTF-8")?,
             expected_size,
         })
     })
@@ -260,14 +266,17 @@ mod tests {
 
     #[test]
     fn resolves_only_known_model_ids() {
-        assert_eq!(find_model("qwen3-4b").unwrap().path, "models/qwen3-4b.gguf");
+        assert_eq!(
+            find_model("qwen3-4b").unwrap().path,
+            models_dir().join("qwen3-4b.gguf").to_string_lossy()
+        );
         assert_eq!(
             find_model("qwen3-1.7b").unwrap().path,
-            "models/qwen3-1.7b.gguf"
+            models_dir().join("qwen3-1.7b.gguf").to_string_lossy()
         );
         assert_eq!(
             find_model("qwen3.5-0.8b").unwrap().path,
-            "models/qwen3.5-0.8b.gguf"
+            models_dir().join("qwen3.5-0.8b.gguf").to_string_lossy()
         );
         assert!(find_model("../qwen3-4b.gguf").is_err());
     }

@@ -2,7 +2,7 @@ use crate::inference::locked_models;
 use std::io::{self, IsTerminal, Write};
 use std::os::fd::{AsRawFd, RawFd};
 use std::os::unix::process::CommandExt;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Command;
 
 const TARGET_MEMORY_BYTES: u64 = 8_000_000_000;
@@ -21,13 +21,10 @@ pub fn run() -> Result<(), String> {
             "chat requires an interactive terminal; run 'tetanus models list' for inventory".into(),
         );
     }
-    let models_dir = std::env::var_os("TETANUS_MODELS_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("models"));
     let fd = stdin.as_raw_fd();
     let mut terminal =
         Terminal::open(fd, stdout.lock()).map_err(|error| format!("opening picker: {error}"))?;
-    let model = choose_model(&models_dir, fd, &mut terminal.output);
+    let model = choose_model(fd, &mut terminal.output);
     terminal
         .restore()
         .map_err(|error| format!("restoring terminal: {error}"))?;
@@ -39,11 +36,7 @@ pub fn run() -> Result<(), String> {
     }
 }
 
-fn choose_model(
-    dir: &Path,
-    fd: RawFd,
-    output: &mut impl Write,
-) -> Result<Option<ChatModel>, String> {
+fn choose_model(fd: RawFd, output: &mut impl Write) -> Result<Option<ChatModel>, String> {
     let picker_error = |error| format!("using picker: {error}");
     let engines = [
         ("llama.cpp", true),
@@ -59,20 +52,16 @@ fn choose_model(
     let mut models = Vec::new();
     for model in locked_models() {
         let model = model?;
-        let path = dir.join(format!("{}.gguf", model.id));
-        if model.check_path(&path).is_ok() {
+        if model.check_file().is_ok() {
             models.push(ChatModel {
                 id: model.id,
-                path,
+                path: model.path.into(),
                 cpu_only: model.expected_size >= TARGET_MEMORY_BYTES,
             });
         }
     }
     if models.is_empty() {
-        return Err(format!(
-            "no ready models in {}; run 'scripts/models fetch' from the repository root or set TETANUS_MODELS_DIR",
-            dir.display()
-        ));
+        return Err("no ready models in the configured directory. Run 'scripts/models fetch' from the repository root or set TETANUS_MODELS_DIR".into());
     }
 
     let choices = models
