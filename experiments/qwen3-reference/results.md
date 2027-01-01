@@ -50,3 +50,18 @@ Both programs verified the same 1,282,439,264-byte `Qwen3-1.7B-Q4_K_M.gguf` from
 | Held-out development | 413.8 MiB | 290.0 MiB | 0 pages | 0 pages |
 
 Each process window includes manifest verification. System page size was 16 KiB. The [pinned llama.cpp CPU control](runtime/results.md) also matched all seven top choices, with a four-of-five top-five intersection on each Rust row. This experiment validates short-sequence numerics and memory use with one quantized checkpoint. Full-precision parity, long contexts, real-model Rust cached decode, speed and task quality remain open.
+
+### E04 offline parity controls
+
+Both registered token sequences passed clean synthetic trace comparisons with
+the fixed F64 and F32 test bounds. The F32 control rounds final trace values
+to binary32. Arithmetic is Python binary64 in both cases. Transpose first
+failed at Q normalization, the position shift at Q after RoPE, and modulo
+grouping at attention. Each failed from the first row under both profiles.
+A separate control verified that the largest absolute error need not be the
+first coordinate outside a combined bound.
+
+The complete synthetic inputs and expected stages are in
+[test_gguf_oracle.py](test_gguf_oracle.py). Reproduce with
+`python3 -B experiments/qwen3-reference/test_gguf_oracle.py`.
+The model GGUF, cache replay, and physical hardware were outside this run.

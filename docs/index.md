@@ -90,6 +90,14 @@ A dependency-free Rust CPU reference using invented weights matched the independ
 
 On the physical 8 GiB M2, the layerwise Rust reference matched an independent GGML/PyTorch graph across all 28 layers on both registered sequences. Held-out maximum errors were `2.36e-11` for activations and `1.16e-13` for logits. Rust peak RSS was 413.8 MiB with zero system swap-outs. The separate llama.cpp CPU control matched Rust's top choice in all seven positions. [GGUF parity protocol](../experiments/qwen3-reference/protocol.md#pinned-qwen3-17b-gguf-parity--2027-01-01) · [Results](../experiments/qwen3-reference/results.md#pinned-qwen3-17b-gguf--2027-01-01) · [llama.cpp control](../experiments/qwen3-reference/runtime/results.md)
 
+## 2027-01-01 · E04 offline parity controls
+
+The trace comparator detected transposed Q weights, shifted RoPE positions and
+incorrect KV grouping at the expected stages on both synthetic token fixtures.
+The [protocol](../experiments/qwen3-reference/protocol.md#e04-offline-parity-controls)
+and [results](../experiments/qwen3-reference/results.md#e04-offline-parity-controls)
+record the numerical bounds and the limits of the synthetic coverage.
+
 ## 2027-01-01 · Apple bindings build time
 
 Enabling only the Foundation and Metal APIs used by the CLI should shorten a clean build. Compare default features at e45d5b7 with restricted features on the same Mac. Run one offline `cargo check --locked --workspace --all-targets` per configuration with a fresh target directory and a populated crate cache. Keep the change only if elapsed time falls and all checks and the Metal doctor pass.

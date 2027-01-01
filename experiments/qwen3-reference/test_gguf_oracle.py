@@ -1,6 +1,7 @@
 """Comparator regressions and an optional GGML/PyTorch synthetic integration check."""
 
 from copy import deepcopy
+import math
 import os
 from pathlib import Path
 import struct
@@ -8,6 +9,7 @@ import tempfile
 import unittest
 
 from gguf_oracle import Gguf, compare, forward
+from run_gguf import FIXTURES
 
 
 class ComparisonTests(unittest.TestCase):
@@ -66,6 +68,87 @@ class ComparisonTests(unittest.TestCase):
         self.candidate["activations"].pop("000.q_norm")
         with self.assertRaisesRegex(ValueError, "activation names"):
             self.compare()
+
+
+    def test_relative_allowance_is_coordinate_specific(self):
+        expected = {**self.reference, "activations": {"probe": [[0.0, 100.0], [0.0, -100.0]]}}
+        candidate = {**self.reference, "activations": {"probe": [[0.0, 100.5], [0.02, -100.5]]}}
+        report = compare(expected, candidate, 0.01, 0.01, 2, 1.0, activation_rtol=0.01)
+        stats = report["activations"]["probe"]
+        self.assertEqual(stats["worst_index"], [0, 1])
+        self.assertEqual(stats["first_outside_bound"], [1, 0])
+        self.assertEqual(report["failures"], ["probe"])
+        candidate["activations"]["probe"][1][0] = 0.01
+        self.assertTrue(compare(expected, candidate, 0.01, 0.01, 2, 1.0, activation_rtol=0.01)["passed"])
+
+    def test_invalid_bounds_fail(self):
+        for value in (-1.0, float("inf"), float("nan")):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "tolerances"):
+                compare(self.reference, self.candidate, 1e-8, 1e-8, 2, 1.0, logit_rtol=value)
+
+
+def reference_trace(tokens):
+    # W[1,0] = [3,4]. The vector has norm 5, so RMS scaling is sqrt(2)/5.
+    q = [0.848528137423857, 1.131370849898476]
+    activations = {"000.q_norm": [q * 4 for _ in tokens], "000.q_rope": [], "000.attention": []}
+    cumulative = 0
+    for position, token in enumerate(tokens):
+        # A planar rotation is multiplication by exp(i × position).
+        rotation = complex(math.cos(position), math.sin(position))
+        rotated = complex(*q) * rotation
+        activations["000.q_rope"].append([rotated.real, rotated.imag] * 4)
+        # Zero keys give equal attention over the causal prefix.
+        cumulative += token % 7
+        prefix_mean = cumulative / (position + 1)
+        activations["000.attention"].append([prefix_mean, prefix_mean, prefix_mean + 8, prefix_mean + 8])
+    return {"tokens": list(tokens), "activations": activations, "logits": [[-1.0, 1.0] for _ in tokens]}
+
+
+def candidate_trace(tokens, *, transpose=False, position_offset=0, modulo_grouping=False, single=False):
+    weights = ((3.0, 1.0), (4.0, 2.0))
+    if transpose:
+        weights = tuple(zip(*weights))
+    inputs = (1.0, 0.0)
+    query = [sum(weight * value for weight, value in zip(row, inputs)) for row in weights]
+    rms = math.sqrt(sum(value * value for value in query) / 2)
+    left, right = (value / rms for value in query)
+    activations = {"000.q_norm": [], "000.q_rope": [], "000.attention": []}
+    cache = []
+    for position, token in enumerate(tokens):
+        activations["000.q_norm"].append([left, right] * 4)
+        cos = math.cos(position + position_offset)
+        sin = math.sin(position + position_offset)
+        activations["000.q_rope"].append([left * cos - right * sin, left * sin + right * cos] * 4)
+        cache.append((token % 7, token % 7 + 8))
+        heads = (head % 2 if modulo_grouping else head // 2 for head in range(4))
+        activations["000.attention"].append([sum(row[head] for row in cache) / len(cache) for head in heads])
+    if single:
+        for name, rows in activations.items():
+            activations[name] = [list(struct.unpack(f"<{len(row)}f", struct.pack(f"<{len(row)}f", *row)))
+                                 for row in rows]
+    return {"tokens": list(tokens), "activations": activations, "logits": [[-1.0, 1.0] for _ in tokens]}
+
+
+class SyntheticStageControls(unittest.TestCase):
+    def test_shape_preserving_faults_fail_at_registered_stage(self):
+        controls = [
+            ({}, []),
+            ({"transpose": True}, ["000.q_norm", "000.q_rope"]),
+            ({"position_offset": 1}, ["000.q_rope"]),
+            ({"modulo_grouping": True}, ["000.attention"]),
+        ]
+        for fixture, tokens in FIXTURES.items():
+            expected = reference_trace(tokens)
+            for single, bound in [(False, 1e-8), (True, 1e-5)]:
+                for flags, failures in controls:
+                    with self.subTest(fixture=fixture, single=single, fault=flags):
+                        actual = candidate_trace(tokens, single=single, **flags)
+                        report = compare(expected, actual, bound, bound, 2, 1.0,
+                                         activation_rtol=bound, logit_rtol=bound)
+                        self.assertEqual(report["failures"], failures)
+                        self.assertEqual(report["passed"], not failures)
+                        if failures:
+                            self.assertEqual(report["activations"][failures[0]]["first_outside_bound"][0], 0)
 
 
 def write_synthetic_gguf(path, synthetic):
