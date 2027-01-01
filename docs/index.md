@@ -546,6 +546,10 @@ The [offline ledger](../experiments/engine/e17.md) compares matched masked, comp
 
 The [native K-block extension](../experiments/engine/e17.md#native-k-block-padding-protocol--2027-01-01) charges physical 256-input blocks for Q4_K and Q6_K. At hidden width 256 the compact down payload stays flat through 256 retained channels and doubles at 257. The same 512 physical columns cover both the compact 257 and channel-aligned 384 widths. The aligned arm adds gate and up rows. The ledger also tracks zeroed F32 input lanes and parent block mixing.
 
+## 2027-01-01 · E10 three-position Metal feedback
+
+The [all-layer adapter](../crates/tetanus-cli/src/inspect/metal_zero/all_layers.rs) can now expose a completed position's full logits to a caller and fetch the selected packed row for the next position. The synthetic check covers two replacements and a terminal selection. Only the initial token coincides by construction with the earlier forced calibration. Physical execution, selection policy and forced-prefix comparisons require a separate supervised worker.
+
 ## 2027-01-01 · E10 all-layer binding provenance
 
 The [host-only checks](../experiments/engine/forward/layer-provenance.md) verify that bound activation spans come from the intended layer and active chunk. The regressions exercise cross-layer cache swaps and stale residual inputs with legal shapes and disjoint spans.
