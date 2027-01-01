@@ -1,5 +1,6 @@
 mod execution;
 mod layout;
+pub(crate) mod qwen3;
 
 use std::collections::BTreeMap;
 use std::fs::File;
@@ -18,6 +19,12 @@ pub(super) fn execution(id: &str) -> Result<(), String> {
     let (file_bytes, header) = open_header(id)?;
     execution::report(io::stdout().lock(), id, file_bytes, &header)
         .map_err(|error| format!("writing execution inventory: {error}"))
+}
+
+pub(super) fn descriptor(id: &str) -> Result<(), String> {
+    let (_, header) = open_header(id)?;
+    qwen3::report(io::stdout().lock(), &header)
+        .map_err(|error| format!("Qwen3 descriptor: {error}"))
 }
 
 pub(super) fn layout(id: &str, width: Option<&str>) -> Result<(), String> {

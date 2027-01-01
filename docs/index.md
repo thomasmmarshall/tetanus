@@ -130,6 +130,13 @@ Full, stepped and uneven-chunk execution matched all captured activation and
 logit rows on the invented GGUF. A fresh replay on a different input also
 matched its full pass. [Protocol](../experiments/qwen3-reference/protocol.md#e04-cached-gguf-replay) · [Results](../experiments/qwen3-reference/results.md#e04-cached-gguf-replay)
 
+## 2027-01-01 · E06 dense Qwen3 descriptor
+
+The [descriptor](model-inspect.md#dense-qwen3-descriptor) validates dense model
+metadata and reports stable tensor indices in layer and role order. Synthetic
+coverage includes tied and untied outputs, reordered tensors, and rejection
+of malformed metadata, orientation and role tables.
+
 ## 2027-01-01 · Apple bindings build time
 
 Enabling only the Foundation and Metal APIs used by the CLI should shorten a clean build. Compare default features at e45d5b7 with restricted features on the same Mac. Run one offline `cargo check --locked --workspace --all-targets` per configuration with a fresh target directory and a populated crate cache. Keep the change only if elapsed time falls and all checks and the Metal doctor pass.

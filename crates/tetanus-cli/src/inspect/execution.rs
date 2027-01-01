@@ -3,7 +3,7 @@ use std::io::{self, Write};
 
 use tetanus_gguf::{Header, Tensor};
 
-const LAYER_WEIGHTS: [(&str, &str); 11] = [
+pub(super) const LAYER_WEIGHTS: [(&str, &str); 11] = [
     ("attn_norm", "normalization"),
     ("attn_q", "attention"),
     ("attn_k", "attention"),
@@ -17,9 +17,9 @@ const LAYER_WEIGHTS: [(&str, &str); 11] = [
     ("ffn_down", "feed_forward"),
 ];
 
-struct Read<'a> {
+pub(super) struct Read<'a> {
     name: String,
-    source: &'a Tensor,
+    pub(super) source: &'a Tensor,
     component: &'static str,
     access: &'static str,
     without_logits: u128,
@@ -100,12 +100,12 @@ fn file_accounting(header: &Header, file_bytes: u64) -> io::Result<FileBytes> {
     })
 }
 
-struct Inventory<'a> {
-    reads: Vec<Read<'a>>,
+pub(super) struct Inventory<'a> {
+    pub(super) reads: Vec<Read<'a>>,
     kv_elements_per_token: u128,
 }
 
-fn inventory(header: &Header) -> io::Result<Inventory<'_>> {
+pub(super) fn inventory(header: &Header) -> io::Result<Inventory<'_>> {
     if header.architecture != "qwen3" || header.expert_count.is_some_and(|count| count > 0) {
         return Err(invalid("execution inventory requires dense Qwen3"));
     }
@@ -142,6 +142,9 @@ fn inventory(header: &Header) -> io::Result<Inventory<'_>> {
         .iter()
         .map(|tensor| (tensor.name.as_str(), tensor))
         .collect();
+    if tensors.len() != header.tensors.len() {
+        return Err(invalid("duplicate Qwen3 tensor names"));
+    }
     let embedding = tensors
         .remove("token_embd.weight")
         .ok_or_else(|| invalid("missing token_embd.weight"))?;
@@ -292,10 +295,10 @@ pub(super) fn report(
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
 
-    fn fixture(untied: bool) -> (Header, u64) {
+    pub(in crate::inspect) fn fixture(untied: bool) -> (Header, u64) {
         let mut tensors = Vec::new();
         let mut offset = 640;
         let mut tensor = |name: &str, dimensions: &[u64], dtype, block_elements, block_bytes| {
