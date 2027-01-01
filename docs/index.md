@@ -22,7 +22,7 @@ The [offline comparison helper](../experiments/qwen3-reference/layer-compare.md)
 
 [Joined CPU and Metal first block](../experiments/qwen3-reference/joined-zero.md) completed nine pinned M2 diagnostics. Two V cache differences reached four attention coordinates. Parity remains Unchecked.
 
-[Pinned sequence protocol](../experiments/qwen3-reference/joined-sequence.md) compares four cold cache schedules on each backend.
+[Pinned sequence protocol](../experiments/qwen3-reference/joined-sequence.md) records exact agreement across four schedules within each backend on M2. Cross-backend parity remains Unchecked.
 
 ## 2027-01-01 · Pre-commit index lookups
 
@@ -219,7 +219,7 @@ The [single-token supervisor](../experiments/qwen3-reference/all_layers.py) veri
 
 ## 2027-01-01 · Pinned Qwen3 sequence supervisor
 
-The [three-token supervisor](../experiments/qwen3-reference/block_sequence.py) checks four partitions of `[0, 42, 42]` for exact F32 agreement within each arm and verifies K/V cache rounding. It reports nine CPU versus Metal diagnostics per position as Unchecked. Only synthetic validator tests have run for this implementation. The release-gated worker is integrated. Physical results are pending.
+The [three-token supervisor](../experiments/qwen3-reference/block_sequence.py) checks four partitions of `[0, 42, 42]` for exact F32 agreement within each arm and verifies K/V cache rounding. It reports nine CPU versus Metal diagnostics per position as Unchecked. The [physical calibration](../experiments/qwen3-reference/joined-sequence.md) completed all four schedules.
 
 ## 2027-01-01 · E04 offline parity controls
 
