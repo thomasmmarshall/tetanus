@@ -619,3 +619,5 @@ The [four-token prompt integration](../experiments/engine/cli-pair.md#four-token
 [Packed arithmetic and chat prefix reuse](../experiments/engine/cli-pair.md#packed-arithmetic-and-chat-prefix-reuse)
 
 [Native shared image cache control](../experiments/engine/native-chat.md#streaming-the-shared-image)
+
+[Spaced startup control](../experiments/engine/native-chat.md#spaced-startup-control)

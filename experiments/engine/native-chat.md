@@ -97,3 +97,18 @@ the helper receives it. The test loader retains its original behaviour.
 This may limit file cache pressure while the verified image is resident.
 Repeat the same smoke and paired controls once with this change, starting
 only at normal pressure. Report any stop. A pass cannot establish cause.
+
+## Spaced startup control
+
+The continuous smoke at de69a14 passed chat recall and reset. It recorded
+the expected three IDs in step output but stopped on three seconds of
+warning pressure at the step postflight. No swap-outs occurred. The last
+prefill was unattempted and no timings were admitted.
+
+Test whether warning pressure clears between launches. Keep the exact build,
+inputs, timeouts, single monitor, cumulative limits and all previous stops.
+Change only the launch schedule. Require ten seconds of monitored idle time
+before each process and normal pressure at launch. Run this spaced control
+once. Stop if pressure persists or any control fails. Only after all three
+checks pass, launch the unchanged paired battery protocol from a normal
+baseline. Cooldowns apply to the smoke only.
