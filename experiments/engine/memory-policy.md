@@ -1,4 +1,4 @@
-# Prospective Mac memory policy v1
+# Prospective Mac memory policy
 
 This contract applies only to newly registered jobs that explicitly adopt it.
 Keep earlier gates and decisions, including the failed four-schedule capture at
@@ -11,7 +11,7 @@ sampling implementation, job and stage deadlines, cancellation procedure,
 artifact paths and any stricter limits in the reviewed protocol. Obtain a
 coordinator grant. Do not adjust limits after seeing a result.
 
-## Admission and stops
+## v1 admission and stops
 
 Measure cumulative system swap-outs in pages with the reported page size.
 A MiB is 1,048,576 bytes. Record and flag **every** increase, including
@@ -74,6 +74,19 @@ On abort, prevent new work, terminate the supervised group, reap the child,
 and take a bounded final snapshot even after a latched stop. Keep the slot
 exclusive until cleanup is confirmed. Missing final evidence invalidates
 success. Raw logs stay local. No sampler or policy evaluation grants a run.
+
+## Opt-in v2 swap policy
+
+Register v2 explicitly before launching a job. Use `Monitor(mode, deadline_ns, policy="v2")`. The default remains v1, and earlier jobs keep their registered policy.
+
+V2 stops all classes when cumulative system swap-outs since baseline reach
+1,073,741,824 bytes (1 GiB), inclusive, across the entire job. This replaces
+the v1 rolling, cumulative, research and performance swap limits for v2 jobs.
+Every increase remains flagged against the zero-swap goal. A completed
+performance job with any increase is a swapped performance observation and
+cannot substantiate a zero-swap performance claim. Record the class and policy
+separately. The pressure, time, integrity, cancellation and teardown rules
+above still apply.
 
 ## Sequence phase observations
 

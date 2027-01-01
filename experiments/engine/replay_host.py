@@ -8,6 +8,7 @@ from pathlib import Path
 SECOND = 10**9
 MIB = 2**20
 MODES = ("memory", "correctness", "research", "performance", "production")
+POLICIES = ("v1", "v2")
 EDGES = "start|poll|forced|finish"
 RECORD = re.compile(rf"([0-9]{{6,}})-({EDGES})\.json")
 CAPTURE = re.compile(rf"([0-9]{{6,}})-({EDGES})-(vm|pressure)\.(stdout|stderr)")
@@ -100,7 +101,7 @@ def record_values(directory, label, row):
         require(u64(row["completed_ns"]) and row["completed_ns"] >= row["started_ns"], "invalid-probe-interval")
 
 
-def rule(row, history, mode, deadline):
+def rule(row, history, mode, deadline, policy):
     now = row["completed_ns"]
     if now - row["started_ns"] >= 2 * SECOND:
         return "probe-deadline"
@@ -124,9 +125,11 @@ def rule(row, history, mode, deadline):
         warning = history[last_normal + 1]["completed_ns"] if last_normal + 1 < len(history) else now
         if now - warning >= 3 * SECOND:
             return "sustained-warning"
+    total = row["swap_bytes"]
+    if policy == "v2":
+        return "v2-cumulative-swap" if total >= 1024 * MIB else None
     if window_bytes(row, history) >= 128 * MIB:
         return "window-swap"
-    total = row["swap_bytes"]
     if total >= 256 * MIB:
         return "cumulative-swap"
     if mode == "research" and total >= 64 * MIB:
@@ -160,6 +163,7 @@ def recorded_rule(reason):
         for pattern, code in (
             (r"runaway swap: [0-9]+ bytes in the trailing window", "window-swap"),
             (r"runaway swap: [0-9]+ cumulative bytes", "cumulative-swap"),
+            (r"v2 cumulative swap limit reached: [0-9]+ bytes", "v2-cumulative-swap"),
             (r"research swap limit reached: [0-9]+ bytes", "research-swap"),
             (r"performance requires zero additional swap: [0-9]+ bytes", "performance-swap"),
         ):
@@ -216,7 +220,19 @@ def status_record(directory):
     return status
 
 
-def replay(directory, mode, job_status, deadline):
+def interval_rate(previous, current, index):
+    if previous is None or "completed_ns" not in previous or "completed_ns" not in current:
+        return None
+    elapsed = current["completed_ns"] - previous["completed_ns"]
+    pages = current["swapouts_pages"] - previous["swapouts_pages"]
+    if elapsed <= 0 or pages < 0 or current["page_bytes"] != previous["page_bytes"]:
+        return None
+    return {"from_sample": index - 1, "to_sample": index,
+            "swap_bytes": pages * current["page_bytes"], "elapsed_ns": elapsed}
+
+
+def replay(directory, mode, job_status, deadline, *, policy="v1"):
+    require(policy in POLICIES, "invalid-policy")
     status = status_record(directory)
     entries = inventory(directory)
     history = []
@@ -229,6 +245,7 @@ def replay(directory, mode, job_status, deadline):
     maximum = 0
     last_counter = None
     late = []
+    rates = []
     for index, edge, path in entries:
         row = read_json(path)
         shape(row, edge)
@@ -241,6 +258,9 @@ def replay(directory, mode, job_status, deadline):
                 require(interval >= SECOND, "early-poll")
                 if interval > SECOND:
                     late.append({"sample": index, "late_ns": interval - SECOND})
+        rate = interval_rate(previous, row, index)
+        if rate is not None:
+            rates.append(rate)
         if edge == "start" and COUNTER <= row.keys():
             baseline = row["page_bytes"], row["swapouts_pages"]
         if baseline and row.get("page_bytes") == baseline[0]:
@@ -254,7 +274,7 @@ def replay(directory, mode, job_status, deadline):
             first_text = status["error"]
             first = stop_evidence(None, first_text, None, independent_deadline=deadline is not None)
         require(first is None or edge == "finish", "activity-after-stop")
-        inferred = rule(row, history, mode, deadline) if ACCEPTANCE <= row.keys() else None
+        inferred = rule(row, history, mode, deadline, policy) if ACCEPTANCE <= row.keys() else None
         recorded = recorded_rule(explicit)
         if recorded not in (None, "probe-deadline"):
             require(ACCEPTANCE <= row.keys(), "monitor-error-without-observation")
@@ -271,9 +291,9 @@ def replay(directory, mode, job_status, deadline):
                 first = stop_evidence(index, explicit, inferred, independent_deadline=deadline is not None)
                 if ACCEPTANCE <= row.keys() and first["recorded_rule"] and not first["deadline_unverified"]:
                     require(first["recorded_rule"] == inferred, "recorded-stop-contradiction")
-                    if inferred in ("window-swap", "cumulative-swap", "research-swap", "performance-swap"):
+                    if inferred in ("window-swap", "cumulative-swap", "v2-cumulative-swap", "research-swap", "performance-swap"):
                         expected_bytes = window_bytes(row, history) if inferred == "window-swap" else maximum
-                        reported_bytes = int(re.search(r"[0-9]+", explicit)[0])
+                        reported_bytes = int(re.search(r"([0-9]+) (?:cumulative )?bytes", explicit)[1])
                         require(reported_bytes == expected_bytes, "recorded-stop-byte-mismatch")
                 first_text = explicit
             else:
@@ -304,11 +324,12 @@ def replay(directory, mode, job_status, deadline):
         require(status["samples"] < len(entries) and not status["terminal"], "invalid-status-count")
     complete = (job_status == "completed" and status_matches and terminal is not None and first is None)
     return {"classification": "valid" if complete else "stopped-or-incomplete",
-            "worker_status": job_status, "deadline": "supplied" if deadline is not None else "unverified",
+            "worker_status": job_status, "policy": policy, "deadline": "supplied" if deadline is not None else "unverified",
             "samples": len(entries), "swap_bytes": maximum, "flagged": maximum > 0,
             "swap_baseline": "recorded" if baseline else "unknown",
             "production_target_missed": mode == "production" and maximum > 0,
-            "first_host_stop": first, "terminal": terminal, "late_polls": late,
+            "performance_target_missed": mode == "performance" and maximum > 0,
+            "first_host_stop": first, "terminal": terminal, "late_polls": late, "swap_rates": rates,
             "unverified": ["poll-history", "cancellation", "teardown", "provenance"]}
 
 
@@ -316,13 +337,14 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("host_dir", type=Path)
     parser.add_argument("--mode", choices=MODES, required=True)
+    parser.add_argument("--policy", choices=POLICIES, default="v1")
     parser.add_argument("--status", choices=("completed", "stopped"), required=True)
     parser.add_argument("--deadline-ns", type=int)
     args = parser.parse_args(argv)
     if args.deadline_ns is not None and (not u64(args.deadline_ns) or not args.deadline_ns):
         parser.error("deadline must be a positive unsigned 64-bit nanosecond value")
     try:
-        result = replay(args.host_dir, args.mode, args.status, args.deadline_ns)
+        result = replay(args.host_dir, args.mode, args.status, args.deadline_ns, policy=args.policy)
     except Invalid as error:
         result = {"classification": "invalid", "reason": str(error)}
     except (OSError, ValueError, RecursionError):
