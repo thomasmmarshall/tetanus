@@ -8,7 +8,7 @@
 
 ## 2027-01-01 · Static GGUF inventory
 
-[E02 layout projections](../experiments/engine/layout.md) reuse this directory to count retained rows, down-projection columns, tail padding and scales at both ternary group widths. Synthetic tests passed. Model reports remain queued.
+[E02 layout projections](../experiments/engine/layout.md) reuse this directory to count retained rows, down-projection columns, tail padding and scales at both ternary group widths. All 1,584 matrix and group rows reconciled across three verified models and three widths each. Groups of 128 used fewer projected bytes in all nine comparisons.
 
 [tetanus inspect](model-inspect.md) accounts for tensor elements and payload bytes on all six manifest files. The 2,723 tensor descriptors agree with GGML's reference reader on names, dimensions, types, byte counts and file offsets. The pinned files declare no routed expert counts. A synthetic fixture covers stacked expert accounting.
 
@@ -64,7 +64,7 @@ The [download manifest](../experiments/baseline-models.lock) fixes three Q4_K_M 
 
 ## 2027-01-01 · T02 packed ternary Metal correctness screen
 
-[Synthetic protocol and run queue](../experiments/engine/ternary-metal.md). The two host tests passed, including 21 exact dot-product fixtures and invalid input checks. The dedicated packed and expanded Metal test remains queued. No ternary GPU results or training decision yet.
+On the [physical M2 screen](../experiments/engine/ternary-metal.md), packed and expanded Metal kernels each matched all 147 expected outputs exactly. The Q4 and full-layer comparisons remain open. Training stays on hold.
 
 ## 2027-01-01 · Dense Qwen3 reference
 
@@ -131,7 +131,7 @@ Planning only. Start with Qwen3 1.7B and distinguish runtime gains, physical wei
 
 ### E08 · Scratch memory across GPU completion boundaries
 
-The [synthetic protocol](../experiments/engine/e08/protocol.md) compares dedicated offsets with reuse after the last scheduled and pending GPU accesses. The planner charges conversion copies and KV capacity before allocating scratch. Six host correctness tests passed. Planning time and physical memory use remain unmeasured.
+The [synthetic protocol](../experiments/engine/e08/protocol.md) compares dedicated offsets with reuse after the last scheduled and pending GPU accesses. The planner charges conversion copies and KV capacity before allocating scratch. Six host correctness tests passed. Reuse reduced simulated scratch by 96.53% and increased median planning time from 995 to 4,543 ns per call. Physical memory use remains unmeasured.
 
 ## 2027-01-01 · Inline terminal Markdown
 
