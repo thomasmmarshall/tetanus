@@ -44,6 +44,7 @@ set -- .github/workflows/codex-reviews.yml .githooks/pre-commit .githooks/pre-pu
     experiments/engine/lowbit/study.rs experiments/engine/lowbit/verify.py \
     experiments/engine/lowbit/results.csv \
     experiments/qwen3-reference/first_token.py experiments/qwen3-reference/test_first_token.py \
+    experiments/qwen3-reference/layer_compare.py experiments/qwen3-reference/test_layer_compare.py \
     experiments/qwen3-reference/block_zero.py experiments/qwen3-reference/test_block_zero.py \
     experiments/qwen3-reference/run_gguf.py experiments/qwen3-reference/test_gguf_oracle.py \
     experiments/qwen3-reference/test_run_gguf.py
