@@ -192,6 +192,12 @@ independent F64 model. The frozen coordinate limit is
 rounding. Any mismatch fails the test. A fresh invocation must reproduce every
 logit exactly. This does not exercise a checkpoint or claim throughput.
 
+## 2027-01-01 · Pinned first-token capture harness
+
+The [release-gated protocol](../experiments/qwen3-reference/protocol.md#pinned-first-token-cpu-capture)
+checks model provenance, row coverage and macOS swap and pressure diagnostics.
+Synthetic rejection checks passed. Pinned model correctness is pending.
+
 ## 2027-01-01 · Apple bindings build time
 
 Enabling only the Foundation and Metal APIs used by the CLI should shorten a clean build. Compare default features at e45d5b7 with restricted features on the same Mac. Run one offline `cargo check --locked --workspace --all-targets` per configuration with a fresh target directory and a populated crate cache. Keep the change only if elapsed time falls and all checks and the Metal doctor pass.

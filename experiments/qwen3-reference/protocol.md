@@ -84,3 +84,31 @@ The example's optional `--chunks` argument selects the cached trace path.
 The schedule is layerwise, with a fresh cache per layer and invocation. It
 tests history and absolute position across chunk boundaries while retaining
 one decoded layer at a time. The independent PyTorch oracle remains unchanged.
+
+### Pinned first-token CPU capture
+
+After explicit user release and a physical Apple Silicon correctness slot, run
+one fresh token ID 0 at absolute position 0 using the locked Qwen3-1.7B GGUF.
+The test builds in the release profile, verifies the exact resident bytes
+before decoding, and writes 28-layer execution taps for residuals 0, 13 and 27,
+final RMS output, and all 151,936 unnormalized logits. No warmup or timing.
+Memory diagnostics bracket the worker even on failure. Stop on invalid
+provenance, missing or nonfinite coordinates, swap-out increases, or less than
+10% memory free at either observation. This does not enforce a memory cap.
+
+From the harness checkout, set the absolute trusted model directory and use a
+new output directory beneath the checkout's ignored `runs/`:
+
+```sh
+TETANUS_MODELS_DIR="$model_directory" python3 -B experiments/qwen3-reference/first_token.py \
+  --released --output-dir runs/first-token-cpu-01 \
+  --reference "$calibration_trace" --reference-verification "$calibration_verification"
+```
+
+The archived F64 calibration trace and verification receipt are optional and
+must be supplied together. The harness checks registered calibration trace
+coverage and model provenance before comparing row zero. Differences only
+localize disagreement. The candidate uses F32 arithmetic and F16 value-cache
+rounding, so the existing F64 numerical gate does not apply and parity is
+reported as `Unchecked`. Keep all raw artifacts local. No model run is recorded
+for the harness implementation.

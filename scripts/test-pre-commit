@@ -35,6 +35,7 @@ set -- scripts/tetanus scripts/test-launcher scripts/test-mask-doc scripts/test-
     experiments/qwen3-reference/runtime/control.py experiments/qwen3-reference/runtime/test_control.py \
     experiments/engine/lowbit/study.rs experiments/engine/lowbit/verify.py \
     experiments/engine/lowbit/results.csv \
+    experiments/qwen3-reference/first_token.py experiments/qwen3-reference/test_first_token.py \
     experiments/qwen3-reference/run_gguf.py experiments/qwen3-reference/test_run_gguf.py
 retired='scripts/retired check'
 for input in "$@" "$retired" \
