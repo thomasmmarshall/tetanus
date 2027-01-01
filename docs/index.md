@@ -179,6 +179,10 @@ The [synthetic protocol](../experiments/engine/e08/protocol.md) compares dedicat
 
 The [synthetic protocol](../experiments/engine/e16/protocol.md) fixes intermediate coordinates and compares physically compact f64 projections against a dense activation mask. Fixtures cover unchanged, group removal, ragged, seeded and reordered selections. All five fixtures passed. The separate packed ternary fixture reduced its down-projection payload from 108 to 72 bytes and preserved group scales, tail padding and projection outputs. Incompatible groups were rejected. Model correctness and runtime cost remain unmeasured. [Prior work](prior-art.md#synthetic-swiglu-compaction--2027-01-01)
 
+### E16 · Exact ternary scales after regrouping
+
+All five [synthetic scale controls](../experiments/engine/provenance.md#synthetic-result) passed at group sizes 64 and 128. Conflicts identified the first pair of incompatible source scales. Equal-scale and zero-code controls preserved decoded values even when the whole-block copy rejected the coordinate order.
+
 ## 2027-01-01 · Inline terminal Markdown
 
 Hypothesis: bounded line parsing can style mixed LLM output without altering copied source or stalling the prompt. Compare synthetic UTF-8 replies in styled and plain modes, including one-byte reads. Require byte equality after removing renderer escapes, expected style spans, prompt visibility before the next read and bounded pending text. Stop on any mismatch. No model, seed, calibration or performance measurement. [Search](prior-art.md#inline-terminal-markdown--2027-01-01)
