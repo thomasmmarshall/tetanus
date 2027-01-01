@@ -1,5 +1,9 @@
 # Prior work · 2027-01-01
 
+## Arm collection and meter qualification · 2027-01-01
+
+Searched `site:arxiv.org MLPerf Power inference measurement synchronization accuracy`, `site:github.com mlcommons power timestamps server synchronization PTD`, `site:reddit.com power meter sampling rate short workload power measurement` and `site:x.com MLPerf energy meter sampling interval inference`. [MLPerf Power](https://arxiv.org/abs/2410.12032) and its [measurement policy](https://github.com/mlcommons/inference_policies/blob/master/power_measurement.adoc) address system boundaries and synchronized collection. [Meter sampling discussion](https://www.reddit.com/r/ElectricalEngineering/comments/17h1moo) considers cumulative readings and integration resolution. E00 couples per-request replay and pressure checks with a separate cumulative-meter uncertainty screen. No relevant indexed X result surfaced. Native X search was unavailable. Novelty remains open.
+
 ## Identical-control calibration · 2027-01-01
 
 Searched `Kalibera Jones rigorous benchmarking bootstrap execution time`, `site:github.com benchmark paired bootstrap interleaving google benchmark`, `site:news.ycombinator.com benchmarking noise running benchmarks` and `site:x.com benchmarking noise interleaving paired benchmarks`. [Kalibera and Jones](https://evaluate.inf.usi.ch/node/364.html) discuss repeated executions and uncertainty. [Google Benchmark](https://github.com/google/benchmark/blob/main/docs/random_interleaving.md) interleaves repetitions. [Public discussion](https://news.ycombinator.com/item?id=49967427) describes round-robin controls under changing load. E00 applies balanced paired orders and a two-sided noise screen to fixed replay workloads with per-request swap flags. No relevant indexed X result surfaced. Native X was unavailable. Novelty remains open.
