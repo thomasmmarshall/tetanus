@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from codex_review_gate import BOT_ID, BOT_LOGIN, discover, evaluate, main, pull_head
+from codex_review_gate import BOT_ID, BOT_LOGIN, discover, evaluate, main, pull_head, was_retargeted
 
 
 CONTEXT = "Codex code review"
@@ -102,18 +102,18 @@ class ReviewGateTest(unittest.TestCase):
         for summaries in ([valid, valid], [duplicate_marker], [invalid_json]):
             self.assertEqual(evaluate(summaries, HEAD)[0], "failure")
 
-    def run_gate(self, summary, *, scheduled=False, previous=(), latest=LIVE_PULL, timeline=(), newest_timeline=None):
+    def run_gate(self, summary, *, scheduled=False, previous=(), latest=LIVE_PULL, events=(), newest_events=None):
         writes = []
         heads = iter((LIVE_PULL, latest))
-        timelines = iter((timeline, timeline if newest_timeline is None else newest_timeline))
+        event_reads = iter((events, events if newest_events is None else newest_events))
 
         def api(url, *args):
             if url == f"repos/{REPO}/pulls/42":
                 return next(heads, latest)
             if url == COMMIT_STATUS_URL:
                 return {"statuses": previous}
-            if url == f"repos/{REPO}/issues/42/timeline?per_page=100":
-                return [list(next(timelines, timeline))]
+            if url == f"repos/{REPO}/issues/42/events?per_page=100":
+                return [list(next(event_reads, events))]
             if url == f"repos/{REPO}/issues/42/comments?per_page=100":
                 if isinstance(summary, Exception):
                     raise summary
@@ -151,7 +151,14 @@ class ReviewGateTest(unittest.TestCase):
                 self.assertEqual(self.run_gate(comment(review()), scheduled=scheduled, latest=UPDATED_PULL), [])
 
     def test_gate_rechecks_base_history_before_publishing_a_success(self):
-        self.assertEqual(self.run_gate(comment(review()), newest_timeline=[BASE_CHANGED]), [RETARGETED])
+        self.assertEqual(self.run_gate(comment(review()), newest_events=[BASE_CHANGED]), [RETARGETED])
+
+    def test_base_changes_use_paginated_issue_events(self):
+        for event in ("base_ref_changed", "automatic_base_change_succeeded"):
+            pages = [[{"event": "subscribed"}], [{"event": event}]]
+            with self.subTest(event=event), patch("codex_review_gate.github_api", return_value=pages) as api:
+                self.assertIs(was_retargeted(REPO, 42), True)
+                api.assert_called_once_with(f"repos/{REPO}/issues/42/events?per_page=100", "--paginate", "--slurp")
 
     def test_retarget_blocks_later_completion_on_same_commit(self):
         fresh_summary = comment(review())
@@ -160,14 +167,14 @@ class ReviewGateTest(unittest.TestCase):
         for scheduled in (False, True):
             with self.subTest(scheduled=scheduled):
                 self.assertEqual(
-                    self.run_gate(fresh_summary, scheduled=scheduled, timeline=[BASE_CHANGED]), [RETARGETED]
+                    self.run_gate(fresh_summary, scheduled=scheduled, events=[BASE_CHANGED]), [RETARGETED]
                 )
 
     def test_schedule_withdraws_terminal_success_after_retargeting_or_unknown_history(self):
-        for timeline, expected in (([BASE_CHANGED], RETARGETED), ([{"event": None}], UNVERIFIED_BASE)):
-            with self.subTest(timeline=timeline):
+        for events, expected in (([BASE_CHANGED], RETARGETED), ([{"event": None}], UNVERIFIED_BASE)):
+            with self.subTest(events=events):
                 self.assertEqual(
-                    self.run_gate(comment(review()), scheduled=True, previous=[status(SUCCESS)], timeline=timeline),
+                    self.run_gate(comment(review()), scheduled=True, previous=[status(SUCCESS)], events=events),
                     [expected],
                 )
 

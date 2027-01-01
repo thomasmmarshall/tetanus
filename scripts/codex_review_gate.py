@@ -89,12 +89,12 @@ def issue_items(repo, number, kind):
 def was_retargeted(repo, number):
     # The summary identifies the reviewed head commit and omits the base.
     try:
-        timeline = issue_items(repo, number, "timeline")
+        events = issue_items(repo, number, "events")
     except (subprocess.SubprocessError, ValueError):
         return None
-    if any(not isinstance(item.get("event"), str) for item in timeline):
+    if any(not isinstance(item.get("event"), str) for item in events):
         return None
-    return any(item["event"] == "base_ref_changed" for item in timeline)
+    return any(item["event"] in ("base_ref_changed", "automatic_base_change_succeeded") for item in events)
 
 
 def pull_head(pull):
