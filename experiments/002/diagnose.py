@@ -92,9 +92,9 @@ def measure(models, library, artifact, controls, emit):
             process.close()
 
 
-def main():
+def main(protocol=PROTOCOL, run=measure):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--protocol", choices=(PROTOCOL,), required=True)
+    parser.add_argument("--protocol", choices=(protocol,), required=True)
     parser.add_argument("--models", type=Path, required=True)
     parser.add_argument("--released-commit", required=True)
     parser.add_argument("--mac-slot-granted", action="store_true", required=True)
@@ -107,7 +107,7 @@ def main():
         parser.error("runs must be local")
     signal.signal(signal.SIGTERM, stop)
     os.umask(0o077)
-    directory = Path("runs") / f"002-{PROTOCOL}-{args.released_commit}"
+    directory = Path("runs") / f"002-{protocol}-{args.released_commit}"
     directory.mkdir(parents=True, exist_ok=False)
     with (directory / "process.log").open("x") as log, (directory / "events.jsonl").open("x") as events:
         os.dup2(log.fileno(), 1)
@@ -124,11 +124,11 @@ def main():
             plan = assemble(read_registration(), export())
             info = metadata(args.released_commit, plan)
             library = compile_shim(directory / "shim.dylib")
-            emit(dict(event="diagnostic", argv=sys.argv, diagnostic=PROTOCOL,
+            emit(dict(event="diagnostic", argv=sys.argv, diagnostic=protocol,
                       diagnostic_context=DIAGNOSTIC_CONTEXT,
                       logical_batch=plan.config["settings"]["batch_size"], microbatch=MICROBATCH,
                       provenance=info, shim=digest(library.read_bytes())))
-            measure(args.models, library, plan.arms[0].artifact_id, plan.config["settings"], emit)
+            run(args.models, library, plan.arms[0].artifact_id, plan.config["settings"], emit)
         except BaseException as exc:
             emit(dict(event="aborted", error=type(exc).__name__))
             raise
