@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import subprocess
 import sys
 
@@ -14,8 +15,17 @@ import layer_compare
 TEST = "inspect::joined_zero::pinned_all_layers"
 
 
+def clean_commit(root):
+    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+    if (not re.fullmatch("[0-9a-f]{40}", commit)
+            or subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=all"],
+                                       cwd=root, text=True)):
+        raise ValueError("observation requires a clean checkout at a known commit")
+    return commit
+
+
 def capture(description, test, env_prefix, comparator, case, *, require_cpu,
-            build_timeout=None, worker_timeout=None):
+            build_timeout=None, worker_timeout=None, observer=None):
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--released", action="store_true", required=True)
     parser.add_argument("--output-dir", required=True, type=Path)
@@ -34,6 +44,7 @@ def capture(description, test, env_prefix, comparator, case, *, require_cpu,
     try:
         # Verify the archived controls before building. Keep the same parsed
         # rows for comparison after worker completion.
+        initial = clean_commit(root) if observer is not None else None
         paths = [args.reference, args.reference_verification]
         if require_cpu:
             paths.insert(0, args.cpu)
@@ -55,7 +66,12 @@ def capture(description, test, env_prefix, comparator, case, *, require_cpu,
         (output / "provenance.json").write_text(json.dumps(provenance, indent=2) + "\n")
         metal = output / "metal.json"
         env = {**os.environ, f"{env_prefix}_RELEASE": "1", f"{env_prefix}_TRACE": str(metal)}
-        first_token.observed_run(command, output, env, timeout=worker_timeout)
+        if observer is None:
+            first_token.observed_run(command, output, env, timeout=worker_timeout)
+        else:
+            if provenance["working_tree"] or provenance["commit"] != initial or clean_commit(root) != initial:
+                raise ValueError("observation checkout changed during build")
+            observer(command, output, env, provenance["commit"], worker_timeout)
         report = comparator.compare(archives, metal)
         (output / "comparison.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
         print("Captured pinned all-layer Metal output. Numerical parity remains Unchecked.")

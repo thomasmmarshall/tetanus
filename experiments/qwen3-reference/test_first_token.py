@@ -122,7 +122,7 @@ class FirstTokenCaptureTests(unittest.TestCase):
                  "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)']); " \
                  "print('ready', flush=True); time.sleep(30)"
         real_popen = subprocess.Popen
-        for signum in (None, signal.SIGTERM, signal.SIGINT):
+        for signum in (None, signal.SIGTERM, signal.SIGINT, "probe"):
             with self.subTest(signum=signum):
                 child = None
 
@@ -136,17 +136,23 @@ class FirstTokenCaptureTests(unittest.TestCase):
                         writer.close()
                         if not select.select([reader], [], [], 5)[0] or reader.readline() != b"ready\n":
                             raise AssertionError("synthetic child did not start")
-                        if signum is not None:
+                        if signum not in (None, "probe"):
                             os.kill(os.getpid(), signum)
                         return child
+
+                    def abort_probe(pid):
+                        self.assertEqual(pid, child.pid)
+                        raise ValueError("telemetry abort")
 
                     try:
                         with (first_token.termination_guard() as check_stop,
                               patch.object(first_token.subprocess, "Popen", side_effect=start_ready)):
                             with self.assertRaisesRegex(first_token.ProcessStopped,
+                                                        "telemetry abort" if signum == "probe" else
                                                         signum.name if signum else "timed out") as raised:
                                 first_token.launch([sys.executable, "-c", script],
-                                                   0 if signum is None else 5, check_stop, stdout=writer)
+                                                   0 if signum is None else 5, check_stop, stdout=writer,
+                                                   poll_worker=abort_probe if signum == "probe" else None)
                         self.assertEqual(raised.exception.returncode, -signal.SIGKILL)
                         self.assertTrue(select.select([reader], [], [], 5)[0], "descendant held pipe open")
                         self.assertEqual(reader.read(1), b"")
