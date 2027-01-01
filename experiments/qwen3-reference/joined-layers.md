@@ -38,3 +38,30 @@ TETANUS_MODELS_DIR="$model_directory" python3 -B experiments/qwen3-reference/all
   --released --output-dir runs/all-layers-01 --cpu "$cpu_trace" \
   --reference "$calibration_trace" --reference-verification "$calibration_verification"
 ```
+
+## Physical calibration · 2027-01-01
+
+The 28-layer Metal worker completed once at
+`13592eba372c977f2d39884d32d27478945fcc78` on an 8 GiB Apple M2 running
+macOS 27.3.1 (26C91). All required guard and readback checks passed.
+Metal, archived CPU and independent F64 ranked token 74592 first among
+151936 raw logits. **Numerical parity remains Unchecked.**
+
+| Row | Metal vs CPU max | Metal vs CPU RMS | Metal vs F64 max | Metal vs F64 RMS |
+|---|---:|---:|---:|---:|
+| Residual 0 | 0.0000126 | 0.00000392501 | 0.000286534 | 0.0000556508 |
+| Residual 13 | 0.0204 | 0.000526042 | 0.100077 | 0.00266122 |
+| Residual 27 | 0.0596 | 0.00171776 | 0.0442827 | 0.00190896 |
+| Final norm | 0.000874 | 0.0000463369 | 0.000815145 | 0.0000710784 |
+| Raw logits | 0.000347 | 0.0000861960 | 0.000556999 | 0.000119811 |
+
+The [aggregate record](layer-aggregates.json) includes all 15 comparisons,
+archive and worker hashes, build flags, checkpoint revision and memory
+observations. The decimal trace convention above accounts for the small
+difference from the first-block report, which restored F32 before taking
+differences. A shared top index at one position gives no bound on errors
+for other prompts.
+
+System swap-outs stayed at 3,586,336 pages of 16 KiB. Free memory changed
+from 58% to 54%. These snapshots do not measure peak residency or attribute
+the change to the worker. No timing or generation result was collected.
