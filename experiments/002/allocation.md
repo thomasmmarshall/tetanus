@@ -220,3 +220,47 @@ and still failed the overall guard. The new barrier, cache option and
 separate admissions limit the comparison to observed edges and counters.
 These observations do not assign causation or establish a timing gain,
 graceful teardown or generation readiness. Raw records remain local.
+
+## 2027-01-01 physical result · instruct-ub64-v1 stopped at allocation
+
+The separately admitted diagnostic ran once at
+`69f7606e77887a36a18a6870ebd8d80b91608ea7` using the ub64 command
+above on Mac14,2, Apple M2, 8 GiB RAM, macOS 27.3.1 (26C91).
+The registration SHA-256 was
+`6803b4e1ca74607c94211beb37ae53b5a657265c6d2ea1b1b702568436826b90`
+and the shim SHA-256 was
+`bc26da5610aa735d2bc2bf13e7c479da5e1be059d06a8669544370bd78f5c5e6`.
+The shim used Apple clang 21.0.0 (clang-2100.3.34.2), llama.cpp 1.2.0
+and GGML 1.4.0 with `-std=c11 -O2 -Wall -Wextra -Werror -dynamiclib`.
+
+The verified, backend and loaded barriers completed in order with the
+same descriptor-scoped verification cache control. The allocated barrier
+followed successful runtime validation. The native log recorded 37/37 layers
+offloaded, 2,048 context positions, logical batch 512, physical microbatch
+64, F16 K and V, flash attention disabled and one output globally and per
+sequence. The registered empty-context settings used four threads and seed
+20270101. MTL0 KV was 288.00 MiB. The logged MTL0 compute reservation was
+21.50 MiB, down from 172.01 MiB in the 512-microbatch cache diagnostic.
+
+| Sample | Pressure level | Child peak RSS (bytes) | Elapsed (ns) |
+| --- | ---: | ---: | ---: |
+| Before spawn | 1 | | |
+| Spawn | 1 | 27,099,136 | 73,854,292 |
+| Verified | 1 | 29,261,824 | 3,158,835,542 |
+| Backend | 1 | 124,289,024 | 3,535,609,125 |
+| Loaded | 1 | 2,382,807,040 | 5,956,349,917 |
+| Allocated | 2 | 2,557,034,496 | 6,084,583,750 |
+| After join | 2 | | |
+
+All seven samples recorded 3,586,336 cumulative swap-out pages at
+16,384 bytes per page. The whole supervised window lasted 6,132,128,042 ns
+with zero swap-out growth. The parent withheld the allocation
+acknowledgement at the first abnormal sample, killed and joined the worker,
+and recorded exit code -9. No freed, unloaded or closed barrier was recorded.
+There was no token preparation, decode, Thinking load or approval.
+
+The smaller reservation met the buffer hypothesis. The pressure stop failed
+readiness. The runs establish observed buffer sizes and guard outcomes
+under their respective admissions. They do not attribute pressure or swap
+differences, establish a timing improvement or verify graceful teardown or
+generation. Raw records remain local.
