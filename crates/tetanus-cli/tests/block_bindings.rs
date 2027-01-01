@@ -117,7 +117,7 @@ fn accepts_q6k_padded_rows_and_rejects_wrong_dimensions_at_equal_bytes() {
 #[test]
 fn rejects_wrong_binding_kind_extent_alignment_and_out_of_range_spans() {
     let valid = fixture_bindings();
-    let cases: [(_, fn(&mut Binding), _); 7] = [
+    let cases: [(_, fn(&mut Binding), _); 9] = [
         (
             "wk",
             |b: &mut Binding| b.packed = None,
@@ -137,6 +137,16 @@ fn rejects_wrong_binding_kind_extent_alignment_and_out_of_range_spans() {
             "q_rope",
             |b: &mut Binding| b.offset += 2,
             "q_rope: misaligned byte offset",
+        ),
+        (
+            "k_cache_f16",
+            |b: &mut Binding| b.offset += 2,
+            "k_cache_f16: misaligned byte offset",
+        ),
+        (
+            "v_cache_f16",
+            |b: &mut Binding| b.offset += 2,
+            "v_cache_f16: misaligned byte offset",
         ),
         (
             "v_cache_f16",

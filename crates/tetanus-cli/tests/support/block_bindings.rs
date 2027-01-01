@@ -79,7 +79,8 @@ fn require_layout(binding: &Binding, layout: Layout) -> Result<(), String> {
             if binding.extent != count * size {
                 return Err(format!("{name}: wrong byte extent"));
             }
-            if !binding.offset.is_multiple_of(size) {
+            // Both RoPE and attention require four-byte offsets even for half caches.
+            if !binding.offset.is_multiple_of(size_of::<f32>()) {
                 return Err(format!("{name}: misaligned byte offset"));
             }
         }
