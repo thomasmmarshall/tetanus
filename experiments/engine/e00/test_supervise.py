@@ -39,10 +39,13 @@ class Stub:
         if arm == 1 and self.mode == "exit":
             return 3
         if not (arm == 1 and self.mode == "missing provenance"):
-            record = dict(self.provenance)
+            record = dict(self.provenance, adapter_sha256=f"{arm:064x}",
+                          argv=[*self.provenance["argv"][:-1], f"/fake/adapter-{arm}"])
             if arm == 1 and isinstance(self.mode, tuple):
                 key, value = self.mode
                 record[key] = value
+            if arm == 1 and self.mode == "flag drift":
+                record["argv"].insert(-3, "-DCHANGED_FLAG")
             (folder / "provenance.json").write_text(json.dumps(record))
         with (folder / "requests.jsonl").open("x") as timings, (
             folder / "environment.jsonl"
@@ -98,6 +101,17 @@ class Supervisor(unittest.TestCase):
                 self.assertTrue((root / f"{stub.arms[1]}.launcher.log").exists())
                 state = [json.loads(line)["state"] for line in (root / "arms.jsonl").read_text().splitlines()]
                 self.assertEqual(state, ["started", "validated", "started", "failed"])
+                self.assertFalse((root / "calibration.csv").exists())
+
+    def test_valid_looking_build_drift_stops_before_next_arm(self):
+        for mode, field in [("flag drift", "compiler_argv"), (("clang", "different valid Clang"), "clang")]:
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary) / "new"
+                stub = Stub(mode)
+                with self.assertRaisesRegex(ValueError, rf"compiler provenance changed\.{field}"):
+                    run_series(root, Path("synthetic.gguf"), {"synthetic": True}, stub)
+                self.assertEqual(len(stub.arms), 2)
+                self.assertTrue((root / stub.arms[1] / "provenance.json").exists())
                 self.assertFalse((root / "calibration.csv").exists())
 
     def test_sigterm_reaps_real_synthetic_child_and_logs_failure(self):

@@ -128,6 +128,7 @@ def validate_provenance(folder, manifest):
             or argv[-2:-1] != ["-o"] or not Path(argv[-1]).is_absolute()
             or not Path(argv[-3]).is_absolute() or Path(argv[-3]).name != "libllama.dylib"):
         raise ValueError("arm provenance invalid compiler argv")
+    return {"compiler_argv": argv[:-1], "clang": clang, "source_revision": source}
 
 
 def run_series(root, model, metadata, runner=None):
@@ -140,6 +141,7 @@ def run_arms(root, model, metadata, runner, check_stop):
     root.mkdir(mode=0o700)
     (root / "provenance.json").write_text(replay.canonical(metadata) + "\n", encoding="utf-8")
     validator = ArmValidator()
+    first_build = None
     with (root / "arms.jsonl").open("x", buffering=1, encoding="utf-8") as progress:
         for arm, requests in groupby(calibrate.schedule(), lambda key: key[:3]):
             name = "-".join(arm)
@@ -154,9 +156,13 @@ def run_arms(root, model, metadata, runner, check_stop):
                 check_stop()
                 if status:
                     raise ValueError(f"adapter exited {status}")
-                validate_provenance(folder, manifest)
+                build = validate_provenance(folder, manifest)
+                if first_build is not None:
+                    replay.require_match(first_build, build, f"{name}: compiler provenance changed")
                 rows = validator.validate(folder, requests)
                 check_stop()
+                if first_build is None:
+                    first_build = build
             except (KeyboardInterrupt, OSError, ValueError, subprocess.SubprocessError) as error:
                 print(replay.canonical(dict(arm=name, state="failed",
                                             error=str(error) or type(error).__name__)), file=progress)
