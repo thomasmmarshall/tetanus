@@ -12,6 +12,8 @@
 
 [tetanus inspect](model-inspect.md) accounts for tensor elements and payload bytes on all six manifest files. The 2,723 tensor descriptors agree with GGML's reference reader on names, dimensions, types, byte counts and file offsets. The pinned files declare no routed expert counts. A synthetic fixture covers stacked expert accounting.
 
+[E02 execution inventory](../experiments/engine/layout.md#dense-qwen3-execution-inventory) adds packed strides, physical byte reconciliation and per-step logical reads for dense Qwen3. Hand-counted synthetic tied and untied layouts passed, including independent counts for logits and KV state. No pinned model was opened for the execution report validation.
+
 ## 2027-01-01 · Can we remove recall and keep judgement?
 
 **Design entry.** A reasoning core could be a subset of existing weights or a transferable behaviour that a different network learns. Only the first would support a claim of physical extraction. Neither implies that reasoning is independent of all learned knowledge.
@@ -61,6 +63,8 @@ The [download manifest](../experiments/baseline-models.lock) fixes three Q4_K_M 
 [Hardware measurements](../experiments/000/results.md) show 84.51 GB/s logical matrix throughput on the GPU for 256 MiB. The file-read comparison did not isolate SSD traffic. [Warm inference measurements](../experiments/baseline/results.md) show full layer offload on all three models. System swap-outs rose during 4B execution. Start with 1.7B for harness integration, then retain the 4B parent for the planned quality study with memory monitoring. Speed alone cannot select the best model.
 
 ![Warm prompt and decode throughput](../experiments/baseline/throughput.svg)
+
+The [E01 replay contract](../experiments/engine/e01/protocol.md) fixes synthetic IDs, batch boundaries, logits requests, cache depths and placement for matched pp512 and tg128. The offline check accepts two exact synthetic records and rejects a one-token mismatch even when both records contain it. Observed execution records are pending. No inference or timing was performed.
 
 ## 2027-01-01 · T02 packed ternary Metal correctness screen
 
@@ -151,3 +155,7 @@ All ten renderer tests passed on Apple M2 with the locked debug test profile, in
 Compare free and grammar-constrained decoding, independently add policy-neutral arithmetic, and test whether a worked exchange improves verified invoice reads and exact copying. Repeat the strict 20-pair guided inline feasibility gate on fresh development families with only the grammar enabled.
 
 [Measured diagnostics](../experiments/001/diagnostics-results.md) · 104 episodes on the M2. The grammar raised strict schema validity from 0/16 to 16/16 on matched prompts. A worked tool example raised verified invoice read-and-copy success from 0/8 to 8/8. Supplied arithmetic yielded no fully correct pair. The fresh grammar-only feasibility gate stayed at 0/20 against a threshold of 16/20. Evidence was the most frequent field failure. System swap-outs increased. Pruning remains paused.
+
+## 2027-01-01 · Citation aggregate checks
+
+[Study 001 citation protocol](../experiments/001/citation.md) defines the 56-episode schedule and paired contrasts. The [offline report](../experiments/001/citation_report.py) validates saved episode rows, regrades raw replies with the Rust scorer and emits aggregate JSON. Synthetic tests cover forced stops, schema failures, receipt-present requests for missing information, row integrity and physical episode accounting. No model run.

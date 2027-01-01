@@ -1,3 +1,4 @@
+mod execution;
 mod layout;
 
 use std::collections::BTreeMap;
@@ -11,6 +12,12 @@ pub(super) fn run(id: &str) -> Result<(), String> {
     let (file_bytes, header) = open_header(id)?;
     write_report(io::stdout().lock(), id, file_bytes, &header)
         .map_err(|error| format!("writing model inspection: {error}"))
+}
+
+pub(super) fn execution(id: &str) -> Result<(), String> {
+    let (file_bytes, header) = open_header(id)?;
+    execution::report(io::stdout().lock(), id, file_bytes, &header)
+        .map_err(|error| format!("writing execution inventory: {error}"))
 }
 
 pub(super) fn layout(id: &str, width: Option<&str>) -> Result<(), String> {

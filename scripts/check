@@ -17,12 +17,14 @@ python3 -B experiments/001/test_diagnostics.py
 python3 -B experiments/qwen3-reference/test_gguf_oracle.py
 python3 -B experiments/qwen3-reference/test_run_gguf.py
 python3 -B experiments/qwen3-reference/runtime/test_control.py
+python3 -B experiments/engine/e01/test_replay.py
 
 python3 -B scripts/test_codex_review_gate.py
 cargo fmt --all -- --check
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace --all-targets
 cargo build --locked --bin tetanus
+python3 -B experiments/001/test_citation_report.py
 python3 -B experiments/001/test_citation.py
 mask_test=$(mktemp)
 trap 'rm -f "$mask_test"' EXIT

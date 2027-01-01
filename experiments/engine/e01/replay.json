@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "model": {
+    "id": "qwen3-1.7b",
+    "revision": "daeb8e2d528a760970442092f6bf1e55c3b659eb",
+    "bytes": 1282439264,
+    "sha256": "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5"
+  },
+  "llama_cpp": {
+    "build": 13368,
+    "revision": "7b923e60a",
+    "threads": 4,
+    "batch": 2048,
+    "microbatch": 512,
+    "gpu_layers": "all",
+    "flash_attention": "auto",
+    "mmap": true,
+    "kqv_offload": true,
+    "op_offload": true
+  },
+  "effective": {
+    "flash_attention": true,
+    "kv_key": "f16",
+    "kv_value": "f16",
+    "kv_device": "metal",
+    "transformer_devices": ["metal", "metal", "metal", "metal", "metal", "metal", "metal", "metal", "metal", "metal", "metal", "metal", "metal", "metal", "metal", "metal", "metal", "metal", "metal", "metal", "metal", "metal", "metal", "metal", "metal", "metal", "metal", "metal"],
+    "output_device": "metal"
+  },
+  "workloads": {
+    "pp512": {"seed": 512, "tokens": 512, "batch_width": 512, "context": 512},
+    "tg128": {"seed": 128, "tokens": 128, "batch_width": 1, "context": 256}
+  }
+}

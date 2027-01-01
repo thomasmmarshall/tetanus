@@ -23,6 +23,17 @@ Initial search of arXiv, public web, GitHub and web-indexed X results. No useful
 
 Before implementation, expand the search for causal subnetwork extraction, factual recall ablation, budgeted tool use and matched-size negative controls. Record conflicting results and exact versions used for replications.
 
+
+### Dense Qwen3 execution accounting · 2027-01-01
+
+| Scope and search terms | Nearest work | Difference or access gap |
+| --- | --- | --- |
+| Specification and literature · `GGUF format spec tensor alignment block ggml Hugging Face Qwen3 paper technical report` | [GGUF specification](https://github.com/ggml-org/ggml/blob/master/docs/gguf.md), [Small and Fast LLMs on Commodity Hardware](https://bonndoc.ulb.uni-bonn.de/xmlui/bitstream/handle/20.500.11811/13751/2025_LLM_Hardware.pdf) | Both describe storage. The execution inventory applies those rules to one explicit Qwen3 token step and reconciles bytes by role. |
+| Repository · `llama.cpp Qwen3 output tensor duplicated token embeddings GGUF ggml nb block sizes Q4_K Q6_K GitHub` | [Pinned Qwen3 loader](https://github.com/ggml-org/llama.cpp/blob/7b923e60a/src/models/qwen3.cpp), [GGML packed blocks](https://github.com/ggml-org/llama.cpp/blob/7b923e60a/ggml/src/ggml-common.h) | The loader resolves an absent output tensor to the embedding. The inventory surfaces that mapping alongside the distinct storage and logical costs. |
+| Public discussions · `GGUF quantized tensor byte stride llama.cpp discussion site:github.com ggml row size`, `site:x.com GGUF llama.cpp quantized layout Q4_K row stride tied embeddings` | [llama.cpp dimension order discussion](https://github.com/ggml-org/llama.cpp/issues/6040) | The discussion explains GGML axis order and strides. No relevant indexed X result surfaced. No direct X access was used. |
+
+This is project accounting based on existing formats and graph behavior. Novelty remains open.
+
 ## Inference systems search · 2027-01-01
 
 | Search terms | Nearest work | Difference to test |
@@ -187,3 +198,9 @@ Web-index searches for `site:arxiv.org quantization llama.cpp reference logits c
 ## Citation run telemetry · 2027-01-01
 
 Searched the web and indexed repositories and discussions for `macOS vm_stat swapouts page size benchmark harness llama.cpp GitHub telemetry sha256 manifest benchmark`, `site:x.com macOS vm_stat swapouts llama.cpp benchmarking`, `site:x.com "vm_stat" "Swapouts" macOS` and Apple's documentation. [Apple's virtual memory guide](https://developer.apple.com/library/archive/documentation/Performance/Conceptual/ManagingMemory/Articles/VMPages.html) documents point sampling and measured page sizes. [A strata-mlx discussion](https://github.com/yibie/strata-mlx/issues/6) records before and after swap-outs for model startup. Tetanus already records both episode and process windows in the earlier [Study 001 diagnostics](../experiments/001/diagnostics-results.md). Citation telemetry adds validation of the registered manifest and settings plus abort records. The indexed X queries returned no relevant results, and direct X search was unavailable. No novelty claim.
+
+### Matched engine replay · 2027-01-01
+
+Searched public literature, repositories and discussions for `llama.cpp llama-bench historical synthetic random token IDs replay llama_batch logits KV positions github discussion`, `MLPerf inference LLM benchmark fixed token IDs replay deterministic prefill decode benchmarking workload replay paper llm`, and `site:x.com llama-bench synthetic random tokens prefill decode benchmark llama.cpp`. No usable X result surfaced through the search index. Direct X coverage was unavailable.
+
+The pinned llama-bench source is the closest shape and settings control. It generates its inputs internally with libc RNG, while E01 exports a platform-independent stream and checks per-batch work. XPerf describes replaying captured output token IDs to control decode length and routing, while E01 uses invented inputs for a single local dense model and checks positions, logits requests, cache depth and placement. MLPerf provides the broader precedent for fixed workload and output validation rules. The repository’s existing short llama.cpp CPU probe already submits explicit IDs and checks logits. E01 freezes a distinct Metal workload contract. Novelty remains open. [Pinned llama-bench source](https://raw.githubusercontent.com/ggml-org/llama.cpp/7b923e60a/tools/llama-bench/llama-bench.cpp) · [XPerf](https://arxiv.org/abs/2608.20376) · [MLPerf rules](https://github.com/mlcommons/inference_policies/blob/master/inference_rules.adoc) · [CPU probe](../experiments/qwen3-reference/runtime/protocol.md)
