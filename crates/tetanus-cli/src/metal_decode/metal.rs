@@ -52,7 +52,9 @@ fn load_pipelines<const N: usize>(
         "\n",
         include_str!("partial.metal"),
         "\n",
-        include_str!("head.metal")
+        include_str!("head.metal"),
+        "\n",
+        include_str!("matrix.metal")
     ));
     let library = device
         .newLibraryWithSource_options_error(&source, Some(&options))

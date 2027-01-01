@@ -142,17 +142,19 @@ fn tiled_packed_prompt_matches_serial_and_independent_scalar_control() {
         eprintln!("Metal device: {}", device.name());
         let queue = device.newCommandQueue().unwrap();
         let decode = PackedDecode::new(&device).expect("compile packed matvec shaders");
-        let tiled = PackedPromptTile::new(&device).expect("compile packed prompt tile shaders");
+        let tiled =
+            PackedPromptTile::for_session(&device).expect("compile packed prompt tile shaders");
         let mut compared = 0;
         for format in [PackedFormat::Q4K, PackedFormat::Q6K] {
             assert_eq!(
                 tiled.thread_execution_width(format),
                 decode.thread_execution_width(format)
             );
-            for (tokens, rows) in TOKEN_COUNTS
-                .into_iter()
-                .map(|n| (n, 7))
-                .chain([(4, 8), (8, 8)])
+            for (tokens, rows) in
+                TOKEN_COUNTS
+                    .into_iter()
+                    .map(|n| (n, 7))
+                    .chain([(4, 8), (8, 8), (16, 8), (32, 8)])
             {
                 let case = PromptFixture::with_rows(format, tokens, rows);
                 let serial = check(
@@ -200,7 +202,8 @@ fn tiled_packed_prompt_matches_serial_and_independent_scalar_control() {
                 compared += case.expected.len();
             }
         }
-        assert_eq!(compared, 612);
+        assert!(tiled.supports_matrix());
+        assert_eq!(compared, 1380);
         eprintln!("exact tiled prompt outputs matched to serial and scalar control: {compared}");
     });
 }

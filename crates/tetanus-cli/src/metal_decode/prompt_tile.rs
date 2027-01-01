@@ -20,6 +20,7 @@ struct PromptDispatchShape {
 /// The four-token native packed projection. Construct separately from
 /// batch-one decode to keep the tiled pipelines out of decode preparation.
 pub struct PackedPromptTile {
+    matrix: Option<[Retained<Pipeline>; 2]>,
     q4k: Retained<Pipeline>,
     q6k: Retained<Pipeline>,
 }
@@ -28,7 +29,25 @@ impl PackedPromptTile {
     pub fn new(device: &Device) -> Result<Self, DecodeError> {
         let [q4k, q6k] =
             load_pipelines(device, ["packed_prompt_q4k_tile", "packed_prompt_q6k_tile"])?;
-        Ok(Self { q4k, q6k })
+        Ok(Self {
+            q4k,
+            q6k,
+            matrix: None,
+        })
+    }
+
+    pub fn for_session(device: &Device) -> Result<Self, DecodeError> {
+        let mut tile = Self::new(device)?;
+        if let Ok(pair) = load_pipelines(device, ["matrix_q4k", "matrix_q6k"])
+            && pair.iter().all(|p| p.threadExecutionWidth() == 32)
+        {
+            tile.matrix = Some(pair);
+        }
+        Ok(tile)
+    }
+
+    pub fn supports_matrix(&self) -> bool {
+        self.matrix.is_some()
     }
 
     fn pipeline(&self, format: PackedFormat) -> &Pipeline {
@@ -59,11 +78,20 @@ impl PackedPromptTile {
         output: BufferBinding<'_>,
     ) -> Result<(), DecodeError> {
         let token_count = u32::try_from(tokens).map_err(|_| DecodeError::InvalidShape)?;
-        let pipeline = self.pipeline(shape.format);
+        let matrix = self
+            .matrix
+            .as_ref()
+            .filter(|_| tokens.is_multiple_of(16) && shape.rows.is_multiple_of(8));
+        let pipeline = if let Some(pair) = matrix {
+            &*pair[usize::from(shape.format == PackedFormat::Q6K)]
+        } else {
+            self.pipeline(shape.format)
+        };
         let bindings = [weights, input, output];
         validate_prompt_bindings(pipeline, encoder, shape, tokens, bindings)?;
 
-        let paired = pipeline.threadExecutionWidth() == 32
+        let paired = matrix.is_none()
+            && pipeline.threadExecutionWidth() == 32
             && tokens.is_multiple_of(4)
             && shape.rows.is_multiple_of(2);
         let args = PromptDispatchShape {
@@ -85,8 +113,15 @@ impl PackedPromptTile {
         }
         encoder.dispatchThreadgroups_threadsPerThreadgroup(
             MTLSize {
-                width: shape.rows as usize / if paired { 2 } else { 1 },
-                height: tokens.div_ceil(TILE_TOKENS),
+                width: shape.rows as usize
+                    / if matrix.is_some() {
+                        8
+                    } else if paired {
+                        2
+                    } else {
+                        1
+                    },
+                height: tokens.div_ceil(if matrix.is_some() { 16 } else { TILE_TOKENS }),
                 depth: 1,
             },
             MTLSize {

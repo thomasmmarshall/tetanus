@@ -192,7 +192,8 @@ impl MetalSession {
         blocks.projection = packed.clone();
         output.projection = packed;
         blocks.prompt_tile = Some(
-            tetanus_cli::metal_decode::PackedPromptTile::new(&device).map_err(io::Error::other)?,
+            tetanus_cli::metal_decode::PackedPromptTile::for_session(&device)
+                .map_err(io::Error::other)?,
         );
         Ok(Self {
             table_offset: usize::try_from(table.file_offset()).map_err(invalid)?,
