@@ -1,0 +1,76 @@
+{
+  "commit": "294eebbdb5d57572c8c45c011f461536a1bbe394",
+  "host": "macOS-27.3.1-arm64-arm-64bit-Mach-O",
+  "hardware": {
+    "chip": "Apple M2",
+    "memory_bytes": 8589934592
+  },
+  "model": {
+    "repo": "ggml-org/Qwen3-1.7B-GGUF",
+    "revision": "daeb8e2d528a760970442092f6bf1e55c3b659eb",
+    "filename": "Qwen3-1.7B-Q4_K_M.gguf",
+    "bytes": 1282439264,
+    "sha256": "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5"
+  },
+  "build_command": [
+    "cargo",
+    "test",
+    "--locked",
+    "--release",
+    "--bin",
+    "tetanus",
+    "--no-run",
+    "--message-format=json"
+  ],
+  "binary_sha256": "d341b6628f10f4cd53278ee0d79130a4079311767c2dc14d9e861ac72db02224",
+  "candidate_trace_sha256": "15faa956fc926bb575b891e34a04516a7ef7095f09151e6a4acef51dd07fad54",
+  "reference_trace_sha256": "f9927e6c001bf673fc719dbaba298828736c3c2e58fd27f87d634e0ec9ab3a26",
+  "reference_verification_sha256": "6a9f4ebd57e31192713d5b8b5a8fde6391e48daf152d748922a6ecc576e7bc7e",
+  "reference_torch": "2.0.1",
+  "candidate_precision": "f32-f16-value",
+  "reference_precision": "f64",
+  "token": 0,
+  "position": 0,
+  "warmups": 0,
+  "row_widths": {
+    "000.residual": 2048,
+    "013.residual": 2048,
+    "027.residual": 2048,
+    "final_norm": 2048,
+    "logits": 151936
+  },
+  "resources": {
+    "page_bytes": 16384,
+    "swapouts_before": 3581836,
+    "memory_free_before": 64,
+    "swapouts_after": 3581836,
+    "swapout_delta_pages": 0,
+    "memory_free_after": 64,
+    "errors": []
+  },
+  "parity": "Unchecked",
+  "diagnostics": {
+    "000.residual": {
+      "max_abs": 0.00027703379899435276,
+      "rms_abs": 5.5693953942367295e-05
+    },
+    "013.residual": {
+      "max_abs": 0.11207729771376762,
+      "rms_abs": 0.003131837404630562
+    },
+    "027.residual": {
+      "max_abs": 0.09067272984842134,
+      "rms_abs": 0.0029899709004789746
+    },
+    "final_norm": {
+      "max_abs": 0.0009483299759391883,
+      "rms_abs": 7.715114534267543e-05
+    },
+    "logits": {
+      "max_abs": 0.000543632936707894,
+      "rms_abs": 0.00011935923846239384,
+      "candidate_argmax": 74592,
+      "reference_argmax": 74592
+    }
+  }
+}
