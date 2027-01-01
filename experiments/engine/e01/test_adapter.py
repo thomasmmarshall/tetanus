@@ -84,6 +84,8 @@ class AdapterTest(unittest.TestCase):
         manifest = read_json(MANIFEST)
         manifest["model"]["bytes"] = 3
         manifest["model"]["sha256"] = sha256_stream(io.BytesIO(b"abc"))
+        # Keep this transport fixture well below the portable PIPE_BUF floor.
+        manifest["workloads"]["pp512"].update(tokens=2, batch_width=2)
         gates = []
         tokens = projected(manifest, "pp512")["workloads"]["pp512"]["batches"][0]["tokens"]
         submitted = "".join(f'token {t["id"]} {t["position"]} 0 {int(t["logits"])}\n' for t in tokens)
@@ -102,9 +104,9 @@ class AdapterTest(unittest.TestCase):
                              "llama_kv_cache: size = 56 MiB, K (f16): 28 MiB, V (f16): 28 MiB\n"
                              "resolve_fused_ops: Flash Attention enabled\n")
                 stderr.flush()
-                payload = ("context 512 512 512 4 4\n" + submitted + "batch 0 512\n"
+                payload = ("context 512 512 512 4 4\n" + submitted + "batch 0 2\n"
                            "done 0 100 7 8 16384 1048576 1000 1200 1 1 0 1 555 700000 800000\n")
-                # A single write fits the default Darwin pipe buffer.
+                assert len(payload) <= 512, "fake child must fit the portable pipe write bound"
                 self.writer.write(payload.encode("ascii"))
 
             def __enter__(self):
