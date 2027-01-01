@@ -621,3 +621,5 @@ The [four-token prompt integration](../experiments/engine/cli-pair.md#four-token
 [Native shared image cache control](../experiments/engine/native-chat.md#streaming-the-shared-image)
 
 [Spaced startup control](../experiments/engine/native-chat.md#spaced-startup-control)
+
+[M2 projection diagnosis and raw controls](../experiments/engine/cli-pair/projection.md)
