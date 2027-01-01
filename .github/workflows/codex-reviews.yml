@@ -1,8 +1,5 @@
 name: Codex review gate
 on:
-  pull_request_target:
-    branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
   issue_comment:
     types: [created, edited, deleted]
   schedule:
@@ -20,11 +17,10 @@ jobs:
   publish:
     if: >-
       github.ref == 'refs/heads/main' &&
-      (github.event_name == 'pull_request_target' ||
-      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_dispatch' ||
       (github.event.issue.pull_request && github.event.comment.user.id == 199175422))
     concurrency:
-      group: codex-reviews-${{ github.event.pull_request.number || github.event.issue.number || inputs.pull_request }}
+      group: codex-reviews-${{ github.event.issue.number || inputs.pull_request }}
       cancel-in-progress: false
     permissions:
       contents: read
@@ -34,7 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # Default checkout for both events is trusted base-repository code.
+      # Checkout uses the trusted main branch selected by the job condition.
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false

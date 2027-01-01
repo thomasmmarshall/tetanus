@@ -33,6 +33,8 @@ The doctor command compiles Metal source at runtime and checks four GPU results 
 
 Pre-commit checks staged whitespace, rejects unstaged build changes, runs the CI checks, and runs the GPU check for build changes on macOS. Pull request CI runs the repository checks on Linux and cross-checks and lints the Apple Silicon target without linking. Hosted macOS CI runs native tests after relevant changes land on `main`, or when started manually. Native failures can therefore surface after merge. Hosted machines do not provide performance evidence. The path guard cannot detect secrets embedded in ordinary source files. Review staged content before pushing.
 
+The Codex review gate on `main` refreshes when the review bot posts or updates a PR comment. Scheduled reconciliation checks for late attestations, and maintainers can refresh a PR manually. Repository policy blocks `pull_request_target`.
+
 ## Terminal chat
 
 On macOS, install Rust and llama.cpp with Homebrew. From the repository root, run:

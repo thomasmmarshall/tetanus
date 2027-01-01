@@ -169,8 +169,8 @@ def reconcile(repo, number, scheduled=False):
             state, description = evaluate(issue_items("comments"), head, reactions)
             if description != AWAITING_ATTESTATION:
                 break
-    # The status belongs only to the head actually inspected. A synchronize
-    # event schedules its own evaluation if the PR moved while we read comments.
+    # Publish only if the inspected head is still current. Bot comments for a
+    # newer head trigger a separate evaluation.
     if scheduled and (state != "success" or not awaiting_attestation(repo, head)):
         return
     if pull_head(github_api(pull_url)) == head:
@@ -191,7 +191,7 @@ def main():
     if "inputs" in event:
         number = event["inputs"]["pull_request"]
     else:
-        number = (event.get("pull_request") or event["issue"])["number"]
+        number = event["issue"]["number"]
     if not re.fullmatch(r"[1-9][0-9]*", str(number)):
         raise ValueError("Invalid pull request number")
     reconcile(repo, number)
