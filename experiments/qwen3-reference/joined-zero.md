@@ -44,3 +44,49 @@ Investigate structural failures before another admission. For discrepancies,
 report the earliest differing boundary in graph order and retain all nine
 aggregates. A later all-layer control will compare residuals 0, 13 and 27,
 final RMS and all 151936 raw logits against the archived calibration oracle.
+
+## Apple M2 calibration · 2027-01-01
+
+The single release worker at `e87fb2f8a8d60e39d458fe9fdefc92ecb9128a2f`
+completed on the 8 GiB M2 after the synthetic placement screen. Both
+backends produced nine finite taps. **Numerical parity remains Unchecked.**
+The [aggregate record](joined-zero-aggregates.json) includes the model pin,
+build flags, macOS version, hashes and zero-based coordinates. System
+swap-outs stayed at 3,583,368 pages of 16 KiB. Both memory snapshots
+reported 59% free. These endpoints do not establish peak memory use.
+
+| Tap | Unequal / total | Maximum absolute difference | RMS |
+|---|---:|---:|---:|
+| Q norm | 1986 / 2048 | 1.71661e-5 | 1.30821e-6 |
+| K norm | 988 / 1024 | 9.15527e-5 | 5.90034e-6 |
+| Q rotated | 1986 / 2048 | 1.71661e-5 | 1.30821e-6 |
+| K rotated (identity alias) | 988 / 1024 | 9.15527e-5 | 5.90034e-6 |
+| V | 1000 / 1024 | 6.55651e-7 | 1.02273e-7 |
+| K cache | 0 / 1024 | 0 | 0 |
+| V cache | 2 / 1024 | 6.10352e-5 | 1.92219e-6 |
+| Attention | 4 / 2048 | 6.10352e-5 | 1.92219e-6 |
+| Residual | 2043 / 2048 | 1.26064e-5 | 3.92508e-6 |
+
+For each coordinate restore the stored F32 values and compute
+`d = abs(cpu - metal)` in F64. Report `max(d)` and
+`sqrt(sum(d*d) / count)`. Ignore the worst index when the maximum is zero.
+
+Differences are present at the first observed Q and K normalization
+coordinates and in V before rounding. The trace cannot isolate their
+origin within the preceding projections. Both cache writes matched their
+own source rounding rules. Two V coordinates rounded to different halves
+across backends, starting at head 2, channel 114. Each KV head feeds two
+query heads. An independent offline check reproduced each attention vector
+by repeating each stored V head twice, accounting for all four attention
+differences. No cache corruption was observed. This single position does
+not establish an error tolerance for subsequent blocks or longer sequences.
+
+Both pairs are adjacent binary16 values. For their midpoint m, the signed
+offset in F32 units is `(v - m) / 2^(floor(log2(abs(m))) - 23)`. The table
+uses decimal integers for the raw binary16 encodings. The negative pair
+has decreasing encodings as the numerical value increases.
+
+| V coordinate | CPU bits | Metal bits | CPU offset | Metal offset | Differing attention coordinates |
+|---|---:|---:|---:|---:|---|
+| (2, 114) | 44421 | 44420 | −1 | +20 | (4, 114), (5, 114) |
+| (7, 123) | 8237 | 8238 | −16 | +80 | (14, 123), (15, 123) |
