@@ -57,8 +57,9 @@ On Apple Silicon, select **Tetanus · Qwen3 1.7B (Metal)** or run
 `qwen3-1.7b.gguf` file before inference. It uses the llama.cpp vocabulary
 helper for tokenization and token pieces. Rust and Metal run the model and
 select the highest raw score, breaking ties by lowest ID. The model stays
-loaded. Each line starts a turn with the prior conversation rendered into a
-fresh cache. Type `/reset` to clear history or `/exit` to quit. Replies
+loaded. Each line starts a turn by rendering and tokenizing the prior conversation.
+Chat reuses the exact matching token prefix in the session and sends the
+remaining tokens to Metal. Type `/reset` to clear history or `/exit` to quit. Replies
 stream until an end token, the reply limit (256 tokens by default) or the
 context limit (1,024 tokens). If the rendered history exceeds capacity, reset
 or start again with a larger `--context`. The maximum is 40,960 and larger

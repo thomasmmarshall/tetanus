@@ -46,6 +46,20 @@ remaining synchronized steps through last argmax, zero for a single draw.
 Verification, model loading, reset and JSON output are outside those
 intervals. Flush each line before starting another pass.
 
+
+## Exact token prefix reuse
+
+The decoder skips committed token positions that match the rendered prompt
+exactly and resubmits the remaining positions. Historical Qwen assistant turns
+omit the empty thinking block used on the active turn, so the matching prefix
+can end within the previous prompt. The final position is always submitted
+to produce the next logits. The synthetic control
+compares exact prefill and step inputs across matching, changed, equal-length
+and reset prompts. It fails on a wrong suffix, incorrect rewind or reset, or reuse of a
+winner the decoder never consumed. The error control injects a step failure
+and requires a reset before the error returns. This covers controller behavior
+only. Physical latency, hit rate and numerical parity remain unmeasured.
+
 ## Startup correction
 
 The initial installed run at 584ad0e stopped before a reply after sustained
@@ -71,3 +85,30 @@ This removes the duplicate payload without establishing the cause of the stop.
 Require the same smoke controls and stops from the release binary, then the
 registered four-token battery comparison. Compare the new build as a whole.
 A change in speed cannot be attributed to tiling alone.
+
+## Streaming the shared image
+
+At 22e130a both packed kernel controls had passed on the identical shader at
+feb8771. The chat greeting completed, then the smoke supervisor stopped on
+three seconds of warning pressure with zero swap-out increase. No timings
+were collected. Apply the [existing Darwin cache control](../../docs/prior-art.md#darwin-checkpoint-verification-cache-control--2027-01-01)
+only during the CLI image read and restore the private descriptor before
+the helper receives it. The test loader retains its original behaviour.
+This may limit file cache pressure while the verified image is resident.
+Repeat the same smoke and paired controls once with this change, starting
+only at normal pressure. Report any stop. A pass cannot establish cause.
+
+## Spaced startup control
+
+The continuous smoke at de69a14 passed chat recall and reset. It recorded
+the expected three IDs in step output but stopped on three seconds of
+warning pressure at the step postflight. No swap-outs occurred. The last
+prefill was unattempted and no timings were admitted.
+
+Test whether warning pressure clears between launches. Keep the exact build,
+inputs, timeouts, single monitor, cumulative limits and all previous stops.
+Change only the launch schedule. Require ten seconds of monitored idle time
+before each process and normal pressure at launch. Run this spaced control
+once. Stop if pressure persists or any control fails. Only after all three
+checks pass, launch the unchanged paired battery protocol from a normal
+baseline. Cooldowns apply to the smoke only.

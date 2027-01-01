@@ -262,13 +262,14 @@ pub(crate) fn qwen_bytes() -> Result<usize, Box<dyn std::error::Error>> {
 pub(crate) fn verified_qwen()
 -> Result<(std::fs::File, Vec<u8>, &'static str), Box<dyn std::error::Error>> {
     let mut bytes = vec![0; qwen_bytes()?];
-    let (file, digest) = read_verified_qwen(&mut bytes)?;
+    let (file, digest) = read_verified_qwen(&mut bytes, false)?;
     Ok((file, bytes, digest))
 }
 
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 pub(crate) fn read_verified_qwen(
     bytes: &mut [u8],
+    streaming: bool,
 ) -> Result<(std::fs::File, &'static str), Box<dyn std::error::Error>> {
     use std::{fs::File, io::Read};
     let invalid = |s: &str| io::Error::new(io::ErrorKind::InvalidData, s.to_string());
@@ -288,7 +289,24 @@ pub(crate) fn read_verified_qwen(
     if bytes.len() as u64 != model.expected_size {
         return Err(invalid("model buffer size mismatch").into());
     }
+    // The CLI already keeps the entire verified image in shared Metal storage.
+    // Limit cache pollution during its one sequential read. This fresh file
+    // description is private until we return it to the vocabulary helper.
+    let cache_hint = |enabled: i32| -> io::Result<()> {
+        use std::os::fd::AsRawFd;
+        // SAFETY: source owns this open descriptor and F_NOCACHE takes an int.
+        if unsafe { libc::fcntl(source.as_raw_fd(), libc::F_NOCACHE, enabled) } == -1 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(())
+    };
+    if streaming {
+        cache_hint(1)?;
+    }
     (&source).read_exact(bytes)?;
+    if streaming {
+        cache_hint(0)?;
+    }
     if (&source).read(&mut [0u8; 1])? != 0 {
         return Err(invalid("model grew during read").into());
     }

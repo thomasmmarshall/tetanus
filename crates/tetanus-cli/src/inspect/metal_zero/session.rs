@@ -139,7 +139,7 @@ impl MetalSession {
         // SAFETY: fresh zeroed shared allocation, unique host access before any GPU submission.
         let file =
             unsafe { std::slice::from_raw_parts_mut(image.contents().as_ptr().cast::<u8>(), size) };
-        let (fd, _) = crate::inference::read_verified_qwen(file)?;
+        let (fd, _) = crate::inference::read_verified_qwen(file, true)?;
         let header = tetanus_gguf::read(std::io::Cursor::new(&*file), size as u64)?;
         let session = Self::new(&image, file, &header, capacity)?;
         Ok((fd, session))
@@ -220,6 +220,16 @@ impl MetalSession {
     /// Old cache rows cannot be read: attention sees only the newly written prefix.
     pub(crate) fn reset(&mut self) {
         self.cursor.reset();
+    }
+
+    /// Retain a known prefix. The next submission overwrites the stale suffix
+    /// and causal attention reads only through its current position.
+    pub(crate) fn rewind(&mut self, position: usize) -> io::Result<()> {
+        if self.cursor.failed || position > self.cursor.position {
+            return Err(invalid("cannot rewind to an uncommitted cache position"));
+        }
+        self.cursor.position = position;
+        Ok(())
     }
 
     pub(crate) fn step(&mut self, token: u32) -> io::Result<&[f32]> {
