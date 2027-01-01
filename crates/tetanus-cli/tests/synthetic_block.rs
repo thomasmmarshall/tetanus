@@ -1,0 +1,134 @@
+#[path = "support/synthetic_block.rs"]
+pub mod block;
+#[path = "support/block_oracle.rs"]
+pub mod oracle;
+
+use block::{BlockFixture, TAPS};
+
+#[test]
+fn closed_layout_and_expected_taps() {
+    let fixture = BlockFixture::new();
+    let bytes = fixture.bytes();
+    let mut spans: Vec<_> = fixture.spans().collect();
+    spans.sort_by_key(|(_, s)| s.start);
+    let mut end = 0;
+    for (name, s) in spans {
+        assert_eq!(s.start % 256, 0);
+        assert!(s.start >= end + 16 && s.end <= bytes.len(), "{name}");
+        assert!(bytes[end..s.start].iter().all(|&b| b == 0xa5));
+        end = s.end;
+    }
+    assert_eq!(&bytes[end..], &[0xa5; 16]);
+    let refs = oracle::expected();
+    for (name, rows, width, size) in TAPS {
+        let view = fixture.tap(bytes, name).unwrap();
+        assert_eq!(view.len(), rows * width * size);
+        assert!(view.iter().all(|&b| b == 0xff));
+        assert!(fixture.tap(&bytes[..bytes.len() - 1], name).is_none());
+        assert_eq!(refs[name].len(), rows * width);
+        assert!(refs[name].iter().all(|v| v.is_finite()));
+    }
+    assert_eq!(refs["q_norm"], refs["q_rope"]);
+    for name in ["k_cache_f16", "v_cache_f16"] {
+        let heads: Vec<_> = refs[name].as_chunks::<128>().0.iter().collect();
+        for (h, row) in heads.iter().enumerate() {
+            assert!(row.iter().any(|&x| x != 0.));
+            assert!(!heads[..h].contains(row));
+            if name == "v_cache_f16" {
+                for query in [2 * h, 2 * h + 1] {
+                    assert_eq!(&refs["attention"][query * 128..(query + 1) * 128], *row);
+                }
+            }
+        }
+    }
+    assert_ne!(refs["residual"], refs["after_attention"]);
+}
+
+#[test]
+fn packed_rows_match_analytical_coordinates() {
+    let fixture = BlockFixture::new();
+    for (name, role, n, k) in [
+        ("wq", 1, 2048, 2048),
+        ("wk", 2, 1024, 2048),
+        ("wv", 3, 1024, 2048),
+        ("wo", 8, 2048, 2048),
+        ("wg", 11, 6144, 2048),
+        ("wu", 12, 6144, 2048),
+        ("wd", 14, 2048, 6144),
+    ] {
+        let bytes = &fixture.bytes()[fixture.span(name)];
+        let stride = k / 256 * 144;
+        assert_eq!(bytes.len(), n * stride);
+        for (row, data) in bytes.chunks_exact(stride).enumerate() {
+            let column = (row * 17 + role * 37) % k;
+            let mut count = 0;
+            for (b, block) in data.as_chunks::<144>().0.iter().enumerate() {
+                if block.iter().all(|&v| v == 0) {
+                    continue;
+                }
+                assert_eq!(&block[..4], &[0, 0x30, 0, 0]);
+                for (j, &pair) in block[16..].iter().enumerate() {
+                    for (part, code) in [pair & 15, pair >> 4].into_iter().enumerate() {
+                        if code == 0 {
+                            continue;
+                        }
+                        let group = 2 * (j / 32) + part;
+                        let scale = if group < 4 {
+                            block[4 + group] & 63
+                        } else {
+                            (block[8 + group] & 15) | ((block[group] >> 6) << 4)
+                        };
+                        assert_eq!(b * 256 + 32 * group + j % 32, column);
+                        assert_eq!(usize::from(code) * usize::from(scale), 1 + (row + role) % 7);
+                        count += 1;
+                    }
+                }
+            }
+            assert_eq!(count, 1);
+        }
+    }
+}
+
+#[test]
+fn detects_incomplete_writes_and_corruption() {
+    let fixture = BlockFixture::new();
+    let mut data = fixture.mock_readback();
+    assert_eq!(fixture.check_readback(&data), Ok(()));
+    // A nonzero key/value head must reach exactly two adjacent query heads.
+    let v = fixture.span("v_cache_f16").start + 128 * 2;
+    data[v..v + 2].copy_from_slice(&0xbc00u16.to_le_bytes());
+    assert_eq!(fixture.check_readback(&data), Err("GQA stored value"));
+    for h in [2, 3] {
+        let i = fixture.span("attention").start + h * 128 * 4;
+        data[i..i + 4].copy_from_slice(&(-1.0_f32).to_le_bytes());
+    }
+    data[fixture.span("q_rope").start + 3] = 0x80;
+    assert_eq!(fixture.check_readback(&data), Ok(()));
+    assert!(fixture.check_readback(fixture.bytes()).is_err());
+    assert!(fixture.check_readback(&data[1..]).is_err());
+    for name in [
+        "wq",
+        "q_gain",
+        "k_cache_f16",
+        "q_rope",
+        "attention",
+        "residual",
+    ] {
+        let i = fixture.span(name).start;
+        let before = data[i..i + 4].to_vec();
+        data[i..i + 4].fill(0xff);
+        assert!(fixture.check_readback(&data).is_err(), "{name}");
+        data[i..i + 4].copy_from_slice(&before);
+    }
+    for i in [
+        0,
+        fixture.span("up").end,
+        data.len() - 1,
+        fixture.span("q_rope").start,
+        fixture.span("attention").start,
+    ] {
+        data[i] ^= 1;
+        assert!(fixture.check_readback(&data).is_err(), "{i}");
+        data[i] ^= 1;
+    }
+}
