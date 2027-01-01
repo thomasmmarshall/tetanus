@@ -1,4 +1,4 @@
-"""Combine the trusted Codex review summary into one commit status."""
+"""Publish separate commit statuses from the trusted Codex review summary."""
 
 from datetime import datetime
 import json
@@ -13,9 +13,10 @@ BOT_ID = 199175422
 BOT_LOGIN = "chatgpt-codex-connector[bot]"
 MARKER = "codex-review-state:v1"
 SUMMARY = re.compile(r"<!--\s*codex-review-state:v1\s+({.*?})\s*-->", re.DOTALL)
-REVIEW_TYPES = ("code_review", "security_review")
-STATUS_CONTEXT = "Codex reviews"
-AWAITING_ATTESTATION = "Waiting for the Codex bot to confirm both reviews are clean"
+CODE_CONTEXT = "Codex code review"
+SECURITY_CONTEXT = "Codex security review"
+STATUS_CONTEXTS = (CODE_CONTEXT, SECURITY_CONTEXT)
+AWAITING_ATTESTATION = "Waiting for the Codex bot to confirm the security review is clean"
 
 
 def is_codex(user):
@@ -43,16 +44,30 @@ def has_fresh_attestation(reactions, summary_updated_at):
     return False
 
 
-def review_progress(review, head_sha):
+def same_result(state, description):
+    return dict.fromkeys(STATUS_CONTEXTS, (state, description))
+
+
+def evaluate_review(review, head_sha):
+    if not isinstance(review, dict):
+        return "failure", "Review missing from the Codex summary"
     sha = review.get("commit_sha")
     if not sha:
-        return "waiting for current commit"
+        return "pending", "Waiting for a review on this commit"
     if sha != head_sha:
-        return "on another commit"
+        return "pending", "Review covers another commit"
+    if review.get("has_unresolved_findings") is True:
+        return "failure", "Codex reported unresolved findings on this commit"
     status = review.get("status")
-    if status in ("queued", "running", "completed", "failed"):
-        return status
-    return "pending"
+    if status == "failed":
+        return "failure", "Codex reported that the review failed"
+    if status in ("queued", "running"):
+        return "pending", f"Codex review {status} on this commit"
+    if status != "completed":
+        return "pending", "Waiting for the review to complete on this commit"
+    if review.get("has_unresolved_findings") is False:
+        return "success", "Codex review passed on this commit"
+    return "pending", "Waiting for Codex to confirm the completed review is clean"
 
 
 def evaluate(comments, head_sha, reactions=()):
@@ -64,48 +79,40 @@ def evaluate(comments, head_sha, reactions=()):
         and MARKER in (comment.get("body") or "")
     ]
     if not summaries:
-        return "pending", "Waiting for the Codex review summary"
+        return same_result("pending", "Waiting for the Codex review summary")
     if len(summaries) != 1:
-        return "failure", "Multiple Codex review summaries"
+        return same_result("failure", "Multiple Codex review summaries")
     body = summaries[0]["body"]
     matches = SUMMARY.findall(body)
     if len(matches) != 1 or body.count(MARKER) != 1:
-        return "failure", "Invalid Codex review summary"
+        return same_result("failure", "Invalid Codex review summary")
     try:
         summary = json.loads(matches[0])
     except json.JSONDecodeError:
-        return "failure", "Invalid Codex review summary"
+        return same_result("failure", "Invalid Codex review summary")
 
-    reviews = [summary.get(kind) for kind in REVIEW_TYPES]
-    if not all(isinstance(review, dict) for review in reviews):
-        return "failure", "Incomplete Codex review summary"
-    code, security = reviews
-    current = [review for review in reviews if review.get("commit_sha") == head_sha]
-    if any(review.get("has_unresolved_findings") is True for review in current):
-        return "failure", "Codex reported unresolved findings on this commit"
-    if len(current) != len(REVIEW_TYPES) or any(
-        review.get("status") != "completed" for review in reviews
+    code_result = evaluate_review(summary.get("code_review"), head_sha)
+    security = summary.get("security_review")
+    security_result = evaluate_review(security, head_sha)
+    # A PR reaction attests to both reviews. Use it only with a completed
+    # clean code review and an explicit pair of null security finding fields.
+    if (
+        isinstance(security, dict)
+        and security.get("commit_sha") == head_sha
+        and security.get("status") == "completed"
+        and "has_unresolved_findings" in security
+        and security["has_unresolved_findings"] is None
+        and "has_any_findings" in security
+        and security["has_any_findings"] is None
     ):
-        return (
-            "pending",
-            f"Codex code review {review_progress(code, head_sha)}, "
-            f"security review {review_progress(security, head_sha)}",
-        )
-    if code.get("has_unresolved_findings") is False:
-        if security.get("has_unresolved_findings") is False:
-            return "success", "Codex code and security reviews passed on this commit"
-        # Codex can complete security review with null finding fields. Its
-        # documented +1 on the PR confirms both completed reviews were clean.
-        if (
-            "has_unresolved_findings" in security
-            and security["has_unresolved_findings"] is None
-            and "has_any_findings" in security
-            and security["has_any_findings"] is None
-        ):
+        if code_result[0] == "success":
             if has_fresh_attestation(reactions, summaries[0].get("updated_at")):
-                return "success", "Codex confirmed both completed reviews were clean"
-            return "pending", AWAITING_ATTESTATION
-    return "pending", "Waiting for clean code and security reviews on this commit"
+                security_result = ("success", "Codex confirmed the completed security review was clean")
+            else:
+                security_result = ("pending", AWAITING_ATTESTATION)
+        else:
+            security_result = ("pending", "Waiting for a clean code review and Codex approval")
+    return {CODE_CONTEXT: code_result, SECURITY_CONTEXT: security_result}
 
 
 def github_api(*args):
@@ -122,16 +129,17 @@ def pull_head(pull):
     return sha
 
 
-def review_status(repo, head):
+def review_statuses(repo, head):
     statuses = github_api(f"repos/{repo}/commits/{head}/status")
-    for status in statuses["statuses"]:
-        if status["context"] == STATUS_CONTEXT:
-            return status
-    return None
+    return {
+        status["context"]: (status["state"], status.get("description"))
+        for status in statuses["statuses"]
+        if status["context"] in STATUS_CONTEXTS
+    }
 
 
-def needs_refresh(status):
-    return status is None or status["state"] == "pending"
+def has_unsettled_review(statuses):
+    return any(context not in statuses or statuses[context][0] == "pending" for context in STATUS_CONTEXTS)
 
 
 def discover(repo):
@@ -142,7 +150,7 @@ def discover(repo):
     for page in pages:
         for pull in page:
             head = pull_head(pull)
-            if head is not None and needs_refresh(review_status(repo, head)):
+            if head is not None and has_unsettled_review(review_statuses(repo, head)):
                 waiting.append(pull["number"])
                 if len(waiting) == 256:
                     return waiting
@@ -156,23 +164,35 @@ def reconcile(repo, number, scheduled=False):
         return
 
     status_url = f"repos/{repo}/statuses/{head}"
-    if scheduled and not needs_refresh(review_status(repo, head)):
+    previous = review_statuses(repo, head) if scheduled else {}
+    if scheduled and not has_unsettled_review(previous):
         return
     run_url = f'{os.environ["GITHUB_SERVER_URL"]}/{repo}/actions/runs/{os.environ["GITHUB_RUN_ID"]}'
 
-    def publish(state, description):
-        github_api(
-            status_url,
-            "--method", "POST",
-            "-f", f"context={STATUS_CONTEXT}",
-            "-f", f"state={state}",
-            "-f", f"description={description}",
-            "-f", f"target_url={run_url}",
-        )
-
-    # Invalidate a previous result if fetching the current review summary fails.
-    if not scheduled:
-        publish("pending", "Checking current Codex reviews")
+    def publish_changes(results):
+        changes = {
+            context: result
+            for context, result in results.items()
+            if previous.get(context) != result
+        }
+        if not changes:
+            return True
+        if pull_head(github_api(pull_url)) != head:
+            return False
+        # The statuses are separate API writes. Withdraw any previous success
+        # before publishing a new one so auto-merge cannot see two stale greens.
+        for context in sorted(changes, key=lambda context: changes[context][0] == "success"):
+            state, description = changes[context]
+            github_api(
+                status_url,
+                "--method", "POST",
+                "-f", f"context={context}",
+                "-f", f"state={state}",
+                "-f", f"description={description}",
+                "-f", f"target_url={run_url}",
+            )
+        previous.update(changes)
+        return True
 
     def issue_items(kind):
         pages = github_api(
@@ -180,29 +200,34 @@ def reconcile(repo, number, scheduled=False):
         )
         return (item for page in pages for item in page)
 
-    state, description = evaluate(issue_items("comments"), head)
-    if description == AWAITING_ATTESTATION:
+    try:
+        results = evaluate(issue_items("comments"), head)
+        if not scheduled:
+            previous = review_statuses(repo, head)
+    except (subprocess.SubprocessError, ValueError):
+        if not scheduled:
+            publish_changes(same_result("pending", "Unable to refresh the Codex review summary"))
+        raise
+
+    # Publish code as soon as it is evaluated, even when the security check
+    # still needs its attestation. Skip unchanged statuses during later edits.
+    if not scheduled and not publish_changes(results):
+        return
+    if results[SECURITY_CONTEXT][1] == AWAITING_ATTESTATION:
         # The bot can add its reaction after the summary edit that triggered
         # this run. GitHub has no Actions event for reaction creation.
         for attempt in range(1 if scheduled else 7):
             if attempt:
                 time.sleep(5)
             reactions = list(issue_items("reactions"))
-            state, description = evaluate(issue_items("comments"), head, reactions)
-            if description != AWAITING_ATTESTATION:
+            results = evaluate(issue_items("comments"), head, reactions)
+            if results[SECURITY_CONTEXT][1] != AWAITING_ATTESTATION:
                 break
-    # Publish only if the inspected head is still current. Bot comments for a
-    # newer head trigger a separate evaluation.
     if scheduled:
-        previous = review_status(repo, head)
-        # Recover missed summary updates and late reactions while avoiding
-        # repeated writes for reviews that are still in the same state.
-        if not needs_refresh(previous) or (
-            previous is not None and state == "pending" and previous.get("description") == description
-        ):
+        previous = review_statuses(repo, head)
+        if not has_unsettled_review(previous):
             return
-    if pull_head(github_api(pull_url)) == head:
-        publish(state, description)
+    publish_changes(results)
 
 
 def main():
