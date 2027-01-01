@@ -253,6 +253,58 @@ fn wait_for_benchmark(
     }
 }
 
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+pub(crate) fn verified_qwen()
+-> Result<(std::fs::File, Vec<u8>, &'static str), Box<dyn std::error::Error>> {
+    use std::{fs::File, process::Stdio};
+    let invalid = |s: &str| io::Error::new(io::ErrorKind::InvalidData, s.to_string());
+    let model = find_model("qwen3-1.7b")?;
+    let digest = MODEL_LOCK
+        .lines()
+        .find_map(|line| {
+            let fields: Vec<_> = line.split_whitespace().collect();
+            match fields.as_slice() {
+                ["qwen3-1.7b", _, _, _, _, digest] => Some(*digest),
+                _ => None,
+            }
+        })
+        .ok_or_else(|| invalid("missing pinned Qwen3 manifest digest"))?;
+    let source = File::open(&model.path)?;
+    model.check_metadata(source.metadata()?)?;
+    let mut bytes = Vec::new();
+    bytes.try_reserve_exact(usize::try_from(model.expected_size)?)?;
+    io::copy(
+        &mut io::Read::take(&source, model.expected_size + 1),
+        &mut bytes,
+    )?;
+    if bytes.len() as u64 != model.expected_size {
+        return Err(invalid("opened file length differs from manifest").into());
+    }
+    let mut hash = Command::new("/usr/bin/shasum")
+        .args(["-a", "256"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()?;
+    let input = hash
+        .stdin
+        .take()
+        .ok_or_else(|| invalid("missing SHA-256 subprocess input"))?;
+    let write_result = (&input).write_all(&bytes);
+    drop(input);
+    let result = hash.wait_with_output()?;
+    write_result?;
+    if !result.status.success()
+        || std::str::from_utf8(&result.stdout)?
+            .split_whitespace()
+            .next()
+            != Some(digest)
+    {
+        return Err(invalid("decoded bytes do not match pinned SHA-256").into());
+    }
+
+    Ok((source, bytes, digest))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

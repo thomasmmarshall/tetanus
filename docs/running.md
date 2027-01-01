@@ -38,21 +38,36 @@ Keep that PATH setting in your shell configuration. Each launch asks Cargo to bu
 
 **Download size** · `scripts/models fetch` retrieves all six [baseline models](../experiments/baseline-models.lock), about 20.26 GB in total. The [Study 002 candidates](../experiments/002/candidates.lock) have a separate manifest.
 
-On macOS, install Rust and llama.cpp with Homebrew. From the repository root, run the following commands. Skip `cargo install` when using the development symlink.
+On macOS install the Apple command-line tools, Rust, pkg-config, llama.cpp and GGML. Native chat builds a vocabulary-only helper at startup. The tested versions are llama.cpp 1.2.0 and GGML 1.4.0. From the repository root, run the following commands. Skip `cargo install` when using the development symlink.
 
 ```sh
-brew install rust llama.cpp
+brew install rust pkgconf llama.cpp ggml
 scripts/models fetch
 cargo install --locked --path crates/tetanus-cli
 export TETANUS_MODELS_DIR="$(pwd)/models"
-tetanus
+tetanus chat
 ```
+
+Use `tetanus` without arguments for the engine picker. See the [fixed token replay examples](../experiments/engine/native-chat.md) for the noninteractive benchmark interface.
 
 Put Cargo's binary directory (usually `$HOME/.cargo/bin`) on your `PATH` if needed. Keep the absolute `TETANUS_MODELS_DIR` in your shell configuration to run chat from other directories. Chat, model listing and inspection, benchmarks and the download and verification scripts share this setting. Without the environment variable, chat looks in `models/` under the current directory.
 
-Use ↑/↓ and Enter to choose llama.cpp, then select a downloaded model. The custom Rust and Metal engine is under development. Terminal chat uses llama.cpp. Press Esc or q to exit either picker. Inside chat, use llama.cpp's `/exit` command. The launcher uses the model's chat template in offline mode with a 4,096-token context and dedicated reasoning mode disabled for direct replies. For pinned models of 8 GB or more, it asks before starting CPU-only chat with memory-mapped weights. The picker checks file sizes against the manifest. Run `scripts/models verify` to check the file hashes.
+On Apple Silicon, select **Tetanus · Qwen3 1.7B (Metal)** or run
+`tetanus chat` directly. The command verifies the pinned
+`qwen3-1.7b.gguf` file before inference. It uses the llama.cpp vocabulary
+helper for tokenization and token pieces. Rust and Metal run the model and
+select the highest raw score, breaking ties by lowest ID. The model stays
+loaded. Each line starts a turn with the prior conversation rendered into a
+fresh cache. Type `/reset` to clear history or `/exit` to quit. Replies
+stream until an end token, the reply limit (256 tokens by default) or the
+context limit (1,024 tokens). If the rendered history exceeds capacity, reset
+or start again with a larger `--context`. The maximum is 40,960 and larger
+caches require more memory. Input from a pipe omits interactive prompts.
+No chat history is saved to disk by Tetanus.
 
-Chat streams replies and highlights headings, lists, quotes, task boxes, emphasis, bold, strikethrough, inline code, Markdown links and table pipes. Fenced code gets lightweight keyword and string highlighting. Links are visual only. Tables retain their original spacing. A pending span or code line can wait until the newline or roughly 1 KiB. Formatting can stop at those boundaries. Markdown characters and code indentation stay available when you copy the reply. Set `NO_COLOR=1` for plain text or `TETANUS_CHAT_NATIVE=1` for llama.cpp's own terminal UI with advanced line editing and completion. The default chat display uses basic terminal input.
+For llama.cpp inference use ↑/↓ and Enter to choose llama.cpp, then select a downloaded model. Press Esc or q to exit either picker. Inside chat, use llama.cpp's `/exit` command. The launcher uses the model's chat template in offline mode with a 4,096-token context and dedicated reasoning mode disabled for direct replies. For pinned models of 8 GB or more, it asks before starting CPU-only chat with memory-mapped weights. The picker checks file sizes against the manifest. Run `scripts/models verify` to check the file hashes.
+
+The llama.cpp chat display streams replies and highlights headings, lists, quotes, task boxes, emphasis, bold, strikethrough, inline code, Markdown links and table pipes. Fenced code gets lightweight keyword and string highlighting. Links are visual only. Tables retain their original spacing. A pending span or code line can wait until the newline or roughly 1 KiB. Formatting can stop at those boundaries. Markdown characters and code indentation stay available when you copy the reply. Set `NO_COLOR=1` for plain text or `TETANUS_CHAT_NATIVE=1` for llama.cpp's own terminal UI with advanced line editing and completion. The default chat display uses basic terminal input.
 
 ## Hardware, benchmarks and evaluation
 

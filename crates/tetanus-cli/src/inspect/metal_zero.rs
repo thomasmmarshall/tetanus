@@ -27,7 +27,6 @@ use chunks::{SequencePlan, metal::SequencePipelines};
 #[cfg(test)]
 pub(in crate::inspect) mod all_layers;
 pub(in crate::inspect) mod layers;
-#[allow(dead_code)] // CLI wiring lands separately.
 pub(crate) mod session;
 #[cfg(test)]
 mod streamed;

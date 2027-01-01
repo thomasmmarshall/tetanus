@@ -143,12 +143,7 @@ fn quitting_the_picker_restores_terminal_modes() {
     );
     let deadline = Instant::now() + Duration::from_secs(15);
 
-    read_until(
-        &mut master,
-        b"Tetanus custom engine (TODO, unavailable)",
-        deadline,
-    )
-    .unwrap();
+    read_until(&mut master, b"Qwen3 1.7B (Metal)", deadline).unwrap();
     assert_eq!(terminal_mode(&slave).c_lflag & libc::ICANON, 0);
     master.write_all(b"q").unwrap();
     let output = read_until(&mut master, b"\x1b[?1049l", deadline).unwrap();

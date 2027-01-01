@@ -7,8 +7,9 @@ mod gpu;
 mod hardware;
 mod inference;
 mod inspect;
+mod native;
 
-const USAGE: &str = "usage: tetanus [doctor | hardware | models list | benchmark <model-id> | inspect <model-id> [--execution|--descriptor] | layout <model-id> [retained-width] | evaluate self-check|case|score|score-pair|tools]";
+const USAGE: &str = "usage: tetanus [doctor | chat [--context N] [--generate N] | replay --tokens IDS [options] | hardware | models list | benchmark <model-id> | inspect <model-id> [--execution|--descriptor] | layout <model-id> [retained-width] | evaluate self-check|case|score|score-pair|tools]";
 
 fn main() -> Result<(), String> {
     let args = std::env::args_os()
@@ -18,6 +19,7 @@ fn main() -> Result<(), String> {
     match args.as_slice() {
         #[cfg(unix)]
         [] => chat::run(),
+        [cmd, ..] if cmd == "chat" || cmd == "replay" => native::run(&args),
         [cmd] if cmd == "doctor" || cmd == "hardware" => {
             #[cfg(target_os = "macos")]
             return objc2::rc::autoreleasepool(|_| {

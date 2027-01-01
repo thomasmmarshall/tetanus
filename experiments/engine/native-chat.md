@@ -1,0 +1,47 @@
+# Native Qwen3 CLI smoke controls
+
+Hypothesis: the release CLI can retain conversation context across a
+follow-up, clear it on request and reproduce the [three calibration
+winners](../qwen3-reference/greedy-rollout.md) using decode or prefill.
+Use the pinned Qwen3 1.7B Q4_K_M on physical Apple Silicon with
+`cargo build --release --locked --bin tetanus`. Set `TETANUS_MODELS_DIR`
+to the verified local directory. No template is inserted by replay. Chat
+uses the model vocabulary and the non-thinking template. No random seed.
+
+The equivalent installed smoke on the test Mac invokes
+`/opt/homebrew/bin/tetanus` from `/private/tmp` instead of
+`target/release/tetanus`. Verify the development wrapper points to the
+reviewed checkout and prebuild the locked release first.
+
+The coordinator runs the following in order under one monitored correctness
+slot after review. Use a 60 s timeout per process, 180 s overall. Require
+normal baseline, one-second sampling with a two-second probe budget and
+maximum three-second gap. Keep one system swap baseline through teardown.
+Flag all increases and report rates. Stop at 1,073,741,824 bytes cumulative,
+critical pressure, warning sustained for three seconds, cancellation,
+missing telemetry, invalid output or any worker failure. Preserve local
+evidence and do not retry. The smoke is separate from timed comparisons.
+
+```sh
+printf 'My name is Mina. Say hello.\nWhat is my name?\n/reset\nWhat is 2 plus 3? Reply with just the number.\n/exit\n' |
+  target/release/tetanus chat --context 1024 --generate 48
+target/release/tetanus replay --tokens 0 --forced 74592,25 --generate 3 --warmup 0 --repeat 1 --context 1024
+target/release/tetanus replay --tokens 0,74592,25 --generate 1 --warmup 0 --repeat 1 --context 1024
+```
+
+Require successful exits and no terminal escapes. Check for Mina in the
+follow-up, then 5 without Mina after reset. Synthetic tests separately
+check that the third prompt receives empty history and that input after
+exit is ignored. Require one JSON line per replay with warmup false and
+winner arrays [74592,25,576] and [576] respectively.
+
+For a matched comparison use `--warmup 1 --repeat 1` per fresh process.
+The first line is the warmup. Both passes reset the cache before timing.
+Use exactly N−1 comma-separated `--forced` IDs for N draws. Omit the option
+to feed back computed winners. Replay always selects over all 151,936
+scores, including EOG. Each line contains `warmup`, `prefill_ns`,
+`decode_ns` and `tokens` (computed winners). Monotonic prefill time runs
+from prompt submission through first argmax. Decode time covers the
+remaining synchronized steps through last argmax, zero for a single draw.
+Verification, model loading, reset and JSON output are outside those
+intervals. Flush each line before starting another pass.

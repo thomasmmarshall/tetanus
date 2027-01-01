@@ -33,22 +33,29 @@ pub fn run() -> Result<(), String> {
     drop(terminal);
 
     match model? {
-        Some(model) => launch(&model),
+        Some(Choice::External(model)) => launch(&model),
+        Some(Choice::Native) => crate::native::run(&["chat".into()]),
         None => Ok(()),
     }
 }
 
-fn choose_model(fd: RawFd, output: &mut impl Write) -> Result<Option<ChatModel>, String> {
+enum Choice {
+    Native,
+    External(ChatModel),
+}
+fn choose_model(fd: RawFd, output: &mut impl Write) -> Result<Option<Choice>, String> {
     let picker_error = |error| format!("using picker: {error}");
     let engines = [
         ("llama.cpp", true),
-        ("Tetanus custom engine (TODO, unavailable)", false),
+        (
+            "Tetanus · Qwen3 1.7B (Metal)",
+            cfg!(all(target_os = "macos", target_arch = "aarch64")),
+        ),
     ];
-    if pick("Inference engine", &engines, fd, output)
-        .map_err(picker_error)?
-        .is_none()
-    {
-        return Ok(None);
+    match pick("Inference engine", &engines, fd, output).map_err(picker_error)? {
+        None => return Ok(None),
+        Some(1) => return Ok(Some(Choice::Native)),
+        _ => {}
     }
 
     let mut models = Vec::new();
@@ -92,7 +99,7 @@ fn choose_model(fd: RawFd, output: &mut impl Write) -> Result<Option<ChatModel>,
             return Ok(None);
         }
     }
-    Ok(Some(model))
+    Ok(Some(Choice::External(model)))
 }
 
 fn chat_command(model: &ChatModel) -> Command {
