@@ -87,6 +87,8 @@ Both runs passed on hosted `ubuntu-latest` runners. The single ordered compariso
 
 [Development pilot](../experiments/001/pilot.md) freezes the feasibility threshold and matched intact-model conditions before pruning.
 
+[Five intact profiles and data](../experiments/001/results.md) · 840 episodes on the M2. No model solved a full pair. Qwen3 4B missed the 16/20 guided inline threshold, so pause pruning and diagnose the response interface. System swap-outs rose on Qwen3 4B and Granite.
+
 ## 2027-01-01 · Streaming terminal Markdown
 
 **Smoke check design.** With build 13368 (7b923e60a) and manifest-verified Qwen3.5-0.8B, send two synthetic prompts through the picker, then use `/exit`. Use the same prompts in a plain-text control run. The pass conditions are visible output before the reply is complete, a second prompt, a clean exit, and ordinary Markdown characters and indentation surviving display. Synthetic unit cases independently check read boundaries, UTF-8, and terminal control characters. Stop at the first failed condition and diagnose the stream or model. This checks display behavior without timing inference or evaluating answer quality. [Prior work](prior-art.md#streaming-terminal-markdown--2027-01-01)
