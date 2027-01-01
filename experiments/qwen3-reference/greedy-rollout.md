@@ -86,3 +86,37 @@ TETANUS_MODELS_DIR="$model_directory" python3 -B experiments/qwen3-reference/gre
   --released --output-dir runs/greedy-rollout-01 \
   --receipt "$oracle_receipt" --receipt-sha256 "$frozen_digest"
 ```
+
+## Physical result · 2027-01-01
+
+The coordinator ran the registered command once at
+`09844a0777a79b79afce6dc6b9ff1126fab61cbc` on an 8 GB Apple M2 with
+macOS 27.3.1 (26C91). Both worker and supervisor exited 0. The
+[aggregate](greedy-rollout.json) records the pinned inputs, release build,
+phase counters and discrepancies for the five output matrices. No warmup
+or random seed was used.
+
+| Position | Input ID | Metal winner | F64 winner | Logit max absolute error | Logit RMS error |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 0 | 74592 | 74592 | 0.000557002 | 0.000119811 |
+| 1 | 74592 | 25 | 25 | 0.004212176 | 0.000700909 |
+| 2 | 25 | 576 | 576 | 0.005572794 | 0.000740884 |
+
+The worker fed its first two selections back into the same session. It
+stopped after selecting 576. Independent reconstruction from all three
+serialized F32 vocabulary rows matched the recorded choices and the
+frozen F64 prefix winners. This establishes two feedback steps on this
+calibration path. Numerical parity remains Unchecked.
+
+All eight host probes and nine phase snapshots reported 3,603,008
+swap-out pages of 16,384 bytes. The seventh host probe reported warning
+pressure and the terminal probe returned to normal. Phase pressure was
+at warning from upload through the final snapshot. No critical pressure
+was observed. The live monitor accepted the run. Its absolute deadline
+origin is unavailable for independent replay.
+
+Worker lifetime peak footprint was 2,399,914,192 bytes. Metal allocation
+was 1,104,723,968 bytes at upload and all three completions, 3,489,792
+after release and 524,288 after serialization. The last footprint sample
+after dropping the checkpoint was 1,362,249,288 bytes. These measurements
+cannot establish residency or when individual allocations were reclaimed.
