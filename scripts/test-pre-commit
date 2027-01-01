@@ -9,18 +9,26 @@ unset $(git rev-parse --local-env-vars)
 cd "$fixture"
 git init -q
 git config --local core.excludesFile /dev/null
-mkdir -p experiments/001 experiments/phase2b scripts
-set -- experiments/001/pilot.py experiments/001/report.py experiments/001/test_pilot.py \
-    experiments/phase2b/mask_plan.rs experiments/phase2b/protocol.md \
-    scripts/test-mask-doc scripts/test-pre-commit
-for input do
+set -- scripts/test-mask-doc scripts/test-pre-commit .github/workflows/codex-reviews.yml \
+    experiments/001/pilot.py experiments/001/report.py experiments/001/test_pilot.py \
+    experiments/phase2b/mask_plan.rs experiments/phase2b/protocol.md
+retired='scripts/retired check'
+for input in "$@" "$retired" \
+    .githooks/pre-commit .githooks/pre-push Cargo.lock Cargo.toml \
+    scripts/check-models scripts/codex_review_gate.py scripts/models scripts/test-download \
+    scripts/test-report scripts/test_codex_review_gate.py \
+    experiments/baseline-models.lock experiments/baseline/report.py \
+    experiments/baseline/throughput.svg experiments/qwen3-reference/logits.csv; do
+    mkdir -p "$(dirname "$input")"
     printf '# Fixture\n' > "$input"
 done
 printf '#!/bin/sh\nexit 0\n' > scripts/check
 chmod +x scripts/check scripts/test-mask-doc scripts/test-pre-commit
 printf '/scripts/generated.log\n' > .gitignore
+git add -- .
+git -c core.hooksPath=/dev/null -c user.name='Hook fixture' \
+    -c user.email=fixture@example.invalid -c commit.gpgsign=false commit -qm 'Seed hook fixture'
 touch scripts/generated.log unrelated.note
-git add -- "$@" scripts/check .gitignore
 
 export GIT_INDEX_FILE="$fixture/alternate-index"
 for input do
@@ -33,18 +41,32 @@ for input do
     fi
     grep -Fq 'Unstaged check inputs could mask errors' "$fixture/hook.log"
     git restore --worktree -- "$input"
+    printf '/%s\n' "$input" >> .gitignore
+    git add -- .gitignore
     git rm -q --cached -- "$input"
+    git check-ignore -q -- "$input"
     test -f "$input"
     if "$hook" > "$fixture/hook.log" 2>&1; then
-        echo "Pre-commit accepted a staged deletion of $input hidden by the working copy" >&2
+        echo "Pre-commit accepted a staged deletion of $input hidden by an ignore rule" >&2
         exit 1
     fi
-    case "$input" in
-        scripts/*) expected='Unstaged check inputs could mask errors' ;;
-        *) expected="Required check input is missing from the index: $input" ;;
-    esac
-    grep -Fq "$expected" "$fixture/hook.log"
+    grep -Fq "Required check input is missing from the index: $input" "$fixture/hook.log"
+    git restore --source=HEAD --worktree -- .gitignore
 done
+
+cp .git/index "$GIT_INDEX_FILE"
+printf '/%s\n' "$retired" >> .gitignore
+git add -- .gitignore
+git rm -q --cached -- "$retired"
+git check-ignore -q -- "$retired"
+if "$hook" > "$fixture/hook.log" 2>&1; then
+    echo 'Pre-commit accepted a staged scoped deletion with an ignored working copy' >&2
+    exit 1
+fi
+grep -Fq 'Unstaged check inputs could mask errors' "$fixture/hook.log"
+rm "$retired"
+"$hook"
+git restore --source=HEAD --worktree -- .gitignore "$retired"
 
 cp .git/index "$GIT_INDEX_FILE"
 mkdir -p crates/sample/src
