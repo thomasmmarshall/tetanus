@@ -319,7 +319,7 @@ The [serial packed prefill control](../experiments/engine/e05/serial-prefill.md)
 
 The [synthetic three-token block sequence](../experiments/engine/forward/block-sequence.md) applies the same checked operators to [0,42,42] with explicit absolute positions and full-capacity cache bindings. On the physical M2, all three split schedules matched the full three-token dispatch bit-for-bit across all 30 named spans. This checks partition equivalence on the synthetic fixture.
 
-The [optional F32 rotated K sequence tap](../experiments/engine/forward/block-sequence-key-tap.md) adds partition and same-source cache checks while preserving the original path. The physical test is queued.
+The [physical optional F32 rotated K screen](../experiments/engine/forward/block-sequence-key-tap.md#physical-trace-screen--2027-01-01) preserved all common output bytes with tracing enabled and matched every named span across the three split schedules. All 3,072 F16 key-cache values matched same-source rounding. The three F64 rotation diagnostics remain Unchecked.
 
 ### Qwen3 FP32 Metal RMSNorm
 
