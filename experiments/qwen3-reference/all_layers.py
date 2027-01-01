@@ -14,7 +14,8 @@ import layer_compare
 TEST = "inspect::joined_zero::pinned_all_layers"
 
 
-def capture(description, test, env_prefix, comparator, case, *, require_cpu):
+def capture(description, test, env_prefix, comparator, case, *, require_cpu,
+            build_timeout=None, worker_timeout=None):
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--released", action="store_true", required=True)
     parser.add_argument("--output-dir", required=True, type=Path)
@@ -38,13 +39,15 @@ def capture(description, test, env_prefix, comparator, case, *, require_cpu):
             paths.insert(0, args.cpu)
         archives = comparator.load_archives(*paths)
         output.mkdir(parents=True)
-        build, binary, digest = first_token.executable(output)
+        build, binary, digest = first_token.executable(output, timeout=build_timeout)
         command = [str(binary), "--exact", test, "--ignored"]
         provenance = {
             "model": archives.model, "hashes": archives.hashes,
             **case, "reference_precision": "f64",
             "metal_precision": comparator.PRECISION,
             "warmups": 0, "build_command": build, "command": command,
+            "build_timeout_seconds": build_timeout,
+            "worker_timeout_seconds": worker_timeout,
             "binary_sha256": digest, "host": platform.platform(),
             "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip(),
             "working_tree": subprocess.check_output(["git", "status", "--porcelain"], cwd=root, text=True),
@@ -52,7 +55,7 @@ def capture(description, test, env_prefix, comparator, case, *, require_cpu):
         (output / "provenance.json").write_text(json.dumps(provenance, indent=2) + "\n")
         metal = output / "metal.json"
         env = {**os.environ, f"{env_prefix}_RELEASE": "1", f"{env_prefix}_TRACE": str(metal)}
-        first_token.observed_run(command, output, env)
+        first_token.observed_run(command, output, env, timeout=worker_timeout)
         report = comparator.compare(archives, metal)
         (output / "comparison.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
         print("Captured pinned all-layer Metal output. Numerical parity remains Unchecked.")

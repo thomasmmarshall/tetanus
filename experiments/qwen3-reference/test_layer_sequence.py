@@ -58,6 +58,22 @@ class SequenceSupervisorTests(unittest.TestCase):
         self.worker.assert_not_called()
         self.assertFalse(self.output.exists())
 
+    def test_build_timeout_prevents_worker_and_comparison(self):
+        self.build.side_effect = first_token.ProcessStopped("build timed out", -9)
+        with self.assertRaises(SystemExit) as stopped:
+            layer_sequence.main()
+        self.assertEqual(stopped.exception.code, 1)
+        self.worker.assert_not_called()
+        self.compare.assert_not_called()
+
+    def test_worker_timeout_prevents_comparison(self):
+        self.worker.side_effect = first_token.ProcessStopped("worker timed out", -9)
+        with self.assertRaises(SystemExit) as stopped:
+            layer_sequence.main()
+        self.assertEqual(stopped.exception.code, 1)
+        self.compare.assert_not_called()
+        self.assertFalse((self.output / "comparison.json").exists())
+
     def test_partition_failure_prevents_report(self):
         self.compare.side_effect = ValueError("partition drift")
         with self.assertRaises(SystemExit):
@@ -72,6 +88,8 @@ class SequenceSupervisorTests(unittest.TestCase):
         command, output, env = self.worker.call_args.args
         self.assertEqual(command, ["worker", "--exact", "inspect::joined_zero::pinned_layer_sequence", "--ignored"])
         self.assertEqual(output, self.output)
+        self.build.assert_called_once_with(self.output, timeout=120)
+        self.assertEqual(self.worker.call_args.kwargs, {"timeout": 420})
         self.assertEqual(env["TETANUS_LAYER_SEQUENCE_RELEASE"], "1")
         metal = output / "metal.json"
         self.assertEqual(env["TETANUS_LAYER_SEQUENCE_TRACE"], str(metal))
@@ -82,6 +100,8 @@ class SequenceSupervisorTests(unittest.TestCase):
         self.assertEqual(provenance["positions"], [0, 1, 2])
         self.assertEqual(provenance["partitions"], ["3", "1+1+1", "1+2", "2+1"])
         self.assertNotIn("cpu_precision", provenance)
+        self.assertEqual(provenance["build_timeout_seconds"], 120)
+        self.assertEqual(provenance["worker_timeout_seconds"], 420)
         self.assertEqual(json.loads((output / "comparison.json").read_text()), self.compare.return_value)
 
 

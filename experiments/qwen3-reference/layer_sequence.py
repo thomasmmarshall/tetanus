@@ -13,7 +13,7 @@ def main():
         "partitions": ["3", "1+1+1", "1+2", "2+1"],
     }
     all_layers.capture(__doc__, TEST, "TETANUS_LAYER_SEQUENCE", layer_sequence_compare,
-                       case, require_cpu=False)
+                       case, require_cpu=False, build_timeout=120, worker_timeout=420)
 
 
 if __name__ == "__main__":
