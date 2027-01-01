@@ -87,6 +87,13 @@ fn rejects_invalid_dimensions_groups_prefix_and_index_overflow() {
     }
 }
 
+#[path = "support/attention_calibration.rs"]
+mod attention_calibration;
+
+#[cfg(target_os = "macos")]
+#[path = "support/metal_error.rs"]
+mod metal_error;
+
 #[cfg(target_os = "macos")]
 mod physical {
     use std::ptr;
@@ -95,7 +102,7 @@ mod physical {
     use objc2_metal::*;
     use tetanus_cli::metal_attention::{AttentionBuffers, BufferBinding, MetalAttention};
 
-    use super::*;
+    use super::{attention_calibration::*, *};
 
     #[link(name = "CoreGraphics", kind = "framework")]
     unsafe extern "C" {}
@@ -235,43 +242,6 @@ mod physical {
         }
     }
 
-    fn exact_half(value: f64) -> u16 {
-        match value {
-            -2.0 => 0xc000,
-            -1.0 => 0xbc00,
-            -0.5 => 0xb800,
-            -0.25 => 0xb400,
-            0.0 => 0,
-            0.25 => 0x3400,
-            0.5 => 0x3800,
-            1.0 => 0x3c00,
-            2.0 => 0x4000,
-            16.0 => 0x4c00,
-            _ => panic!("fixture value lacks a literal half encoding"),
-        }
-    }
-
-    fn input_fingerprint(shape: AttentionShape, q: &[f32], k: &[u16], v: &[u16]) -> u64 {
-        let shape_bytes = [
-            shape.query_tokens,
-            shape.kv_tokens,
-            shape.query_start,
-            shape.query_heads,
-            shape.kv_heads,
-            shape.head_dim,
-        ]
-        .into_iter()
-        .flat_map(u32::to_le_bytes);
-        let q_bytes = q.iter().flat_map(|value| value.to_le_bytes());
-        let kv_bytes = k.iter().chain(v).flat_map(|value| value.to_le_bytes());
-        shape_bytes
-            .chain(q_bytes)
-            .chain(kv_bytes)
-            .fold(0xcbf29ce484222325, |hash, byte| {
-                (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3)
-            })
-    }
-
     #[test]
     #[ignore = "requires an exclusive physical Metal slot"]
     fn exact_causal_and_chunked_screen() {
@@ -368,90 +338,36 @@ mod physical {
         }
     }
 
-    // Independent explicit matrix rows and two-pass normalization in f64.
-    fn reference(shape: AttentionShape, q: &[f32], keys: &[f64], values: &[f64]) -> Vec<f64> {
-        let dim = shape.head_dim as usize;
-        let q_heads = shape.query_heads as usize;
-        let kv_heads = shape.kv_heads as usize;
-        let mut output = Vec::with_capacity(q.len());
-        for (query, query_heads) in q.chunks_exact(q_heads * dim).enumerate() {
-            let visible = shape.query_start as usize + query + 1;
-            for (head, q) in query_heads.chunks_exact(dim).enumerate() {
-                let kv_head = head * kv_heads / q_heads;
-                let keys = keys.chunks_exact(kv_heads * dim).take(visible);
-                let scores: Vec<f64> = keys
-                    .map(|token| {
-                        q.iter()
-                            .zip(&token[kv_head * dim..][..dim])
-                            .map(|(&q, &k)| f64::from(q) * k)
-                            .sum::<f64>()
-                            / (dim as f64).sqrt()
-                    })
-                    .collect();
-                let max = scores.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-                let weights: Vec<_> = scores
-                    .into_iter()
-                    .map(|score| (score - max).exp())
-                    .collect();
-                let sum: f64 = weights.iter().sum();
-                for channel in 0..dim {
-                    output.push(
-                        weights
-                            .iter()
-                            .zip(values.chunks_exact(kv_heads * dim))
-                            .map(|(weight, token)| (weight / sum) * token[kv_head * dim + channel])
-                            .sum(),
-                    );
-                }
-            }
-        }
-        output
-    }
-
     #[test]
     #[ignore = "requires an exclusive physical Metal slot"]
     fn floating_point_calibration_screen() {
-        let gpu = Gpu::new();
-        let lut = [-2.0, -1.0, -0.5, -0.25, 0.0, 0.25, 0.5, 1.0, 2.0];
-        for dim in [1, 31, 32, 33, 128, 256] {
-            let shape = AttentionShape {
-                query_start: 125,
-                query_tokens: 4,
-                kv_heads: if dim == 31 { 4 } else { 2 },
-                head_dim: dim,
-                ..shape(129)
-            };
-            let plan = AttentionPlan::new(shape).unwrap();
-            let q: Vec<_> = (0..plan.query_bytes() / 4)
-                .map(|i| lut[(i * 5 + i / 7) % 9] as f32 * if i % 3 == 0 { 64.0 } else { 0.015625 })
-                .collect();
-            let key: Vec<_> = (0..plan.kv_bytes() / 2)
-                .map(|i| lut[(i * 7 + i / 5 + 1) % 9])
-                .collect();
-            let value: Vec<_> = (0..plan.kv_bytes() / 2)
-                .map(|i| lut[(i * 4 + i / 11 + 2) % 9])
-                .collect();
-            let k = key.iter().copied().map(exact_half).collect::<Vec<_>>();
-            let v = value.iter().copied().map(exact_half).collect::<Vec<_>>();
+        use super::metal_error::{Verdict, compare};
 
-            let expected = reference(shape, &q, &key, &value);
-            let actual = gpu.run(shape, &q, &k, &v);
-            let mut max_error = (0, 0.0);
-            let mut squared_error = 0.0;
-            for (i, (&actual, expected)) in actual.iter().zip(expected).enumerate() {
-                let error = (f64::from(actual) - expected).abs();
-                squared_error += error * error;
-                if error > max_error.1 {
-                    max_error = (i, error);
-                }
+        let gpu = Gpu::new();
+        for case in mixed_cases().chain(std::iter::once(near_zero_case())) {
+            let expected = case.reference();
+            if case.label == "near-zero" {
+                check_near_zero(&expected);
             }
+            let actual = gpu.run(case.shape, &case.q, &case.k, &case.v);
+            let stats = compare(&actual, &expected, None).expect("valid finite calibration output");
+            assert_eq!(stats.verdict, Verdict::Unchecked);
+            let worst = actual
+                .iter()
+                .zip(&expected)
+                .position(|(&actual, &expected)| {
+                    (f64::from(actual) - expected).abs() == stats.max_abs
+                })
+                .expect("maximum error has an index");
             println!(
-                "Unchecked {shape:?}, inputs {:016x}, count {}, max abs {} at {}, RMS {}",
-                input_fingerprint(shape, &q, &k, &v),
-                actual.len(),
-                max_error.1,
-                max_error.0,
-                (squared_error / actual.len() as f64).sqrt(),
+                "Unchecked {} {:?}, inputs {:016x}, count {}, max abs {} at {}, RMS {}",
+                case.label,
+                case.shape,
+                input_fingerprint(case.shape, &case.q, &case.k, &case.v),
+                stats.count,
+                stats.max_abs,
+                worst,
+                stats.rms,
             );
         }
     }
