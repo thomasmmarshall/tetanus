@@ -31,6 +31,29 @@ class PilotTests(unittest.TestCase):
         self.assertEqual(row["failure"], "schema")
         self.assertFalse(row["correct"])
 
+    def test_oversized_utf8_call_cannot_break_framing(self):
+        fake = Fake(("CALL scratch-set " + "£" * 2049, 50, "stop"),
+                    ("CALL ls", 3, "stop"), ("bad", 2, "stop"))
+        proc = SimpleNamespace(stdin=io.BytesIO(), stdout=io.BytesIO(b"ok 4\nD123"))
+        row = dict(id=1, world="a", arm="tools-minimal", tokens=0, calls=0,
+                   invoice=False, errors=0, repeats=0)
+        with patch("pilot.evaluate", return_value="correct=false schema_error=bad"):
+            pilot.episode(fake, row, "prompt", proc)
+        self.assertEqual(row["errors"], 1)
+        self.assertEqual(proc.stdin.getvalue(), b"ls\n")
+        self.assertEqual(fake.history[2][0][-1]["content"], "ok D123")
+
+    def test_scratch_cannot_impersonate_invoice(self):
+        for cmd, expected in [("scratch-get", False), ("cat D123", True)]:
+            fake = Fake(("CALL scratch-set Invoice note", 5, "stop"),
+                        ("CALL " + cmd, 5, "stop"), ("bad", 1, "stop"))
+            proc = SimpleNamespace(stdin=io.BytesIO(), stdout=io.BytesIO(b"ok 0\nok 12\nInvoice note"))
+            row = dict(id=1, world="a", arm="tools-minimal", tokens=0, calls=0,
+                       invoice=False, errors=0, repeats=0)
+            with patch("pilot.evaluate", return_value="correct=false schema_error=bad"):
+                pilot.episode(fake, row, "prompt", proc)
+            self.assertEqual(row["invoice"], expected)
+
     def test_trim_diagnostic_never_changes_primary(self):
         row = dict(tokens=0, arm="inline-minimal", id=1, world="a")
         with patch("pilot.evaluate", side_effect=["correct=false schema_error=bad", "correct=true"]):

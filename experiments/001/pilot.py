@@ -114,6 +114,8 @@ def evaluate(*args, answer=""):
 
 
 def command(proc, cmd):
+    if len(cmd.encode()) > 4096 + len("scratch-set "):
+        return "error command exceeds the byte limit"
     proc.stdin.write((cmd + "\n").encode())
     proc.stdin.flush()
     status, size = proc.stdout.readline().split()
@@ -162,7 +164,7 @@ def episode(engine: Backend, row, prompt, tool=None):
         row["repeats"] += int(cmd in seen)
         seen.add(cmd)
         result = command(tool, cmd)
-        row["invoice"] |= result.startswith("ok Invoice ")
+        row["invoice"] |= cmd.startswith("cat ") and result.startswith("ok Invoice ")
         row["errors"] += int(result.startswith("error "))
         messages.extend([dict(role="assistant", content=reply), dict(role="user", content=result)])
     row["failure"] = "length"
