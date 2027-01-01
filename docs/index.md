@@ -259,6 +259,10 @@ On the physical 8 GiB M2, the layerwise Rust reference matched an independent GG
 
 The [single-token supervisor](../experiments/qwen3-reference/all_layers.py) verifies archived CPU and F64 rows before requesting the [all-layer control](../experiments/qwen3-reference/joined-layers.md). It records swap and memory pressure around one worker invocation. Residuals at layers 0, 13 and 27, final normalization and full logits are diagnostics only. The 28-layer M2 capture and both archived controls ranked token 74592 first. Numerical parity remains Unchecked.
 
+## 2027-01-01 · Prospective three-token observation supervisor
+
+The [observation supervisor](../experiments/qwen3-reference/sequence_observation.py) monitors pressure and system swap from baseline through teardown, flags any increase and checks the phase log against the worker before comparing outputs. This implementation covers synthetic controls only. The historical zero-swap failure stands. No physical observation or acceptance result is recorded here.
+
 ## 2027-01-01 · Three-token all-layer supervisor
 
 The [Metal sequence supervisor](../experiments/qwen3-reference/layer_sequence.py) verifies the archived F64 calibration trace and receipt before dispatching one worker for `[0, 42, 42]`. The four schedules must agree within Metal. Comparisons against the three reference positions remain Unchecked. The [integrated worker protocol](../experiments/qwen3-reference/full-sequence.md) stopped before comparison after a 72.25 MiB increase in system swap-outs. The worker exited 0 and the supervisor exited 1.

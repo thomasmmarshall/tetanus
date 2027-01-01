@@ -59,6 +59,7 @@ set -- .github/workflows/codex-reviews.yml .githooks/pre-commit .githooks/pre-pu
     experiments/qwen3-reference/attention_replay.py experiments/qwen3-reference/test_attention_replay.py \
     experiments/qwen3-reference/all_layers.py experiments/qwen3-reference/test_all_layers.py \
     experiments/qwen3-reference/layer_sequence.py experiments/qwen3-reference/test_layer_sequence.py \
+    experiments/qwen3-reference/sequence_observation.py experiments/qwen3-reference/test_sequence_observation.py \
     experiments/qwen3-reference/run_gguf.py experiments/qwen3-reference/test_gguf_oracle.py \
     experiments/qwen3-reference/test_run_gguf.py
 # Required paths above are literal ASCII filenames. Git quotes unusual names

@@ -125,31 +125,37 @@ class ProcessStopped(OSError):
         self.returncode = returncode
 
 
-def launch(command, seconds, check_stop, **options):
+def launch(command, seconds, check_stop, *, poll_worker=None, **options):
     deadline = None if seconds is None else time.monotonic() + seconds
     check_stop()
     child = subprocess.Popen(command, start_new_session=True, **options)
     try:
         while True:
             check_stop()
-            remaining = 0.25 if deadline is None else deadline - time.monotonic()
+            if poll_worker is not None:
+                poll_worker(child.pid)
+                check_stop()
+            interval = 0.1 if poll_worker is not None else 0.25
+            remaining = interval if deadline is None else deadline - time.monotonic()
             if remaining <= 0:
                 raise subprocess.TimeoutExpired(command, seconds)
             try:
-                status = child.wait(timeout=min(remaining, 0.25))
+                status = child.wait(timeout=min(remaining, interval))
             except subprocess.TimeoutExpired:
                 continue
             check_stop()
             if status != 0:
                 raise subprocess.CalledProcessError(status, command)
             return status
-    except (OSError, subprocess.SubprocessError, KeyboardInterrupt) as error:
+    except BaseException as error:
+        # A probe may raise outside the subprocess exception hierarchy.
+        # Always terminate the session and reap the leader before teardown.
         try:
             os.killpg(child.pid, signal.SIGKILL)
         except ProcessLookupError:
             pass
         status = child.wait()
-        if isinstance(error, subprocess.CalledProcessError):
+        if isinstance(error, (subprocess.CalledProcessError, SystemExit, GeneratorExit)):
             raise
         raise ProcessStopped(error, status) from error
 
