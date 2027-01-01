@@ -4,6 +4,9 @@ mod first_token;
 mod first_token_slice;
 #[cfg(all(test, target_os = "macos", target_arch = "aarch64"))]
 mod metal_zero;
+#[cfg(all(test, target_os = "macos"))]
+#[allow(dead_code)] // The phase writer will consume this module.
+mod phase_probe;
 
 mod execution;
 mod layout;

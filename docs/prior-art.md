@@ -689,3 +689,23 @@ For arena integrity, searched `KV cache immutable prefix testing chunked prefill
 ## Sequence retention scenarios · 2027-01-01
 
 Searched `Apple Metal shared resources residency autorelease Metal buffer GitHub llama.cpp memory memory footprint arxiv unified memory` and `site:x.com Apple Metal unified memory autorelease buffers residency llama.cpp`. Apple's [Metal sample](https://github.com/apple/game-porting-toolkit/blob/main/samples/StartingAGamePortWithMetal/08%20-%20MetalRendering/README.md) distinguishes resource residency from resource use. [llama.cpp issue #30556](https://github.com/ggml-org/llama.cpp/issues/30556) discusses discrepancies between freed allocations and reported footprint in another implementation. Here we vary retained bundles analytically and leave actual residency unobserved. The indexed X search did not surface a directly comparable result, and native search was unavailable. Novelty remains open.
+
+## E10 phase host counters · 2027-01-01
+
+Searched `Apple proc_pid_rusage rusage_info_v4 ri_lifetime_max_phys_footprint
+HOST_VM_INFO64 swapouts`, `kern.memorystatus_vm_pressure_level 1 2 4 XNU`,
+`site:github.com psutil macOS proc_pid_rusage phys footprint vm_statistics64
+swapouts`, `site:arxiv.org apple silicon unified memory macOS LLM inference
+memory pressure swapouts` and `site:x.com macOS proc_pid_rusage memory
+footprint swapouts`. [gopsutil](https://github.com/shirou/gopsutil/blob/master/process/process_darwin.go)
+reads both footprint fields from one V4 result.
+[XNU](https://github.com/apple-oss-distributions/xnu/blob/main/osfmk/kern/host.c)
+exposes revisioned VM counters, and
+[psutil's changelog](https://github.com/giampaolo/psutil/blob/master/docs/changelog.rst)
+documents the distinction between swapouts and general pageouts.
+[Anubis issue 29](https://github.com/uncSoft/anubis-oss/issues/29) discusses
+the footprint ledger's exclusion of clean mapped model pages. This probe
+combines the same-process footprint pair with separately read host pressure
+and cumulative swap pages for phase logging. No directly matching paper or
+indexed X discussion surfaced. Native X search was unavailable. Novelty
+remains open.
