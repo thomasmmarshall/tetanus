@@ -35,3 +35,35 @@ The command creates a new run directory and rejects an existing one. Building th
 shim and validating the frozen export precede the 180-second inventory. Report
 the full roster's measured lengths before proposing any change to context or
 study controls. An arithmetic fit does not establish physical memory fit.
+
+## 2027-01-01 physical vocabulary inventory
+
+The admitted `vocabulary-inventory-v1` ran once at
+`c86e6dbd7edc6de04d027d6699bd2b3fef04d525` on Mac14,2, Apple M2, 8 GiB RAM,
+macOS 27.3.1 (26C91). The registration SHA-256 was
+`6803b4e1ca74607c94211beb37ae53b5a657265c6d2ea1b1b702568436826b90`.
+The shim SHA-256 was
+`38742f672b3966f9d94312c296f108a6c89e599c5cf91b205902a9414801ce9c`.
+The shim build used Apple clang 21.0.0 (clang-2100.3.34.2), llama.cpp 1.2.0
+and GGML 1.4.0 with `-std=c11 -O2 -Wall -Wextra -Werror -dynamiclib`.
+Both checkpoints and revisions are pinned in [candidates.lock](candidates.lock).
+
+| Arm | Cells | Max prompt | Full reserve | Max required | Above 1024 | Above 1536 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Instruct | 108 | 201 | 16 | 217 | 0 | 0 |
+| Thinking-128 | 108 | 203 | 145 | 348 | 0 | 0 |
+| Thinking-512 | 108 | 203 | 529 | 732 | 0 | 0 |
+
+The [aggregate prompt-length histogram](prompt-lengths.json) counts lengths
+by arm across the 324 cells. Its canonical SHA-256 is
+`2181d0a0222c1ed496828cc4e5639020878ca00f21b8bbde8e40aa6d1d117278`.
+Recomputing counts from the local event stream matched the artifact.
+The supervised inventory window lasted 7,087,155,334 ns. All eight boundary
+samples recorded normal pressure and 3,586,336 cumulative swap-out pages
+at 16,384 bytes per page, for zero swap-out growth.
+
+Both candidate capacities cover the measured token requirements. The
+vocabulary-only run exercised no context allocation or forward pass and
+establishes no physical memory fit, throughput or generation readiness.
+No approval or generation receipt was produced. Per-cell events and
+native diagnostics remain local.

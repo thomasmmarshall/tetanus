@@ -416,7 +416,7 @@ The [preflight protocol](../experiments/002/preflight/protocol.md) checks both f
 
 ## 2027-01-01 · Study 002 development token inventory
 
-The [vocabulary-only inventory](../experiments/002/inventory.md) checks exact native rendered lengths across the complete 324-cell development roster. Its 1024 and 1536 capacity comparisons include each arm’s full generation reserve. Synthetic checks pass. Native lengths are pending. [Prior work](prior-art.md#exact-development-token-inventory--2027-01-01)
+The [vocabulary-only inventory](../experiments/002/inventory.md) checks exact native rendered lengths across the complete 324-cell development roster. Its 1024 and 1536 capacity comparisons include each arm’s full generation reserve. All 324 native token plans fit both capacities arithmetically, with a maximum requirement of 732 tokens. The vocabulary-only run had zero swap-out growth. Physical context fit is untested. [Prior work](prior-art.md#exact-development-token-inventory--2027-01-01)
 
 ## 2027-01-01 · Study 002 output reservation
 
