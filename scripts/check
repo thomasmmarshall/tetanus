@@ -11,3 +11,4 @@ scripts/test-download
 cargo fmt --all -- --check
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace --all-targets
+python3 experiments/baseline/report.py | diff -u experiments/baseline/throughput.svg -

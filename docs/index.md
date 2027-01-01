@@ -45,3 +45,9 @@ The [download manifest](../experiments/baseline-models.lock) fixes three Q4_K_M 
 [Inference protocol](../experiments/baseline/protocol.md) fixes llama-bench arguments and how to handle incomplete or CPU-only runs. The CLI reads model IDs and exact sizes from the manifest.
 
 [Study 001 development fixtures](../experiments/001/development.md) exercise 18 policy flips and two missing-receipt pairs. The CLI provides isolated records, scratch and exact scoring. No model answers have been scored.
+
+### First physical runs · 2027-01-01
+
+[Hardware measurements](../experiments/000/results.md) show 84.51 GB/s logical matrix throughput on the GPU for 256 MiB. The file-read comparison did not isolate SSD traffic. [Warm inference measurements](../experiments/baseline/results.md) show full layer offload on all three models. System swap-outs rose during 4B execution. Start with 1.7B for harness integration, then retain the 4B parent for the planned quality study with memory monitoring. Speed alone cannot select the best model.
+
+![Warm prompt and decode throughput](../experiments/baseline/throughput.svg)
