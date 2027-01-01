@@ -1,20 +1,25 @@
 use std::fs;
 use std::io::{self, Write};
+use std::path::Path;
 use std::process::Command;
 
 const USAGE: &str = "usage: tetanus models list | tetanus benchmark <model-id>";
 
 const MODEL_LOCK: &str = include_str!("../../../experiments/baseline-models.lock");
 
-struct Model {
-    id: &'static str,
+pub(super) struct Model {
+    pub(super) id: &'static str,
     path: String,
-    expected_size: u64,
+    pub(super) expected_size: u64,
 }
 
 impl Model {
     fn check_file(&self) -> Result<(), String> {
-        let metadata = fs::metadata(&self.path).map_err(|error| match error.kind() {
+        self.check_path(Path::new(&self.path))
+    }
+
+    pub(super) fn check_path(&self, path: &Path) -> Result<(), String> {
+        let metadata = fs::metadata(path).map_err(|error| match error.kind() {
             io::ErrorKind::NotFound => "missing".into(),
             _ => error.to_string(),
         })?;
@@ -32,7 +37,7 @@ impl Model {
     }
 }
 
-fn locked_models() -> impl Iterator<Item = Result<Model, String>> {
+pub(super) fn locked_models() -> impl Iterator<Item = Result<Model, String>> {
     MODEL_LOCK.lines().enumerate().map(|(index, line)| {
         let invalid_row = || format!("invalid baseline-models.lock row {}", index + 1);
         let mut fields = line.split_whitespace();

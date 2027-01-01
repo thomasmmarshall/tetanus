@@ -1,3 +1,5 @@
+#[cfg(unix)]
+mod chat;
 mod evaluation;
 #[cfg(target_os = "macos")]
 mod gpu;
@@ -5,7 +7,7 @@ mod gpu;
 mod hardware;
 mod inference;
 
-const USAGE: &str = "usage: tetanus doctor | hardware | models list | benchmark <model-id> | evaluate self-check|case|score|score-pair|tools";
+const USAGE: &str = "usage: tetanus [doctor | hardware | models list | benchmark <model-id> | evaluate self-check|case|score|score-pair|tools]";
 
 fn main() -> Result<(), String> {
     let args = std::env::args_os()
@@ -13,6 +15,8 @@ fn main() -> Result<(), String> {
         .map(|arg| arg.into_string().map_err(|_| USAGE))
         .collect::<Result<Vec<_>, _>>()?;
     match args.as_slice() {
+        #[cfg(unix)]
+        [] => chat::run(),
         [cmd] if cmd == "doctor" || cmd == "hardware" => {
             #[cfg(target_os = "macos")]
             return objc2::rc::autoreleasepool(|_| {

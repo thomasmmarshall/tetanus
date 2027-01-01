@@ -33,6 +33,22 @@ The doctor command compiles Metal source at runtime and checks four GPU results 
 
 Pre-commit checks staged whitespace, rejects unstaged build changes, runs the CI checks, and runs the GPU check for build changes on macOS. CI checks tracked file paths, formatting, Clippy and locked tests on Linux and macOS. Hosted machines do not provide performance evidence. The path guard cannot detect secrets embedded in ordinary source files. Review staged content before pushing.
 
+## Terminal chat
+
+On macOS, install Rust and llama.cpp with Homebrew. From the repository root, run:
+
+```sh
+brew install rust llama.cpp
+scripts/models fetch
+cargo install --locked --path crates/tetanus-cli
+export TETANUS_MODELS_DIR="$(pwd)/models"
+tetanus
+```
+
+Put Cargo's binary directory (usually `$HOME/.cargo/bin`) on your `PATH` if needed. Keep the absolute `TETANUS_MODELS_DIR` in your shell configuration to run chat from other directories. Without it, chat looks in `models/` under the current directory.
+
+Use ↑/↓ and Enter to choose llama.cpp, then select a downloaded model. The custom Tetanus engine is planned. Press Esc or q to exit either picker. Inside chat, use llama.cpp's `/exit` command. The launcher uses the model's chat template in offline mode with a 4,096-token context and dedicated reasoning mode disabled for direct replies. For pinned models of 8 GB or more, it asks before starting CPU-only chat with memory-mapped weights. The picker checks file sizes against the manifest. Run `scripts/models verify` to check the file hashes.
+
 ## Phase 1 commands
 
 From the repository root, use the release profile for timing. Run the hardware and inference measurements sequentially on AC power with other compute workloads idle.
