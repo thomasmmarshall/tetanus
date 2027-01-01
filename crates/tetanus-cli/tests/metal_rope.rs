@@ -171,6 +171,32 @@ fn reference_half_rounding_covers_ties_and_sentinel() {
     assert!(from_half(HALF_SENTINEL).is_nan());
 }
 
+fn key_cache_matches_trace(trace: &[f32], cache: &[u16]) -> bool {
+    trace.len() == cache.len()
+        && trace.iter().zip(cache).all(|(&trace, &stored)| {
+            let x = f64::from(trace);
+            let stored = from_half(stored);
+            x.is_finite()
+                && x.abs() <= from_half(0x7bff)
+                && stored.is_finite()
+                && from_half(round_half(x)) == stored
+        })
+}
+
+#[test]
+fn rotated_key_trace_checks_rounding_without_requiring_a_zero_sign() {
+    let trace = [1.0 + 2_f32.powi(-11), -0.0, -1.5];
+    assert!(key_cache_matches_trace(&trace, &[0x3c00, 0, 0xbe00]));
+    assert!(key_cache_matches_trace(&trace, &[0x3c00, 0x8000, 0xbe00]));
+    assert!(!key_cache_matches_trace(&trace, &[0x3c01, 0, 0xbe00]));
+    assert!(!key_cache_matches_trace(
+        &trace,
+        &[0x3c00, 0, HALF_SENTINEL]
+    ));
+    assert!(!key_cache_matches_trace(&trace[..2], &[0x3c00]));
+    assert!(!key_cache_matches_trace(&[f32::NAN], &[0x3c00]));
+}
+
 #[cfg(target_os = "macos")]
 #[path = "support/metal_error.rs"]
 mod metal_error;
@@ -183,7 +209,7 @@ mod physical {
     use objc2_metal::*;
     use tetanus_cli::{
         metal_attention::BufferBinding,
-        metal_rope::{MetalRope, RopeBuffers},
+        metal_rope::{MetalRope, MetalRopeKeyTap, RopeBuffers},
     };
 
     use super::{
@@ -254,6 +280,17 @@ mod physical {
             key: &Buffer,
             value: &Buffer,
         ) -> Vec<f32> {
+            self.invoke_inner(plan, input, key, value, None)
+        }
+
+        fn invoke_inner(
+            &self,
+            plan: RopePlan,
+            input: &Projections,
+            key: &Buffer,
+            value: &Buffer,
+            tap: Option<(&MetalRopeKeyTap, &Buffer)>,
+        ) -> Vec<f32> {
             let q_norm = self.write_input(&input.q);
             let k_norm = self.write_input(&input.k);
             let v = self.write_input(&input.v);
@@ -276,25 +313,56 @@ mod physical {
             // completion. Earlier calls are complete. Invalid same-object
             // overlaps and undersized allocations must be rejected up front.
             unsafe {
-                assert_eq!(
+                if let Some((traced, output)) = tap {
+                    let short = self.buffer(plan.kv_input_bytes() - 4);
+                    let buffers = || make_bindings(&q_rope, value);
+                    for (invalid, expected) in [
+                        (
+                            binding(&short),
+                            "Qwen3 RoPE buffer binding is out of bounds",
+                        ),
+                        (
+                            binding(&k_norm),
+                            "Qwen3 RoPE output overlaps another binding",
+                        ),
+                        (binding(key), "Qwen3 RoPE output overlaps another binding"),
+                        (
+                            BufferBinding {
+                                buffer: output,
+                                byte_offset: OFFSET + 2,
+                            },
+                            "unaligned Qwen3 RoPE buffer offset",
+                        ),
+                    ] {
+                        assert_eq!(
+                            traced.encode(&encoder, plan, buffers(), invalid),
+                            Err(expected)
+                        );
+                    }
+                    traced
+                        .encode(&encoder, plan, buffers(), binding(output))
+                        .unwrap();
+                } else {
+                    assert_eq!(
+                        self.rope
+                            .encode(&encoder, plan, make_bindings(&q_norm, value)),
+                        Err("Qwen3 RoPE output overlaps another binding")
+                    );
+                    assert_eq!(
+                        self.rope
+                            .encode(&encoder, plan, make_bindings(&q_rope, key)),
+                        Err("Qwen3 RoPE output overlaps another binding")
+                    );
+                    let short = self.buffer(plan.cache_bytes() - 2);
+                    assert_eq!(
+                        self.rope
+                            .encode(&encoder, plan, make_bindings(&q_rope, &short)),
+                        Err("Qwen3 RoPE buffer binding is out of bounds")
+                    );
                     self.rope
-                        .encode(&encoder, plan, make_bindings(&q_norm, value)),
-                    Err("Qwen3 RoPE output overlaps another binding")
-                );
-                assert_eq!(
-                    self.rope
-                        .encode(&encoder, plan, make_bindings(&q_rope, key)),
-                    Err("Qwen3 RoPE output overlaps another binding")
-                );
-                let short = self.buffer(plan.cache_bytes() - 2);
-                assert_eq!(
-                    self.rope
-                        .encode(&encoder, plan, make_bindings(&q_rope, &short)),
-                    Err("Qwen3 RoPE buffer binding is out of bounds")
-                );
-                self.rope
-                    .encode(&encoder, plan, make_bindings(&q_rope, value))
-                    .unwrap();
+                        .encode(&encoder, plan, make_bindings(&q_rope, value))
+                        .unwrap();
+                }
             }
             encoder.endEncoding();
             command.commit();
@@ -431,5 +499,92 @@ mod physical {
             &k_decoded,
             &k_after_round,
         );
+    }
+
+    #[test]
+    #[ignore = "requires an exclusive physical Metal slot"]
+    fn qwen3_key_tap_matches_cache_and_preserves_untapped_results() {
+        let gpu = Gpu::new();
+        let traced = MetalRopeKeyTap::new(&gpu.device).unwrap();
+        let whole = fixture(&[0, 42, 42]);
+        let full = RopePlan::new(3, 0, CAPACITY).unwrap();
+        let key = gpu.buffer(full.cache_bytes());
+        let value = gpu.buffer(full.cache_bytes());
+        let expected_q = gpu.invoke(full, &whole, &key, &value);
+
+        let key_with_tap = gpu.buffer(full.cache_bytes());
+        let value_with_tap = gpu.buffer(full.cache_bytes());
+        let tap = gpu.buffer(full.kv_input_bytes() + size_of::<f32>());
+        let actual_q = gpu.invoke_inner(
+            full,
+            &whole,
+            &key_with_tap,
+            &value_with_tap,
+            Some((&traced, &tap)),
+        );
+        // SAFETY: All commands accessing these shared outputs completed.
+        let (tapped_k, cached_k, cached_v, key_no_tap, value_no_tap) = unsafe {
+            (
+                read_buffer::<f32>(&tap),
+                read_buffer::<u16>(&key_with_tap),
+                read_buffer::<u16>(&value_with_tap),
+                read_buffer::<u16>(&key),
+                read_buffer::<u16>(&value),
+            )
+        };
+        assert!(
+            actual_q
+                .iter()
+                .map(|x| x.to_bits())
+                .eq(expected_q.iter().map(|x| x.to_bits()))
+        );
+        assert_eq!(cached_k, key_no_tap);
+        assert_eq!(cached_v, value_no_tap);
+        assert_eq!(tapped_k[3 * KV_ROW].to_bits(), u32::MAX);
+        assert_eq!(tapped_k[..KV_ROW], whole.k[..KV_ROW]);
+        assert!(key_cache_matches_trace(
+            &tapped_k[..3 * KV_ROW],
+            &cached_k[..3 * KV_ROW]
+        ));
+        assert_ne!(
+            tapped_k[KV_ROW..2 * KV_ROW],
+            tapped_k[2 * KV_ROW..3 * KV_ROW]
+        );
+
+        let suffix = fixture(&[42, 42]);
+        let suffix_plan = RopePlan::new(2, 1, CAPACITY).unwrap();
+        let tap_suffix = gpu.buffer(suffix_plan.kv_input_bytes() + size_of::<f32>());
+        let q_suffix = gpu.invoke_inner(
+            suffix_plan,
+            &suffix,
+            &key_with_tap,
+            &value_with_tap,
+            Some((&traced, &tap_suffix)),
+        );
+        // SAFETY: The suffix command has finished writing both shared outputs.
+        let (compact, after) = unsafe {
+            (
+                read_buffer::<f32>(&tap_suffix),
+                read_buffer::<u16>(&key_with_tap),
+            )
+        };
+        assert!(
+            q_suffix
+                .iter()
+                .map(|x| x.to_bits())
+                .eq(expected_q[Q_ROW..].iter().map(|x| x.to_bits()))
+        );
+        assert_eq!(after, cached_k);
+        assert_eq!(compact[2 * KV_ROW].to_bits(), u32::MAX);
+        assert!(
+            compact[..2 * KV_ROW]
+                .iter()
+                .map(|x| x.to_bits())
+                .eq(tapped_k[KV_ROW..3 * KV_ROW].iter().map(|x| x.to_bits()))
+        );
+        assert!(key_cache_matches_trace(
+            &compact[..2 * KV_ROW],
+            &after[KV_ROW..3 * KV_ROW]
+        ));
     }
 }

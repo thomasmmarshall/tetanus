@@ -8,7 +8,7 @@ For absolute position $p$, pair channel $i$ with $i+64$ and use angle $p\theta^{
 
 Each buffer is dense token/head/channel order. The F32 inputs `q_norm`, `k_norm` and projected V, and the F32 output `q_rope`, describe only the chunk. The F16 key and value bindings start at position zero and span their entire declared capacity. Cache writes target only the absolute chunk positions. Offsets are four-byte aligned. The encoder validates binding bounds and disjoint output spans, including within a shared Metal arena. The runtime allocates distinct staging ranges and owns submission, hazards, cache validity and publication of committed depth. No dispatch allocates or grows cache storage.
 
-The kernel uses one thread per rotary pair across the Q and KV heads. Metal language 2.4 is pinned and fast math is disabled. Source-level scratch is limited to thread-local temporary values and fixed copied parameters. The dispatch exposes no F32 `k_rope` buffer before F16 rounding. In traces, use `k_cache_f16` for the stored values and distinguish error versus the unrounded F64 `k_rope` oracle from error versus its independently F16-rounded output.
+The kernel uses one thread per rotary pair across the Q and KV heads. Metal language 2.4 is pinned and fast math is disabled. Source-level scratch is limited to thread-local temporary values and fixed copied parameters. The ordinary dispatch exposes no F32 `k_rope` buffer before F16 rounding. The opt-in `MetalRopeKeyTap` pipeline writes a separate compact F32 `k_rope` view from the same rotated values used for the F16 cache stores. In traces, use `k_cache_f16` for the stored values and distinguish error versus the unrounded F64 `k_rope` oracle from error versus its independently F16-rounded output.
 
 ## Synthetic controls
 
@@ -29,3 +29,12 @@ The exclusive physical M2 screen passed on `45fd92edf0173f9babb498c41f152007c638
 | `k_cache_f16` versus independently rounded F16 | 3,072 | 0 | 0 | 0 | Unchecked |
 
 Indices are zero-based in token/head/channel order. The stored-precision K comparison had zero error on this fixture. The unrounded comparison includes F16 storage rounding. Model integration and numerical acceptance remain open. The screen did not collect inference or performance measurements.
+
+
+## Optional F32 key trace
+
+The tap covers exactly the current chunk in token/head/channel order with `plan.kv_input_bytes()` bytes. Its four-byte-aligned span must be disjoint from all other bindings. It starts at the tap binding offset, while the cache store still addresses the absolute token within the full capacity. Constructing the ordinary RoPE encoder does not allocate a tap or load its pipeline state. The tapped and untapped kernels share compile-time-specialized code.
+
+The dedicated synthetic screen covers position zero and absolute positions 1 and 2 in `[0,42,42]`. Require the untapped and tapped Q and cache output bytes to agree, confirm the compact suffix and guards, and check that the actual F32 tap rounds to the stored F16 K at every written channel. Signed zeros are numerically equal in the K rounding check. Reject overlap, misalignment, truncation, a nonfinite tap or a mismatched conversion. The independent numerical reference remains separate from this same-source cache check.
+
+Host controls run via `cargo test --locked -p tetanus-cli --test metal_rope`. The separate physical command, pending a coordinator grant, is `cargo test --locked -p tetanus-cli --test metal_rope -- physical::qwen3_key_tap_matches_cache_and_preserves_untapped_results --exact --ignored --nocapture`. No numerical acceptance thresholds are introduced.
