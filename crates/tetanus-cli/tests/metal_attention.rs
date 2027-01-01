@@ -317,18 +317,6 @@ mod physical {
             );
             let whole = gpu.run(shape, &q, &k, &v);
             assert_eq!(whole, expected);
-            for (chunk, rows) in q.chunks(128 * q_stride).enumerate() {
-                let start = chunk * 128;
-                let chunk_shape = AttentionShape {
-                    query_tokens: (rows.len() / q_stride) as u32,
-                    query_start: start as u32,
-                    ..shape
-                };
-                assert_eq!(
-                    gpu.run(chunk_shape, rows, &k, &v),
-                    whole[start * q_stride..start * q_stride + rows.len()]
-                );
-            }
 
             if tokens > 1 {
                 let split = (tokens as usize / 2).min(128);
@@ -339,9 +327,14 @@ mod physical {
                     input_fingerprint(shape, &q, &k, &v)
                 );
                 let future_changed = gpu.run(shape, &q, &k, &v);
-                assert_eq!(
-                    whole[..split * q_stride],
-                    future_changed[..split * q_stride]
+                assert!(
+                    whole[..split * q_stride]
+                        .iter()
+                        .map(|value| value.to_bits())
+                        .eq(future_changed[..split * q_stride]
+                            .iter()
+                            .map(|value| value.to_bits())),
+                    "future K/V affected outputs before token {split} for length {tokens}"
                 );
                 assert!(
                     future_changed[split * q_stride..]
@@ -349,6 +342,28 @@ mod physical {
                         .zip(&whole[split * q_stride..])
                         .all(|(a, b)| a > b)
                 );
+
+                // Use the position-sensitive KV fixture here. Constant values
+                // would give the same result for an incorrectly shortened prefix.
+                for (chunk, rows) in q.chunks(128 * q_stride).enumerate() {
+                    let start = chunk * 128;
+                    let offset = start * q_stride;
+                    let chunk_shape = AttentionShape {
+                        query_tokens: (rows.len() / q_stride) as u32,
+                        query_start: start as u32,
+                        ..shape
+                    };
+                    let chunk_output = gpu.run(chunk_shape, rows, &k, &v);
+                    assert!(
+                        chunk_output
+                            .iter()
+                            .map(|value| value.to_bits())
+                            .eq(future_changed[offset..offset + rows.len()]
+                                .iter()
+                                .map(|value| value.to_bits())),
+                        "chunk at token {start} differs from the whole prompt of length {tokens}"
+                    );
+                }
             }
         }
     }
