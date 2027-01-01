@@ -1,11 +1,11 @@
-//! Batch-one matrix-vector products over native GGUF K blocks.
+//! Matrix-vector products and selected-row decoding over native GGUF K blocks.
 
 use std::{fmt, ops::Range};
 
 #[cfg(target_os = "macos")]
 mod metal;
 #[cfg(target_os = "macos")]
-pub use metal::{BufferBinding, PackedDecode};
+pub use metal::{BufferBinding, PackedDecode, PackedEmbeddings};
 
 const BLOCK_COLUMNS: usize = 256;
 
@@ -24,7 +24,7 @@ impl PackedFormat {
     }
 }
 
-/// Checked dimensions and occupied buffer spans for one matrix-vector product.
+/// Checked dimensions and occupied buffer spans for a packed row-major table.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PackedShape {
     format: PackedFormat,
@@ -94,23 +94,56 @@ impl PackedShape {
         let bytes = [self.weight_span, self.input_span, self.output_span];
         let mut ranges = [0..0, 0..0, 0..0];
         for (index, range) in ranges.iter_mut().enumerate() {
-            let offset = offsets[index];
-            if index != 0 && !offset.is_multiple_of(align_of::<f32>()) {
-                return Err(DecodeError::MisalignedBinding(index));
-            }
-            let end = offset
-                .checked_add(bytes[index])
-                .filter(|&end| end <= lengths[index])
-                .ok_or(DecodeError::ShortBinding(index))?;
-            *range = offset..end;
+            *range = binding_range(offsets[index], lengths[index], bytes[index], index)?;
         }
         Ok(ranges)
     }
+
+    /// Validate the complete packed table and contiguous F32 output binding.
+    /// Rows must be nonempty and within the table's vocabulary.
+    pub fn embedding_ranges(
+        self,
+        rows: &[u32],
+        offsets: [usize; 2],
+        lengths: [usize; 2],
+    ) -> Result<[Range<usize>; 2], DecodeError> {
+        if rows.is_empty() {
+            return Err(DecodeError::InvalidShape);
+        }
+        if let Some(&row) = rows.iter().find(|&&row| row >= self.rows) {
+            return Err(DecodeError::RowOutOfBounds(row));
+        }
+        let output_bytes = rows
+            .len()
+            .checked_mul(self.input_span)
+            .ok_or(DecodeError::ShortBinding(1))?;
+        Ok([
+            binding_range(offsets[0], lengths[0], self.weight_span, 0)?,
+            binding_range(offsets[1], lengths[1], output_bytes, 1)?,
+        ])
+    }
+}
+
+fn binding_range(
+    offset: usize,
+    length: usize,
+    span: usize,
+    index: usize,
+) -> Result<Range<usize>, DecodeError> {
+    if index != 0 && !offset.is_multiple_of(align_of::<f32>()) {
+        return Err(DecodeError::MisalignedBinding(index));
+    }
+    let end = offset
+        .checked_add(span)
+        .filter(|&end| end <= length)
+        .ok_or(DecodeError::ShortBinding(index))?;
+    Ok(offset..end)
 }
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum DecodeError {
     InvalidShape,
+    RowOutOfBounds(u32),
     MisalignedBinding(usize),
     ShortBinding(usize),
     OverlappingBindings(usize, usize),
@@ -121,7 +154,12 @@ pub enum DecodeError {
 impl fmt::Display for DecodeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidShape => f.write_str("invalid packed matrix dimensions or stride"),
+            Self::InvalidShape => {
+                f.write_str("invalid packed matrix dimensions, stride or empty row selection")
+            }
+            Self::RowOutOfBounds(row) => {
+                write!(f, "packed embedding row {row} exceeds the vocabulary")
+            }
             Self::MisalignedBinding(i) => write!(f, "packed decode binding {i} is misaligned"),
             Self::ShortBinding(i) => write!(f, "packed decode binding {i} exceeds its buffer"),
             Self::OverlappingBindings(i, j) => {

@@ -1,5 +1,6 @@
 from contextlib import redirect_stderr
 import io
+import json
 import os
 from pathlib import Path
 import selectors
@@ -79,11 +80,15 @@ class AdapterTest(unittest.TestCase):
         self.assertIn('"process_id":11', environment.getvalue())
         self.assertIn("swap-outs increased", stderr.getvalue())
 
-    def test_capture_persists_metrics_on_invalid_placement_and_never_gates_second_request(self):
+    def run_capture_failure(self, samples, error, *, bad_placement=False):
         manifest = read_json(MANIFEST)
         manifest["model"]["bytes"] = 3
         manifest["model"]["sha256"] = sha256_stream(io.BytesIO(b"abc"))
+        # Keep this transport fixture well below the portable PIPE_BUF floor.
+        manifest["workloads"]["pp512"].update(tokens=2, batch_width=2)
         gates = []
+        tokens = projected(manifest, "pp512")["workloads"]["pp512"]["batches"][0]["tokens"]
+        submitted = "".join(f'token {t["id"]} {t["position"]} 0 {int(t["logits"])}\n' for t in tokens)
 
         class FakeProcess:
             def __init__(self, argv, *, stderr, pass_fds, **kwargs):
@@ -92,15 +97,17 @@ class AdapterTest(unittest.TestCase):
                 self.writer = os.fdopen(writing, "wb", buffering=0)
                 self.gate = pass_fds[0]
                 for index in range(29):
-                    device = "CPU" if index == 28 else "MTL0"
+                    device = "CPU" if bad_placement and index == 28 else "MTL0"
                     stderr.write(f"load_tensors: layer {index} assigned to device {device}, is_swa = 0\n")
                 stderr.write("E01 REQUEST 0\n"
                              "llama_kv_cache: MTL0 KV buffer size = 56 MiB\n"
                              "llama_kv_cache: size = 56 MiB, K (f16): 28 MiB, V (f16): 28 MiB\n"
                              "resolve_fused_ops: Flash Attention enabled\n")
                 stderr.flush()
-                self.writer.write(b"context 512 512 512 4 4\ntoken 11 0 0 1\nbatch 0 1\n"
-                                  b"done 0 100 7 8 16384 1048576 1000 1200 1 1 0 1 555 700000 800000\n")
+                payload = ("context 512 512 512 4 4\n" + submitted + "batch 0 2\n"
+                           "done 0 100 7 8 16384 1048576 1000 1200 1 1 0 1 555 700000 800000\n")
+                assert len(payload) <= 512, "fake child must fit the portable pipe write bound"
+                self.writer.write(payload.encode("ascii"))
 
             def __enter__(self):
                 return self
@@ -123,20 +130,47 @@ class AdapterTest(unittest.TestCase):
             args = SimpleNamespace(workload="pp512", directory=root / "capture", model=model, requests=2)
             with patch("adapter.read_json", return_value=manifest), patch(
                 "adapter.compile_adapter", return_value=(13368, "7b923e60a")
-            ), patch("adapter.swap_sample", side_effect=[(2, 16384), (10, 16384)]), patch(
+            ), patch("adapter.swap_sample", side_effect=samples), patch(
                 "adapter.sp.Popen", FakeProcess
             ), redirect_stderr(io.StringIO()) as diagnostic:
-                with self.assertRaisesRegex(ValueError, "effective.output_device"):
+                with self.assertRaisesRegex(ValueError, error):
                     capture(args)
             self.assertIn("request 0: swap-outs increased", diagnostic.getvalue())
-            self.assertIn("request 0: outer swap-outs increased", diagnostic.getvalue())
             self.assertEqual(gates, [b"g"])
-            telemetry = read_json(args.directory / "requests.jsonl")
-            self.assertEqual((telemetry["swap_before_pages"], telemetry["swap_after_pages"]), (7, 8))
-            self.assertEqual((telemetry["outer_swap_before_pages"], telemetry["outer_swap_after_pages"]), (2, 10))
-            self.assertIn('"status":"failed"', (args.directory / "requests.jsonl").read_text())
-            self.assertIn('"process_id":555', (args.directory / "environment.jsonl").read_text())
-            self.assertFalse((args.directory / "receipt-0.json").exists())
+            directory = args.directory
+            rows = [json.loads(line) for line in (directory / "requests.jsonl").read_text().splitlines()]
+            self.assertIn('"process_id":555', (directory / "environment.jsonl").read_text())
+            self.assertEqual(rows[-1]["status"], "failed")
+            return rows, diagnostic.getvalue(), (directory / "receipt-0.json").exists()
+
+    def test_rejected_placement_preserves_distinct_swap_brackets(self):
+        rows, diagnostic, receipt = self.run_capture_failure(
+            [(2, 16384), (10, 16384)], "effective.output_device", bad_placement=True
+        )
+        self.assertEqual((rows[0]["swap_before_pages"], rows[0]["swap_after_pages"]), (7, 8))
+        self.assertEqual((rows[0]["outer_swap_before_pages"], rows[0]["outer_swap_after_pages"]), (2, 10))
+        self.assertIn("request 0: outer swap-outs increased", diagnostic)
+        self.assertFalse(receipt)
+
+    def test_missing_or_inconsistent_outer_sample_stops_before_next_gate(self):
+        for sample, error in [
+            (ValueError("missing sample"), "outer swap sampling failed"),
+            ((10, 4096), "outer swap sampling failed"),
+            ((7, 16384), "does not encompass native counters"),
+        ]:
+            with self.subTest(sample=sample):
+                rows, _, receipt = self.run_capture_failure([(2, 16384), sample], error)
+                self.assertEqual((rows[0]["swap_before_pages"], rows[0]["swap_after_pages"]), (7, 8))
+                self.assertFalse(receipt)
+
+    def test_later_opening_sample_failure_has_no_previous_counters(self):
+        rows, _, receipt = self.run_capture_failure(
+            [(2, 16384), (10, 16384), ValueError("second open failed")], "second open failed"
+        )
+        self.assertTrue(receipt)
+        self.assertEqual(rows[0]["status"], "ok")
+        self.assertEqual(rows[1]["request"], 1)
+        self.assertFalse(any("swap" in key for key in rows[1]))
 
 
 if __name__ == "__main__":

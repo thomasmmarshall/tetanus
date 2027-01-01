@@ -5,6 +5,10 @@ mod metal;
 #[cfg(target_os = "macos")]
 pub use metal::RmsNorm;
 
+/// Largest supported mathematical output magnitude. This gives the rounded
+/// FP32 arithmetic headroom below the representable overflow boundary.
+pub const RMS_MAX_ABS_OUTPUT: f32 = f32::MAX / 2.0;
+
 /// Minimum buffer spans in bytes, excluding padding after the last row.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct RmsSpans {

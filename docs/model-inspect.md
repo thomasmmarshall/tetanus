@@ -32,3 +32,15 @@ All six `scripts/models verify` checks passed. On the physical M2 (8 GB, macOS 2
 | muse-glimmer-30b | 52 | 731 | 27,854,794,240 | 10,733,259,264 | 13,113,888 |
 
 None of the six files declares routed experts or contains recognized routed-expert tensors. The synthetic `test-moe` fixture exercises the expert reporting and verifies its 1,152 routed bytes and 288 bytes per expert. These are physical storage counts. For example, Gemma's E2B label describes effective parameter scale, while the pinned text GGUF stores over 4.6 billion elements.
+
+## Dense Qwen3 descriptor
+
+`tetanus inspect <model-id> --descriptor` validates dense Qwen3 geometry and
+prints the tensor directory indices for globals and all block roles. Layer
+numbers follow numerical order even if the directory is reordered. Matrix
+dimensions follow GGUF's input-width-first convention. An absent
+`output.weight` resolves to the embedding index. The descriptor requires a
+positive finite RMS epsilon and a finite RoPE base above one. It supports full
+even-width RoPE and equal key/value head widths. Vocabulary size comes from the
+embedding matrix. This metadata pass does not interpret tokenizer arrays or
+RoPE scaling extensions.

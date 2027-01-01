@@ -1,5 +1,7 @@
 use super::fixture::{Fixture, cases};
 
+mod archive;
+mod embedding;
 mod float;
 use std::ptr::{self, NonNull};
 

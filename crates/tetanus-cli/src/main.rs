@@ -8,7 +8,7 @@ mod hardware;
 mod inference;
 mod inspect;
 
-const USAGE: &str = "usage: tetanus [doctor | hardware | models list | benchmark <model-id> | inspect <model-id> [--execution] | layout <model-id> [retained-width] | evaluate self-check|case|score|score-pair|tools]";
+const USAGE: &str = "usage: tetanus [doctor | hardware | models list | benchmark <model-id> | inspect <model-id> [--execution|--descriptor] | layout <model-id> [retained-width] | evaluate self-check|case|score|score-pair|tools]";
 
 fn main() -> Result<(), String> {
     let args = std::env::args_os()
@@ -34,6 +34,7 @@ fn main() -> Result<(), String> {
         [cmd, ..] if cmd == "models" || cmd == "benchmark" => inference::run(&args),
         [cmd, id] if cmd == "inspect" => inspect::run(id),
         [cmd, id, flag] if cmd == "inspect" && flag == "--execution" => inspect::execution(id),
+        [cmd, id, flag] if cmd == "inspect" && flag == "--descriptor" => inspect::descriptor(id),
         [cmd, id] if cmd == "layout" => inspect::layout(id, None),
         [cmd, id, width] if cmd == "layout" => inspect::layout(id, Some(width)),
         [cmd, rest @ ..] if cmd == "evaluate" => evaluation::run(rest),

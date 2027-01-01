@@ -92,3 +92,32 @@ kernel void packed_q6k(
         output[row] = total;
     }
 }
+
+kernel void embedding_q4k(
+    device const uchar *weights [[buffer(0)]],
+    device float *output [[buffer(1)]],
+    uint block_index [[threadgroup_position_in_grid]],
+    uint lane [[thread_index_in_simdgroup]],
+    uint width [[threads_per_simdgroup]]
+) {
+    device const uchar *block = weights + ulong(block_index) * 144;
+    const float d = load_f16(block);
+    const float dmin = load_f16(block + 2);
+    for (uint i = lane; i < 256; i += width) {
+        output[block_index * 256 + i] = q4k_weight(block, i, d, dmin);
+    }
+}
+
+kernel void embedding_q6k(
+    device const uchar *weights [[buffer(0)]],
+    device float *output [[buffer(1)]],
+    uint block_index [[threadgroup_position_in_grid]],
+    uint lane [[thread_index_in_simdgroup]],
+    uint width [[threads_per_simdgroup]]
+) {
+    device const uchar *block = weights + ulong(block_index) * 210;
+    const float d = load_f16(block + 208);
+    for (uint i = lane; i < 256; i += width) {
+        output[block_index * 256 + i] = q6k_weight(block, i, d);
+    }
+}

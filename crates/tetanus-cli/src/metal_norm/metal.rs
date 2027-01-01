@@ -88,9 +88,10 @@ impl RmsNorm {
 
     /// Encode one dispatch. The caller submits it and checks completion.
     ///
-    /// The operator expects finite FP32 input and gain values and mathematical
-    /// outputs within FP32 range. Epsilon must be positive and normal. The
-    /// baseline does not require subnormal parity across Metal devices.
+    /// The caller must supply finite FP32 input and gain values and keep the
+    /// mathematical output magnitude within [`super::RMS_MAX_ABS_OUTPUT`].
+    /// Epsilon must be positive and normal. Subnormal values can be flushed
+    /// on Metal, so the baseline provides no subnormal parity guarantee.
     ///
     /// # Safety
     ///
