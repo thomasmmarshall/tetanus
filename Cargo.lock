@@ -106,6 +106,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "tetanus-engine"
+version = "0.1.0"
+dependencies = [
+ "tetanus-reference",
+]
+
+[[package]]
 name = "tetanus-gguf"
 version = "0.1.0"
 
