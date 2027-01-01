@@ -1,0 +1,44 @@
+diff --git a/crates/tetanus-cli/src/inspect/metal_zero/session.rs b/crates/tetanus-cli/src/inspect/metal_zero/session.rs
+index 02a5336..cd3521d 100644
+--- a/crates/tetanus-cli/src/inspect/metal_zero/session.rs
++++ b/crates/tetanus-cli/src/inspect/metal_zero/session.rs
+@@ -259,6 +259,7 @@ impl MetalSession {
+     }
+
+     fn submit(&self, tokens: &[u32], last: bool) -> io::Result<()> {
++        let a = std::time::Instant::now();
+         let n = tokens.len();
+         let plan =
+             SequencePlan::new(n, self.cursor.position, self.cursor.capacity).map_err(invalid)?;
+@@ -298,8 +299,13 @@ impl MetalSession {
+         let encoded = self.encode(&encoder, plan, last);
+         encoder.endEncoding();
+         encoded?;
++        let b = std::time::Instant::now();
+         command.commit();
+         command.waitUntilCompleted();
++        let wait = b.elapsed().as_nanos();
++        let gpu = command.GPUEndTime() - command.GPUStartTime();
++        assert!(gpu.is_finite() && gpu > 0.0 && command.GPUStartTime() > 0.0);
++        eprintln!("stage {n} {} {wait} {}", (b-a).as_nanos(), (gpu*1e9).round() as u64);
+         if command.status() != MTLCommandBufferStatus::Completed {
+             return Err(io::Error::other(format!(
+                 "Metal command failed: {:?}",
+diff --git a/crates/tetanus-cli/src/native.rs b/crates/tetanus-cli/src/native.rs
+index b4c8b74..280d087 100644
+--- a/crates/tetanus-cli/src/native.rs
++++ b/crates/tetanus-cli/src/native.rs
+@@ -328,8 +328,11 @@ mod apple {
+         if row.len() != VOCAB {
+             return Err("unexpected logit row width".into());
+         }
+-        tetanus_engine::greedy(row, tetanus_engine::TokenFilter::ExcludeEog(&[]))
+-            .map_err(|_| "invalid logit row".into())
++        let t = std::time::Instant::now();
++        let id = tetanus_engine::greedy(row, tetanus_engine::TokenFilter::ExcludeEog(&[]))
++            .map_err(|_| "invalid logit row".to_owned())?;
++        eprintln!("pick {}", t.elapsed().as_nanos());
++        Ok(id)
+     }
+     impl Decoder for MetalSession {
+         fn reset(&mut self) {

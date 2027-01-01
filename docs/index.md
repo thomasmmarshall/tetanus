@@ -253,7 +253,7 @@ The [FP32 calibration plan](../experiments/engine/e07/calibration.md) specifies 
 The [native packed tile protocol](../experiments/engine/e07/packed-tile.md) compares Q4_K and Q6_K projections against repeated matvec and independent exact controls. On Apple M2 all 420 tiled outputs matched both controls exactly. Throughput remains unmeasured.
 
 
-[Lane-strided Q4_K and Q6_K projection](../crates/tetanus-cli/src/metal_decode/matvec.metal) reuses packed bytes across 32-column groups and specializes each live tile size while keeping the per-lane F32 addition order. The hypothesis is lower decode and tiled prefill time. Screen against repeated matvec and the independent packed fixture, then compare the fixed-input native replay against the previous shader on the same Mac. Use paired prefill and decode times and stop on a correctness, host telemetry or deadline failure. Physical correctness and timing remain pending. [Prior work](prior-art.md#lane-strided-packed-metal-projection--2027-01-01)
+[Lane-strided Q4_K and Q6_K projection](../crates/tetanus-cli/src/metal_decode/matvec.metal) reuses packed bytes across 32-column groups and specializes each live tile size while keeping the per-lane F32 addition order. The hypothesis is lower decode and tiled prefill time. Screen against repeated matvec and the independent packed fixture, then compare the fixed-input native replay against the previous shader on the same Mac. Use paired prefill and decode times and stop on a correctness, host telemetry or deadline failure. Both packed controls passed. See the [measured GPU profile and limits](handover-2027-01-01.md#one-process-gpu-profile). [Prior work](prior-art.md#lane-strided-packed-metal-projection--2027-01-01)
 
 ## 2027-01-01 · E07 bounded causal attention
 
