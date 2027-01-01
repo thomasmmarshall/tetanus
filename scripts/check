@@ -46,6 +46,7 @@ python3 -B experiments/engine/e02/test_reconcile.py
 python3 -B experiments/qwen3-reference/test_gguf_oracle.py
 python3 -B experiments/qwen3-reference/test_run_gguf.py
 python3 -B experiments/qwen3-reference/test_first_token.py
+python3 -B experiments/qwen3-reference/test_layer_compare.py
 python3 -B experiments/qwen3-reference/test_block_zero.py
 python3 -B experiments/qwen3-reference/test_block_sequence.py
 python3 -B experiments/qwen3-reference/runtime/test_control.py

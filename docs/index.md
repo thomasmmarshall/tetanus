@@ -6,6 +6,10 @@
 
 The [synthetic byte ledger](../experiments/engine/forward/activation-bytes.md) counts captures, tile storage, metadata, reduction state and session scratch. At width 257 and seven valid rows, the F64 summary reduces value payload from 7,196 to 2,056 bytes against valid-only capture. At the block-zero width of 6,144 it doubles one-row payload and lowers three-row payload while increasing peak logical tap storage in both cases. No hardware traffic or timing was measured.
 
+## 2027-01-01 · First-position archive replay
+
+The [offline comparison helper](../experiments/qwen3-reference/layer-compare.md) checks two archived controls before comparing three residuals, final normalization and full logits. Synthetic checks only. No model run or parity decision.
+
 ## 2027-01-01 · Joined first block
 
 [Joined CPU and Metal first block](../experiments/qwen3-reference/joined-zero.md) completed nine pinned M2 diagnostics. Two V cache differences reached four attention coordinates. Parity remains Unchecked.
@@ -15,6 +19,10 @@ The [synthetic byte ledger](../experiments/engine/forward/activation-bytes.md) c
 Hypothesis. Listing required entries once keeps Git process count independent of the number of required files. In the [synthetic hook fixture](../scripts/test-pre-commit), compare a clean alternate index and an ignored staged deletion of a late required input on the parent and candidate. Count Git ls-files processes, including the separate untracked scan. Require two on success and one on missing input. Stop on a changed diagnostic, acceptance mismatch or excess count. Preserve the per-file cases. No timing, model, seed or hardware measurement.
 
 With Git 2.54.0 (Apple Git-157) on arm64 macOS, Git Trace2 command events on the 70-path list at `cc40546` gave 71 clean and 70 late-missing invocations before batching, then 2 and 1. The late missing path was `experiments/qwen3-reference/test_run_gguf.py`. Run `scripts/test-pre-commit` to check both counts and the failure paths. The fixture keeps traces only in its disposable directory.
+
+## 2027-01-01 · Combined-tree CI incident
+
+[Combined-tree checks](combined-main-ci.md) trace an Apple lint failure that passed through separate PR checks. The procedure covers known interacting PRs in an isolated checkout and records the remaining base-update race.
 
 ## 2027-01-01 · Precision at equal total bytes
 
