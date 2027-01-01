@@ -6,6 +6,8 @@
 
 The [three-position sequence ledger](../experiments/engine/forward/all-layer-sequence-bytes.md) reconciles all four partitions. A two-position prefix snapshot carries 1,584,128 bytes. Explicit live payload peaks at 2,388,446,576 bytes in the partitions that snapshot two positions. Allowing immutable storage to survive through final readback raises the conservative bound to 2,388,783,984 bytes.
 
+The [conditional retention ledger](../experiments/engine/forward/sequence-residency-scenarios.md) adds 1,104,423,184 bytes for each hypothetical earlier schedule whose immutable buffers and arena remain live. It preserves the separate host archive and supervisor boundaries. System swap telemetry cannot establish residency of those bundles.
+
 ## 2027-01-01 · Study 002 tied weights
 
 [Native 4B embedding and output storage](../experiments/002/tied-storage.md) records when one packed Q6_K table can serve both roles and separates backing bytes from residency. Offline source audit.
