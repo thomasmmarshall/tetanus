@@ -62,6 +62,10 @@ The [offline schedule and analysis](../experiments/engine/e00/protocol.md) check
 
 [Artifact pins and engine workload](../experiments/002/models.md) cover the matched 4B systems and later capacity comparison. Only repository metadata and static memory arithmetic were checked. No download or inference.
 
+## 2027-01-01 · Study 002 loader accounting
+
+[Instruct mapping audit](../experiments/002/loader.md) separates mapped spans from measured worker peak RSS and identifies an early pressure stop before the smaller context could be allocated. Further sizing runs remain on hold.
+
 ## 2027-01-01 · Study 002 live generation adapter
 
 The [live adapter](../experiments/002/live/protocol.md) separates sampled thought, closure and exact-label generation in one fresh context per case. Scripted tests exercise the transitions and receipt accounting. The native bridge compiled and linked on the physical Mac without reading model files. Model execution remains pending.
