@@ -26,7 +26,7 @@ DIAGNOSTIC_CONTEXT = 1024
 MICROBATCH = 64
 
 
-def probe(channel, models, library, artifact, controls):
+def probe(channel, models, library, artifact, controls, context=DIAGNOSTIC_CONTEXT):
     def edge(name):
         channel.send(("phase", name, resource.getrusage(resource.RUSAGE_SELF).ru_maxrss))
         if channel.recv() != ("continue", name):
@@ -34,7 +34,7 @@ def probe(channel, models, library, artifact, controls):
 
     try:
         edge("spawn")
-        controls = dict(controls, context_limit=DIAGNOSTIC_CONTEXT)
+        controls = dict(controls, context_limit=context)
         runtime = RuntimeSettings(controls["context_limit"], controls["batch_size"],
                                   controls["threads"], controls["metal"], microbatch=MICROBATCH)
         with verify_checkpoint(Checkpoint.INSTRUCT_2507, models, uncached=True) as verified:
@@ -92,7 +92,7 @@ def measure(models, library, artifact, controls, emit):
             process.close()
 
 
-def main(protocol=PROTOCOL, run=measure):
+def main(protocol=PROTOCOL, run=measure, context=DIAGNOSTIC_CONTEXT):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--protocol", choices=(protocol,), required=True)
     parser.add_argument("--models", type=Path, required=True)
@@ -125,7 +125,7 @@ def main(protocol=PROTOCOL, run=measure):
             info = metadata(args.released_commit, plan)
             library = compile_shim(directory / "shim.dylib")
             emit(dict(event="diagnostic", argv=sys.argv, diagnostic=protocol,
-                      diagnostic_context=DIAGNOSTIC_CONTEXT,
+                      diagnostic_context=context,
                       logical_batch=plan.config["settings"]["batch_size"], microbatch=MICROBATCH,
                       provenance=info, shim=digest(library.read_bytes())))
             run(args.models, library, plan.arms[0].artifact_id, plan.config["settings"], emit)

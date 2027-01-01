@@ -102,6 +102,12 @@ performance comparison or change to historical readiness.
 
 [Instruct 1,024-position allocation](../experiments/002/allocation.md) retains the 512/64 batch settings. All 324 native token plans fit arithmetically. The physical diagnostic stopped at level-2 pressure after model load, with zero swap-out growth. Context allocation, KV and compute reservations were not measured.
 
+## 2027-01-01 · Final aligned 4B capacity
+
+[Instruct 768](../experiments/002/final-capacity.md) preserves all 324
+token budgets. One prospective empty-context diagnostic, no generation
+or further capacity search.
+
 ## 2027-01-01 · Instruct physical microbatch diagnostic
 
 [Physical microbatch 64](../experiments/002/allocation.md) retains logical batch 512 and the eight allocation barriers. The diagnostic recorded 21.50 MiB of Instruct Metal compute reservation, down from 172.01 MiB at microbatch 512. Pressure reached level 2 at empty-context allocation, with zero swap-out growth. The guard stopped the run before token preparation.
