@@ -301,6 +301,10 @@ The [rollout supervisor](../experiments/qwen3-reference/greedy_rollout.py) verif
 
 The [Metal sequence supervisor](../experiments/qwen3-reference/layer_sequence.py) verifies the archived F64 calibration trace and receipt before dispatching one worker for `[0, 42, 42]`. The four schedules must agree within Metal. Comparisons against the three reference positions remain Unchecked. The [integrated worker protocol](../experiments/qwen3-reference/full-sequence.md) stopped before comparison after a 72.25 MiB increase in system swap-outs. The worker exited 0 and the supervisor exited 1.
 
+## 2027-01-01 · Three greedy draws
+
+The [greedy feedback protocol](../experiments/qwen3-reference/greedy-rollout.md) selects from all 151,936 raw F32 scores and checks the winner against an independent F64 prefix before each append. Three positions, no template or EOG filtering. Numerical parity remains Unchecked.
+
 ## 2027-01-01 · Observed 28-layer sequence
 
 The [prospective correctness protocol](../experiments/qwen3-reference/sequence-observation.md) pairs four fresh Metal schedules with host monitoring and 23 resource snapshots. On M2 the four schedules agreed bitwise on all 480,384 values each. Swap stayed flat with one host warning sample. F64 parity remains Unchecked. The earlier zero-swap failure stands.

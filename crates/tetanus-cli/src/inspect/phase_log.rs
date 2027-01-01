@@ -37,12 +37,35 @@ impl PhaseLog {
         Self::with_snapshot(path, commit, registry_id, page_bytes, phase_probe::snapshot)
     }
 
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    pub(super) fn rollout(path: &Path, commit: &str, registry_id: u64) -> io::Result<Self> {
+        Self::open(
+            path,
+            commit,
+            registry_id,
+            phase_probe::page_bytes()?,
+            phase_probe::snapshot,
+            true,
+        )
+    }
+
     fn with_snapshot(
         path: &Path,
         commit: &str,
         registry_id: u64,
         page_bytes: u64,
         snapshot: fn() -> io::Result<Snapshot>,
+    ) -> io::Result<Self> {
+        Self::open(path, commit, registry_id, page_bytes, snapshot, false)
+    }
+
+    fn open(
+        path: &Path,
+        commit: &str,
+        registry_id: u64,
+        page_bytes: u64,
+        snapshot: fn() -> io::Result<Snapshot>,
+        rollout: bool,
     ) -> io::Result<Self> {
         if commit.len() != 40
             || !commit
@@ -66,10 +89,15 @@ impl PhaseLog {
             options.mode(0o600);
         }
         let mut file = options.open(path)?;
+        let (schema, schedules) = if rollout {
+            ("phase-rollout-v1", "[[1,1,1]]")
+        } else {
+            ("phase-v1", "[[3],[1,1,1],[1,2],[2,1]]")
+        };
         let pid = std::process::id();
         writeln!(
             file,
-            r#"{{"schema":"phase-v1","commit":"{commit}","pid":{pid},"registry_id":{registry_id},"page_bytes":{page_bytes},"schedules":[[3],[1,1,1],[1,2],[2,1]],"pool":false}}"#
+            r#"{{"schema":"{schema}","commit":"{commit}","pid":{pid},"registry_id":{registry_id},"page_bytes":{page_bytes},"schedules":{schedules},"pool":false}}"#
         )?;
         file.flush()?;
         Ok(Self {
@@ -256,6 +284,15 @@ mod tests {
             .0
             .parse()
             .unwrap()
+    }
+
+    #[test]
+    fn rollout_header_declares_only_the_singleton_schedule() {
+        let fixture = Fixture::new();
+        let _log = PhaseLog::open(&fixture.path(), COMMIT, 928, PAGE_SIZE, healthy, true).unwrap();
+        let header = fixture.contents();
+        assert!(header.contains(r#""schema":"phase-rollout-v1""#));
+        assert!(header.contains(r#""schedules":[[1,1,1]],"pool":false"#));
     }
 
     #[test]

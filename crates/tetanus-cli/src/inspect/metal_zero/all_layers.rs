@@ -501,7 +501,6 @@ pub(in crate::inspect) fn run_sequence_observed(
 
 /// The caller verifies the checkpoint and supplies selection policy. Only the
 /// first two selections become inputs. There is no fourth command.
-#[allow(dead_code)] // The supervised worker is wired separately.
 pub(in crate::inspect) fn run_rollout_observed(
     file: &[u8],
     header: &Header,
