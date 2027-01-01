@@ -17,6 +17,14 @@ PURCHASE = """[D321] Invoice D321 references order D123, receipt D234 and the so
 """
 
 
+def aggregate_rows():
+    for arm, i, world in d.jobs():
+        retrieval = arm in d.TOOLS
+        yield dict(pilot.new_row(arm, i, world), missing_receipt=i in {2, 3},
+                   correct=world == "a", calls=int(retrieval), read=retrieval, copied=retrieval,
+                   failure="" if world == "a" else "amounts", ms=10, swap_pages=0)
+
+
 class DiagnosticsTests(unittest.TestCase):
     def test_fixed_jobs(self):
         entries = d.jobs()
@@ -84,10 +92,7 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertNotIn("30000", d.ANSWER_GRAMMAR)
 
     def test_aggregate_requires_complete_families_and_verified_reads(self):
-        rows = [dict(pilot.new_row(arm, i, w), missing_receipt=i in {2, 3},
-                     correct=w == "a", read=arm in d.TOOLS, copied=arm in d.TOOLS,
-                     failure="" if w == "a" else "amounts", ms=10, swap_pages=0)
-                for arm, i, w in d.jobs()]
+        rows = list(aggregate_rows())
         results = {r["arm"]: r for r in summarize(rows)}
         self.assertEqual(results[d.GATE]["correct_worlds"], 20)
         self.assertEqual(results[d.GATE]["pairs"], 0)
@@ -102,6 +107,34 @@ class DiagnosticsTests(unittest.TestCase):
         target["read"] = False
         with self.assertRaisesRegex(ValueError, "requires target read"):
             list(summarize(rows))
+
+
+    def test_aggregate_rejects_reads_without_successful_calls(self):
+        rows = list(aggregate_rows())
+        target = next(row for row in rows if row["arm"] == "retrieve-example")
+        for calls, errors in ((0, 0), (1, 1), (3, 3)):
+            with self.subTest(calls=calls, errors=errors):
+                target.update(calls=calls, errors=errors)
+                with self.assertRaisesRegex(ValueError, "requires a successful tool call"):
+                    list(summarize(rows))
+        target.update(calls=2, errors=1, repeats=1)
+        example = next(row for row in summarize(rows) if row["arm"] == "retrieve-example")
+        self.assertEqual(example["target_reads"], 8)
+
+    def test_aggregate_rejects_impossible_tool_counters(self):
+        rows = list(aggregate_rows())
+        target = next(row for row in rows if row["arm"] == "retrieve-example")
+        counters = (
+            dict(calls=0, errors=0, repeats=1),
+            dict(calls=1, errors=2, repeats=0),
+            dict(calls=1, errors=0, repeats=1),
+            dict(calls=pilot.MAX_CALLS + 1, errors=0, repeats=0),
+        )
+        for counter in counters:
+            with self.subTest(counter=counter):
+                target.update(counter)
+                with self.assertRaisesRegex(ValueError, "inconsistent tool call counts"):
+                    list(summarize(rows))
 
 
 if __name__ == "__main__":

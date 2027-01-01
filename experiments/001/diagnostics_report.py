@@ -6,6 +6,7 @@ from statistics import median
 import sys
 
 from diagnostics import ARMS, GATE, TOOLS, jobs
+from pilot import MAX_CALLS
 
 
 FAILURES = ("schema", "decision", "amounts", "evidence", "missing", "read", "copy",
@@ -35,6 +36,11 @@ def summarize(rows):
                 or any(type(row[k]) is not int or row[k] < 0 for k in
                        ("calls", "repeats", "errors", "ms", "swap_pages"))):
             raise ValueError("inconsistent episode result")
+        calls, errors, repeats = (row[k] for k in ("calls", "errors", "repeats"))
+        if calls > MAX_CALLS or errors > calls or repeats > max(0, calls - 1):
+            raise ValueError("inconsistent tool call counts")
+        if row["read"] and calls <= errors:
+            raise ValueError("target read requires a successful tool call")
         tokens = row["tokens"]
         token_type = type(None) if failure == "timeout" else int
         if type(tokens) is not token_type or (tokens is not None and tokens < 0):
