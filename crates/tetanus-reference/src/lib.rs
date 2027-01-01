@@ -8,6 +8,7 @@
 
 use std::fmt;
 
+pub mod activation;
 pub mod compaction;
 pub mod gguf;
 pub mod ternary;

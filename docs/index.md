@@ -154,6 +154,10 @@ Test whether disabling debug information and incremental compilation for the Lin
 
 Both runs passed on hosted `ubuntu-latest` runners. The single ordered comparison does not isolate Cargo profile effects from runner variance. The Apple target step took a second longer in the trial.
 
+## 2027-01-01 · Synthetic forward-pass fixture
+
+[Activation tap protocol](../experiments/engine/e16/activation.md) and [Rust API](../crates/tetanus-reference/src/activation.rs). Check prompt-weighted channel scores and dense versus gathered outputs on explicit floating-point inputs.
+
 ## 2027-01-01 · E16 scale provenance
 
 [Candidate contract and counterexamples](../experiments/engine/provenance.md). A down row can mix source groups even at an aligned retained width. Test whether one stored scale can preserve the selected codes before attributing differences to the runtime. Synthetic protocol only.

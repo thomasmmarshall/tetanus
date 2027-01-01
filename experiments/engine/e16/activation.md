@@ -1,0 +1,11 @@
+# E16 · Prompt-weighted synthetic forward control
+
+Hypothesis. A post-SwiGLU tap with explicit valid rows and prompt boundaries can reproduce the Phase 2B activation ranking without retaining a trace. Masked and compact outputs should agree on identical coordinates.
+
+Use one accumulator per layer and family. Supply rows in prompt order. For each channel average |a| over valid rows in each prompt, then average those means over prompts. Average the family scores separately with equal weights when both Phase 2B families exist. This fixture uses one family. For prompts (−2, 0) and [(4, −6), (8, 2)] expect (4, 2), distinct from token pooling. Ignore invalid rows. Reject an empty prompt, width mismatch, nonfinite valid value or unfinished prompt. Stop on any unexpected acceptance or score mismatch.
+
+The [reference](../../../crates/tetanus-reference/src/activation.rs) exposes one layer, direct inputs, no tokenization, cache or logits. Each row is an independent prompt at position zero. The gate reads x₀ = 1, up reads x₁…x₄, and down multiplies channels by (6, 5, 2, 1) then appends a zero output to restore hidden width five. Expect calibration scores SiLU(1) × (1, 2, 5, 6). Freeze magnitude [0,1] and activation [2,3] before held-out comparisons. Require exact mask/compact equality on these diagonal matrices. Sum squared differences to intact over each held-out set and divide by SiLU(1)². Require matched (520, 122) and shifted (10, 6728) within absolute 1e−9 in magnitude, activation order. Stop on nonfinite values or any mismatch.
+
+Run `cargo test --locked -p tetanus-reference activation::` in the default debug test profile. Deterministic synthetic development controls only. No model, seed, timing, sealed evaluation or runtime acceptance threshold.
+
+All three controls passed locally on Apple M2 with Rust 1.101.0 using the sources in this change. The unequal-length prompt scores were (4, 2), both exact mask comparisons passed on both sets, and normalized residuals matched the four expected integers. The invalid-input control includes finite inputs whose post-SwiGLU product overflows. Rejecting this before masking prevents an excluded channel from concealing a nonfinite tap.
