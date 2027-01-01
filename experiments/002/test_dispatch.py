@@ -348,5 +348,48 @@ class Dispatch(unittest.TestCase):
         pipe.recv.assert_not_called()
 
 
+    def test_post_load_pressure_stops_preflight_before_first_cell(self):
+        sha = "a" * 40
+        args = Mock(phase="preflight", released_commit=sha, models=None)
+        normal = (16384, 7, 1)
+        elevated = (16384, 7, 2)
+        sample = Mock(side_effect=[normal, normal, elevated, elevated, elevated])
+
+        def simulate(registered, models, library, emit, approved):
+            return supervisor.execute(registered, models, library, emit, approved=approved,
+                                      start=self.fake.start, sample=sample)
+
+        def compile_fake(path):
+            path.write_bytes(b"fake")
+            return path
+
+        with (TemporaryDirectory() as tmp,
+              patch.object(launch, "command", side_effect=[sha, ""]),
+              patch.object(launch.Path, "cwd", return_value=plan.ROOT.parents[1]),
+              patch.object(launch, "export", return_value=self.plan.exports),
+              patch.object(launch, "metadata", return_value={"sha": sha}),
+              patch.object(launch, "compile_shim", side_effect=compile_fake),
+              patch.object(launch, "execute", side_effect=simulate)):
+            directory = Path(tmp) / ("002-preflight-" + sha)
+            directory.mkdir()
+            with self.assertRaisesRegex(RuntimeError, "host pressure or swap counter stop"):
+                launch.run(args, directory)
+            self.assertFalse((directory / "approval.json").exists())
+            self.assertFalse((directory / "outcomes.json").exists())
+            events = [plan.json.loads(line) for line in
+                      (directory / "events.jsonl").read_text().splitlines()]
+
+        self.assertEqual(self.fake.opened, [self.plan.arms[0].checkpoint])
+        self.assertEqual(self.fake.requests, [])
+        self.assertFalse(any(e["event"] in {"attempt", "verified"} for e in events))
+        ledger, = (e for e in events if e["event"] == "ledger")
+        self.assertFalse(ledger["completed"])
+        self.assertEqual(len(ledger["states"]), 324)
+        self.assertEqual(set(ledger["states"].values()), {"unexecuted"})
+        for counts in ledger["coverage"].values():
+            self.assertEqual((counts["planned"], counts["attempted"], counts["prepared"],
+                              counts["unexecuted"]), (108, 0, 0, 108))
+
+
 if __name__ == "__main__":
     unittest.main()

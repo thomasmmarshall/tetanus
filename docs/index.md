@@ -330,7 +330,7 @@ fixtures exercise aggregation before checkpoint execution.
 
 ## 2027-01-01 · Study 002 physical dispatch
 
-[Launch controls](../experiments/002/execution.md) separate a no-decode token preflight from the 324-cell development run. Synthetic checks cover blocked order, approval drift, worker failure and swap accounting. No physical results.
+[Launch controls](../experiments/002/execution.md) separate a no-decode token preflight from the 324-cell development run. Synthetic checks cover blocked order, approval drift, worker failure and swap accounting. The [physical preflight](../experiments/002/execution.md#2027-01-01-physical-preflight--stopped-at-post-load-pressure-guard) stopped after the first checkpoint loaded when host pressure rose from 1 to 2. Swap-out delta was zero. All 324 cells were unexecuted.
 
 ## 2027-01-01 · Study 002 integrated rehearsal
 
