@@ -1,6 +1,7 @@
 """Reduce an offline phase-v1 receipt against independently supplied pins."""
 
 import argparse
+from dataclasses import dataclass
 import json
 from pathlib import Path
 
@@ -82,6 +83,71 @@ def reduce_receipt(raw, *, commit, pid, registry_id, page_bytes, pool, schema="p
             "last_serialized_to_final": serialized_to_final,
             "total": total_swap_bytes,
         },
+    }
+
+
+@dataclass(frozen=True)
+class WorkerEvidence:
+    """Independent executable and successful-join evidence from the supervisor."""
+
+    pid: int
+    selector: str
+    trace_arm: str
+    launch_ns: int
+    join_ns: int
+    exit_status: int
+
+
+def audit_pair(all_raw, last_raw, *, commit, page_bytes, all_worker, last_worker,
+               host_start_pages, host_end_pages, status):
+    """Audit completed All then Last receipts using a common supervisor clock."""
+    if status != "completed":
+        raise CompletionMismatch("paired supervision did not complete")
+    unsigned = (
+        page_bytes, host_start_pages, host_end_pages,
+        all_worker.pid, all_worker.launch_ns, all_worker.join_ns, all_worker.exit_status,
+        last_worker.pid, last_worker.launch_ns, last_worker.join_ns, last_worker.exit_status,
+    )
+    if any(type(value) is not int or not 0 <= value <= phase_v1.U64_MAX for value in unsigned):
+        raise ValueError("expected unsigned integer supervisor evidence")
+    if not page_bytes or not all_worker.pid or not last_worker.pid or all_worker.pid == last_worker.pid:
+        raise IdentityMismatch("invalid page size or executable PIDs")
+    if not all_worker.launch_ns < all_worker.join_ns <= last_worker.launch_ns < last_worker.join_ns:
+        raise CompletionMismatch("invalid supervisor launch/join order")
+    if all_worker.exit_status or last_worker.exit_status:
+        raise CompletionMismatch("worker did not exit successfully")
+
+    workers = {}
+    for arm, raw, evidence in (("all", all_raw, all_worker), ("last", last_raw, last_worker)):
+        if (evidence.selector != f"inspect::joined_zero::observed_projection_{arm}"
+                or evidence.trace_arm != arm):
+            raise IdentityMismatch("selector or trace arm disagrees with pair order")
+        workers[arm] = reduce_receipt(
+            raw, commit=commit, pid=evidence.pid, registry_id="receipt-only",
+            page_bytes=page_bytes, pool=False, schema="phase-v1",
+        )
+
+    all_rows, last_rows = (workers[arm]["rows"] for arm in ("all", "last"))
+    edges = (
+        host_start_pages, all_rows[0]["swapouts_pages"], all_rows[-1]["swapouts_pages"],
+        last_rows[0]["swapouts_pages"], last_rows[-1]["swapouts_pages"], host_end_pages,
+    )
+    if any(after < before for before, after in zip(edges, edges[1:])):
+        raise ValueError("paired swap counter moved backward")
+    segments = dict(zip(
+        ("setup", "all", "gap", "last", "teardown"),
+        ((after - before) * page_bytes for before, after in zip(edges, edges[1:])),
+    ))
+    total = (host_end_pages - host_start_pages) * page_bytes
+    if (sum(segments.values()) != total
+            or any(workers[arm]["swap_bytes"]["total"] != segments[arm] for arm in workers)):
+        raise ValueError("paired swap segments do not reconcile")
+    return {
+        "classification": "complete",
+        "workers": workers,
+        "host_swapouts_pages": {"start": host_start_pages, "end": host_end_pages},
+        "swap_bytes": {**segments, "total": total},
+        "supervisor_gap_ns": last_worker.launch_ns - all_worker.join_ns,
     }
 
 
