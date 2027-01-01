@@ -50,6 +50,10 @@ The [offline schedule and analysis](../experiments/engine/e00/protocol.md) check
 
 [Prior work](prior-art.md#checkout-launcher--2027-01-01). A symlink to [the launcher](../scripts/tetanus) should follow local source changes and stop on build failure. [The regression test](../scripts/test-launcher) builds a synthetic Rust binary, modifies its output and introduces a compile error. Require the expected output on both successful launches, preserved arguments and working directory, default and overridden model paths, then a failing exit with no stale output. Stop at any mismatch. All cases passed locally on macOS with Rust 1.101.0. No inference or performance measurement.
 
+## 2027-01-01 · Empty-context capacity diagnostic
+
+[Instruct 1,024-position allocation](../experiments/002/allocation.md) retains the 512/64 batch settings. All 324 native token plans fit arithmetically. Memory readiness remains a separate physical check.
+
 ## 2027-01-01 · Instruct physical microbatch diagnostic
 
 [Physical microbatch 64](../experiments/002/allocation.md) retains logical batch 512 and the eight allocation barriers. The diagnostic recorded 21.50 MiB of Instruct Metal compute reservation, down from 172.01 MiB at microbatch 512. Pressure reached level 2 at empty-context allocation, with zero swap-out growth. The guard stopped the run before token preparation.
