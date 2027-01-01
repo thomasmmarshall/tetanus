@@ -1,0 +1,7 @@
+arm,worlds,correct_worlds,pairs,changed_pairs,missing_correct,schema_valid,changed_decision_pairs,changed_amount_pairs,target_reads,exact_copies,paired_gain,paired_loss,schema,decision,amounts,evidence,missing,read,copy,length,timeout,protocol,context,calls,calls_total,repeats_total,errors_total,trim_valid_total,trim_correct_total,ms_total,swap_pages_total,tokens_total,median_ms,p95_ms,swap_cases
+format-free,16,0,0,0,0,0,0,0,,,,,16,0,0,0,0,0,0,0,0,0,0,0,0,0,0,7,0,91171,218042,637,4964.0,9455,11
+format-grammar,16,1,0,0,0,16,5,1,,,0,0,0,5,9,10,4,0,0,0,0,0,0,0,0,0,0,0,0,78390,595416,660,3955.5,9414,15
+arithmetic-supplied,16,1,0,0,0,16,2,2,,,0,0,0,8,8,11,4,0,0,0,0,0,0,0,0,0,0,0,0,81974,296028,655,4784.0,8819,13
+retrieve-no-example,8,0,,,,,,,0,0,,,0,0,0,0,0,8,8,0,0,0,0,0,2,0,2,0,0,15241,29016,109,1878.5,3094,4
+retrieve-example,8,8,,,,,,,8,8,8,0,0,0,0,0,0,0,0,0,0,0,0,0,8,0,0,0,0,20758,111632,102,2445.5,4117,5
+gate-grammar,40,4,0,0,0,40,13,8,,,,,0,9,14,28,4,0,0,0,0,0,0,0,0,0,0,0,0,196038,27700,1652,4910.0,5539,6

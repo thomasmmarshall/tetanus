@@ -40,14 +40,16 @@ class ContextLimit(Exception):
 
 
 class Llama:
-    def __init__(self, port, key):
-        self.port, self.key = port, key
+    def __init__(self, port, key, grammar=None):
+        self.port, self.key, self.grammar = port, key, grammar
 
     def generate(self, messages, remaining):
+        payload = dict(messages=messages, temperature=0, seed=42, max_tokens=remaining,
+                       model="local")
+        if self.grammar is not None:
+            payload["grammar"] = self.grammar
         with contextlib.closing(http.client.HTTPConnection("127.0.0.1", self.port, timeout=65)) as conn:
-            conn.request("POST", "/v1/chat/completions", json.dumps(dict(
-                messages=messages, temperature=0, seed=42, max_tokens=remaining,
-                model="local")), {"Content-Type": "application/json",
+            conn.request("POST", "/v1/chat/completions", json.dumps(payload), {"Content-Type": "application/json",
                                  "Authorization": "Bearer " + self.key})
             response = conn.getresponse()
             data = json.load(response)
@@ -127,7 +129,20 @@ def command(proc, cmd):
     return status.decode() + " " + result.decode()
 
 
-def episode(engine: Backend, row, prompt, tool=None):
+def score_purchase(row, reply, evaluator):
+    score = evaluator("score", str(row["id"]), row["world"], answer=reply)
+    if "schema_error" in score:
+        trimmed = re.sub(r"[ \t]+(?=\r?$)", "", reply, flags=re.MULTILINE)
+        if trimmed != reply:
+            check = evaluator("score", str(row["id"]), row["world"], answer=trimmed)
+            row["trim_valid"] = "schema_error" not in check
+            row["trim_correct"] = check.startswith("correct=true")
+    row["correct"] = score.startswith("correct=true")
+    row["failure"] = "schema" if "schema_error" in score else ",".join(
+        re.findall(r"(decision|amounts|evidence|missing)=false", score))
+
+
+def episode(engine: Backend, row, prompt, tool=None, *, grade=None, observe=None):
     messages = [dict(role="user", content=prompt)]
     seen = set()
     while row["tokens"] < 256:
@@ -143,20 +158,13 @@ def episode(engine: Backend, row, prompt, tool=None):
             return
         call = re.fullmatch(r"CALL ([^\r\n]+)", reply.strip()) if tool else None
         if not call:
-            if row["arm"] == "recall":
+            if grade is not None:
+                grade(row, reply)
+            elif row["arm"] == "recall":
                 row["correct"] = reply.strip().casefold() == FACTS[row["id"]][1].casefold()
                 row["failure"] = "" if row["correct"] else "recall"
             else:
-                score = evaluate("score", str(row["id"]), row["world"], answer=reply)
-                if "schema_error" in score:
-                    trimmed = re.sub(r"[ \t]+(?=\r?$)", "", reply, flags=re.MULTILINE)
-                    if trimmed != reply:
-                        check = evaluate("score", str(row["id"]), row["world"], answer=trimmed)
-                        row["trim_valid"] = "schema_error" not in check
-                        row["trim_correct"] = check.startswith("correct=true")
-                row["correct"] = score.startswith("correct=true")
-                row["failure"] = "schema" if "schema_error" in score else ",".join(
-                    re.findall(r"(decision|amounts|evidence|missing)=false", score))
+                score_purchase(row, reply, evaluate)
             return
         if row["calls"] >= 24:
             row["failure"] = "calls"
@@ -168,6 +176,8 @@ def episode(engine: Backend, row, prompt, tool=None):
         result = command(tool, cmd)
         row["invoice"] |= cmd.startswith("cat ") and result.startswith("ok Invoice ")
         row["errors"] += int(result.startswith("error "))
+        if observe is not None:
+            observe(row, cmd, result)
         messages.extend([dict(role="assistant", content=reply), dict(role="user", content=result)])
     row["failure"] = "length"
 
@@ -176,21 +186,18 @@ def timeout(*_):
     raise TimeoutError
 
 
-def run(engine, arm, i, world):
-    row = dict(arm=arm, id=i, world=world, correct=False, calls=0, repeats=0,
-               errors=0, invoice=False, tokens=0, trim_valid=False, trim_correct=False)
-    if arm == "recall":
-        prompt = FACTS[i][0] + " Reply with just the answer, no punctuation."
-        session = contextlib.nullcontext()
-    else:
-        prompt = evaluate("case", str(i), world, *arm.split("-")) + FORMAT
-        session = sp.Popen(CLI + ["tools", str(i), world], stdin=sp.PIPE, stdout=sp.PIPE)
+def new_row(arm, i, world):
+    return dict(arm=arm, id=i, world=world, correct=False, calls=0, repeats=0,
+                errors=0, invoice=False, tokens=0, trim_valid=False, trim_correct=False)
+
+
+def timed_episode(engine, row, prompt, session, **hooks):
     with session as tool:
         start_pages = swaps()
         start = time.monotonic()
         signal.alarm(60)
         try:
-            episode(engine, row, prompt, tool)
+            episode(engine, row, prompt, tool, **hooks)
         except ContextLimit:
             row.update(correct=False, failure="context")
         except TimeoutError:
@@ -200,6 +207,17 @@ def run(engine, arm, i, world):
         row["ms"] = round(1000 * (time.monotonic() - start))
         row["swap_pages"] = swaps() - start_pages
     return row
+
+
+def run(engine, arm, i, world):
+    row = new_row(arm, i, world)
+    if arm == "recall":
+        prompt = FACTS[i][0] + " Reply with just the answer, no punctuation."
+        session = contextlib.nullcontext()
+    else:
+        prompt = evaluate("case", str(i), world, *arm.split("-")) + FORMAT
+        session = sp.Popen(CLI + ["tools", str(i), world], stdin=sp.PIPE, stdout=sp.PIPE)
+    return timed_episode(engine, row, prompt, session)
 
 
 def cases():

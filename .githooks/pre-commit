@@ -6,6 +6,7 @@ set -- .github/workflows/codex-reviews.yml .githooks/pre-commit .githooks/pre-pu
     scripts/models scripts/test-download scripts/test-mask-doc scripts/test-pre-commit \
     scripts/tetanus scripts/test-launcher \
     scripts/test-report scripts/test_codex_review_gate.py \
+    experiments/001/diagnostics.py experiments/001/diagnostics_report.py experiments/001/test_diagnostics.py \
     experiments/001/pilot.py experiments/001/report.py experiments/001/test_pilot.py \
     experiments/baseline-models.lock experiments/baseline/report.py experiments/baseline/throughput.svg \
     experiments/phase2b/example.sh experiments/phase2b/mask_plan.rs experiments/phase2b/protocol.md \

@@ -24,7 +24,7 @@ Time and tokens include recall. **Swap increased** during 35 Qwen3 4B and eight 
 * **Retrieval.** Qwen3 1.7B issued 70 commands in minimal tools and none in guided tools. All 80 tool answers failed schema validation. The pilot recorded whether a tool reply began with the invoice prefix. Scratch can echo that prefix, so treat the CSV invoice count only as an upper bound on episodes with successful invoice reads. The corrected runner also requires a successful record command.
 * **Substance.** Granite returned parseable responses in all 80 tool worlds without a single tool call or correct outcome. Valid formatting alone would not solve the task. The eight short recall questions are a sanity check. They cannot establish the knowledge available for selective removal.
 
-First separate the ability to follow the interface from the ability to apply a policy. On fresh development cases, compare the strict interface with constrained output and test a simple retrieve-and-copy task with an explicit example. Keep the existing strict results as the baseline. Require a usable intact-model score before attempting attribution. Calibration, sealed evaluation and physical compaction remain untouched.
+First separate the ability to follow the interface from the ability to apply a policy. On fresh development cases, compare the strict interface with constrained output and test a simple retrieve-and-copy task with an explicit example. Keep the existing strict results as the baseline. Require a usable intact-model score before attempting attribution. Calibration, sealed evaluation and physical compaction remain untouched. See the [follow-up development diagnostics](diagnostics-results.md).
 
 ## Reproduction and limits
 

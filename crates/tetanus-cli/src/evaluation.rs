@@ -3,6 +3,8 @@ use std::io::{self, BufRead, Read, Write};
 use std::time::{Duration, Instant};
 
 const DEVELOPMENT_SEED: u64 = 0x6823_9199_46ef_2e17;
+const DIAGNOSTIC_SEED: u64 = 0xd2a6_94c7_fa30_b185;
+const GATE_SEED: u64 = 0x86da_15a0_be74_c923;
 const PAIRS: usize = 20;
 const MAX_ANSWER_BYTES: usize = 2048;
 const MAX_CALLS: usize = 24;
@@ -111,8 +113,12 @@ struct Case {
 }
 
 fn development_pairs() -> Vec<[Case; 2]> {
-    let mut rng = Rng(DEVELOPMENT_SEED);
-    let mut missing_cases = [false; PAIRS];
+    fixture_pairs(DEVELOPMENT_SEED, PAIRS)
+}
+
+fn fixture_pairs(seed: u64, count: usize) -> Vec<[Case; 2]> {
+    let mut rng = Rng(seed);
+    let mut missing_cases = vec![false; count];
     missing_cases[..2].fill(true);
     rng.shuffle(&mut missing_cases);
     missing_cases
@@ -382,7 +388,20 @@ fn read_answer(byte_limit: usize) -> Result<String, String> {
 
 pub fn run(args: &[String]) -> Result<(), String> {
     let usage = "usage: evaluate self-check | evaluate case <1-20> <a|b> <inline|tools> <minimal|checklist> | evaluate tools <1-20> <a|b> | evaluate score <1-20> <a|b> | evaluate score-pair <1-20>";
-    let pairs = development_pairs();
+    let (pairs, args) = match args {
+        [diagnostics, group, rest @ ..] if diagnostics == "diagnostics" => {
+            let pairs = match group.as_str() {
+                "probe" => fixture_pairs(DIAGNOSTIC_SEED, 8),
+                "gate" => fixture_pairs(GATE_SEED, PAIRS),
+                _ => return Err(
+                    "usage: evaluate diagnostics <probe|gate> <case|tools|score|score-pair> ..."
+                        .to_owned(),
+                ),
+            };
+            (pairs, rest)
+        }
+        _ => (development_pairs(), args),
+    };
     let select = |pair: &str, world: &str| {
         let index = pair
             .parse::<usize>()
@@ -493,6 +512,44 @@ mod tests {
         let mut expired = Episode::new(case);
         expired.deadline = Instant::now();
         assert_eq!(expired.command("ls"), Err("episode deadline exceeded"));
+    }
+
+    #[test]
+    fn diagnostics_use_disjoint_paired_development_families() {
+        let sets = [
+            development_pairs(),
+            fixture_pairs(DIAGNOSTIC_SEED, 8),
+            fixture_pairs(GATE_SEED, PAIRS),
+        ];
+        let mut fingerprints = BTreeSet::new();
+        for pairs in sets {
+            assert_eq!(
+                pairs
+                    .iter()
+                    .filter(|[a, _]| a.expected.missing.is_some())
+                    .count(),
+                2
+            );
+            for [a, b] in pairs {
+                let common_records = |case: &Case| {
+                    case.files
+                        .iter()
+                        .filter(|(_, text)| !text.starts_with("Payment policy "))
+                        .cloned()
+                        .collect::<Vec<_>>()
+                };
+                assert_eq!(a.invoice, b.invoice);
+                assert_eq!(common_records(&a), common_records(&b));
+                assert!(fingerprints.insert(common_records(&a)));
+                assert_eq!(a.expected.missing, b.expected.missing);
+                if a.expected.missing.is_some() {
+                    assert_eq!(a.expected, b.expected);
+                } else {
+                    assert_ne!(a.expected.decision, b.expected.decision);
+                }
+            }
+        }
+        assert_eq!(fingerprints.len(), 48);
     }
 
     #[test]
