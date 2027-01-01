@@ -10,6 +10,7 @@
 
 ## Pull requests
 
+- Give each implementation agent its own worktree and topic branch. Run independent tasks in parallel when they can make progress without waiting on each other. Each implementation agent runs the relevant checks in its worktree and opens its own PR when the change is ready.
 - Use a topic branch and the template in .github/pull_request_template.md. Never push to main. Include the reason, visible change, evidence and limits in every PR.
 - Have a fresh-context agent (fork_turns="none") review the diff against main independently. Give it the PR number and the user request, without the implementation conversation. It must read the diff, check evidence, run appropriate tests and report blockers. Resolve findings and repeat review for each new head.
 - A passing reviewer posts its findings as a PR comment and sets the GitHub commit status `Independent review` to success on the exact SHA it inspected. The author must never set its own passing status. Use `gh api repos/thomasmmarshall/tetanus/statuses/SHA -f state=success -f context='Independent review' -f description='Fresh-context review passed' -f target_url=COMMENT_URL` with the actual SHA and review URL. Use failure for blockers. Shared credentials cannot provide a distinct GitHub approver. This status records agent review, not a second person's identity.
