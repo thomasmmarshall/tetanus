@@ -10,6 +10,16 @@ Use [GitHub private vulnerability reporting](https://github.com/thomasmmarshall/
 
 Maintainers will triage reports privately and coordinate disclosure with the reporter. If the issue belongs to a dependency, coordinate with that project's maintainers before public disclosure. Keep vulnerability details private until maintainers and the reporter agree on publication.
 
+## Native CLI chat vocabulary
+
+Use a trusted local Clang, pkg-config, llama.cpp 1.2.0 and GGML 1.4.0,
+including their environment, dynamic libraries and temporary directory.
+The CLI compiles the embedded C helper privately at runtime and sends
+text over a local socket. The helper receives a duplicate of the verified
+model descriptor and shares its cursor. Keep the file stable throughout
+verification and use. The helper loads only the vocabulary and creates
+no inference context. Its version checks do not authenticate local software.
+
 ## Study 002 native generation
 
 The [Study 002 live adapter](experiments/002/live/protocol.md) compiles a local dynamic library with Clang and loads that library and its native dependencies into Python. They execute with your account's permissions. Use a trusted checkout, Python, `PATH`, Clang, `pkg-config`, llama.cpp and GGML installations, headers, dynamic libraries, backend plugins and process environment. Build in a private directory and pass the absolute path of your own build output. Version and build checks establish the expected versions for research reproducibility. The runtime still depends on a trusted installation.

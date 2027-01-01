@@ -745,6 +745,18 @@ swap budget for our M2. Here we test a prospective operational policy at
 specific allocation barriers and during blocked reads. No relevant indexed
 X result surfaced. Novelty remains open.
 
+## Qwen3 1.7B CLI vocabulary bridge · 2027-01-01
+
+Searched `Qwen3 1.7B tokenizer_config.json enable_thinking huggingface generation prompt`,
+`site:github.com ggml-org llama.cpp discussion Qwen3 no thinking template`,
+`site:x.com Qwen3 enable_thinking template` and `arxiv Qwen3 technical report thinking mode`.
+The [technical report](https://arxiv.org/abs/2505.09388),
+[official template](https://huggingface.co/Qwen/Qwen3-1.7B/blob/main/tokenizer_config.json)
+and [llama.cpp discussion](https://github.com/ggml-org/llama.cpp/discussions/18424)
+inform the fixed non-thinking generation prefix. We use a vocabulary-only
+helper over a verified descriptor and stream the native engine's selected IDs.
+No useful indexed X result surfaced. Novelty remains open.
+
 ## Study 002 tokenizer and termination parity · 2027-01-01
 
 Searched `site:github.com ggml llama.cpp test-tokenizer huggingface`,
