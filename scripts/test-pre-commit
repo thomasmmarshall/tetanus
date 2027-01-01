@@ -10,18 +10,22 @@ cd "$fixture"
 git init -q
 mkdir -p experiments/phase2b scripts
 source=experiments/phase2b/mask_plan.rs
+protocol=experiments/phase2b/protocol.md
 printf 'fn main() {}\n' > "$source"
+printf '# Fixture\n' > "$protocol"
 printf '#!/bin/sh\nexit 0\n' > scripts/check
 chmod +x scripts/check
-git add -- "$source" scripts/check
+git add -- "$source" "$protocol" scripts/check
 
-cp .git/index "$fixture/alternate-index"
 export GIT_INDEX_FILE="$fixture/alternate-index"
-"$hook"
-git rm -q --cached -- "$source"
-test -f "$source"
-if "$hook" > "$fixture/hook.log" 2>&1; then
-    echo 'Pre-commit accepted a staged check-input deletion hidden by the working copy' >&2
-    exit 1
-fi
-grep -Fq "Required check input is missing from the index: $source" "$fixture/hook.log"
+for input in "$source" "$protocol"; do
+    cp .git/index "$GIT_INDEX_FILE"
+    "$hook"
+    git rm -q --cached -- "$input"
+    test -f "$input"
+    if "$hook" > "$fixture/hook.log" 2>&1; then
+        echo 'Pre-commit accepted a staged check-input deletion hidden by the working copy' >&2
+        exit 1
+    fi
+    grep -Fq "Required check input is missing from the index: $input" "$fixture/hook.log"
+done

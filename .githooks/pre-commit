@@ -2,14 +2,17 @@
 set -eu
 git diff --cached --check
 mask_source=experiments/phase2b/mask_plan.rs
-if ! git ls-files --error-unmatch -- "$mask_source" > /dev/null 2>&1; then
-    printf 'Required check input is missing from the index: %s\n' "$mask_source" >&2
-    exit 1
-fi
+mask_protocol=experiments/phase2b/protocol.md
+for input in "$mask_source" "$mask_protocol"; do
+    if ! git ls-files --error-unmatch -- "$input" > /dev/null 2>&1; then
+        printf 'Required check input is missing from the index: %s\n' "$input" >&2
+        exit 1
+    fi
+done
 if ! git diff --quiet -- .gitignore .githooks Cargo.toml Cargo.lock crates scripts \
     experiments/baseline-models.lock experiments/baseline/report.py \
     experiments/baseline/m2 experiments/baseline/throughput.svg \
-    "$mask_source"; then
+    "$mask_source" "$mask_protocol"; then
     echo "Unstaged check inputs could mask errors. Stage or stash those changes first." >&2
     exit 1
 fi
