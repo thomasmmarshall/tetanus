@@ -10,7 +10,7 @@ use std::process::Command;
 
 use tetanus_gguf::{Header, Tensor};
 
-use crate::{Config, Forward, LayerCapture, LayerWeights, matvec};
+use crate::{Config, Forward, KeyValue, LayerCapture, LayerWeights, matvec};
 use quant::DType;
 
 const MODEL_ID: &str = "qwen3-1.7b";
@@ -43,6 +43,43 @@ pub struct Trace {
 /// The live weights fit within one decoded transformer layer. The
 /// output matrix is decoded in row tiles and the tokenizer is not loaded.
 pub fn qwen3_1_7b(model: &Path, tokens: &[usize], capture_layers: &[usize]) -> io::Result<Trace> {
+    load_and_run(model, tokens, capture_layers, None)
+}
+
+/// Run the same reference with a fresh KV cache and the given nonzero chunk lengths.
+/// Each layer is streamed once, with KV entries retained across its chunks.
+pub fn qwen3_1_7b_cached(
+    model: &Path,
+    tokens: &[usize],
+    capture_layers: &[usize],
+    chunks: &[usize],
+) -> io::Result<Trace> {
+    check_chunks(tokens.len(), chunks)?;
+    load_and_run(model, tokens, capture_layers, Some(chunks))
+}
+
+fn check_chunks(tokens: usize, chunks: &[usize]) -> io::Result<()> {
+    let total = chunks.iter().try_fold(0_usize, |total, &size| {
+        if size == 0 {
+            None
+        } else {
+            total.checked_add(size)
+        }
+    });
+    if chunks.is_empty() || total != Some(tokens) {
+        return Err(invalid(
+            "nonzero chunk lengths must partition all input tokens",
+        ));
+    }
+    Ok(())
+}
+
+fn load_and_run(
+    model: &Path,
+    tokens: &[usize],
+    capture_layers: &[usize],
+    chunks: Option<&[usize]>,
+) -> io::Result<Trace> {
     if tokens.is_empty() || tokens.len() > MAX_TOKENS {
         return Err(invalid(format!("expected 1 to {MAX_TOKENS} input tokens")));
     }
@@ -60,6 +97,7 @@ pub fn qwen3_1_7b(model: &Path, tokens: &[usize], capture_layers: &[usize]) -> i
         LAYERS,
         tokens,
         capture_layers,
+        chunks,
     )
 }
 
@@ -211,6 +249,7 @@ fn run(
     layer_count: usize,
     tokens: &[usize],
     capture_layers: &[usize],
+    chunks: Option<&[usize]>,
 ) -> io::Result<Trace> {
     let Config { hidden, vocab, .. } = forward.config;
     let vocabulary_shape = [hidden as u64, vocab as u64];
@@ -222,7 +261,35 @@ fn run(
     for index in 0..layer_count {
         let layer = source.layer(index, forward.config)?;
         let mut capture = capture_layers.contains(&index).then(LayerCapture::default);
-        forward.apply_layer(&layer, &mut states, capture.as_mut());
+        if let Some(chunks) = chunks {
+            let mut cache: Vec<KeyValue> = Vec::with_capacity(tokens.len());
+            let mut remaining = states.as_mut_slice();
+            for &length in chunks {
+                let (chunk, rest) = remaining.split_at_mut(length);
+                let start = cache.len();
+                let queries: Vec<_> = chunk
+                    .iter()
+                    .map(|state| {
+                        let (query, entry) =
+                            forward.project(&layer, state, cache.len(), capture.as_mut());
+                        cache.push(entry);
+                        query
+                    })
+                    .collect();
+                for ((state, query), position) in chunk.iter_mut().zip(queries).zip(start..) {
+                    forward.finish_layer(
+                        &layer,
+                        state,
+                        &query,
+                        &cache[..=position],
+                        capture.as_mut(),
+                    );
+                }
+                remaining = rest;
+            }
+        } else {
+            forward.apply_layer(&layer, &mut states, capture.as_mut());
+        }
         if let Some(capture) = capture {
             for (name, rows) in [
                 ("q_norm", capture.query_norm),

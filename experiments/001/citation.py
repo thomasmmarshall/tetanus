@@ -10,6 +10,7 @@ import subprocess
 from diagnostics import Facts, INVOICE
 from pilot import FORMAT
 
+SCHEDULE_SEED = 44
 GUIDE = (
     "\nCite the invoice, its purchase order, the applicable policy and the referenced "
     "goods receipt if available. Include no other records. If the receipt is "
@@ -55,7 +56,7 @@ def schedule():
                                     compose(case, guide, worksheet)))
     if len(jobs) != 56 or len({j.prompt for j in jobs}) != 56:
         raise ValueError("expected 56 distinct prompts")
-    random.Random(44).shuffle(jobs)
+    random.Random(SCHEDULE_SEED).shuffle(jobs)
     return jobs
 
 

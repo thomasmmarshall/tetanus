@@ -22,6 +22,13 @@ python3 -B experiments/engine/e01/test_replay.py
 python3 -B experiments/engine/e01/test_adapter.py
 
 python3 -B scripts/test_codex_review_gate.py
+(
+    lowbit_tmp=$(mktemp -d)
+    trap 'rm -rf "$lowbit_tmp"' EXIT
+    rustfmt --edition 2024 --check experiments/engine/lowbit/study.rs
+    rustc --edition 2024 -D warnings -O experiments/engine/lowbit/study.rs -o "$lowbit_tmp/study"
+    python3 -B experiments/engine/lowbit/verify.py "$lowbit_tmp/study"
+)
 cargo fmt --all -- --check
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace --all-targets
@@ -29,6 +36,7 @@ cargo build --locked --bin tetanus
 python3 -B experiments/001/test_citation_report.py
 python3 -B experiments/001/test_citation.py
 python3 -B experiments/001/test_citation_adapter.py
+python3 -B experiments/001/test_citation_runner.py
 # rustc places intermediate objects beside the output and can shorten its basename.
 mask_tmp=$(mktemp -d)
 trap 'rm -rf "$mask_tmp"' EXIT
@@ -37,6 +45,14 @@ rustfmt --edition 2024 --check experiments/phase2b/mask_plan.rs
 rustc --edition 2024 -D warnings --test experiments/phase2b/mask_plan.rs -o "$mask_test"
 "$mask_test"
 scripts/test-mask-doc
+e17_check=$(mktemp -d)
+trap 'rm -f "$mask_test"; rm -rf "$e17_check"' EXIT
+rustfmt --edition 2024 --check experiments/engine/e17_cost.rs
+rustc --edition 2024 -D warnings --test experiments/engine/e17_cost.rs -o "$e17_check/test"
+"$e17_check/test"
+rustc --edition 2024 -D warnings experiments/engine/e17_cost.rs -o "$e17_check/report"
+"$e17_check/report" > "$e17_check/report.tsv"
+diff -u experiments/engine/e17-cost.tsv "$e17_check/report.tsv"
 python3 experiments/baseline/report.py | diff -u experiments/baseline/throughput.svg -
 printf 'refs/heads/demo a refs/heads/demo b\n' | .githooks/pre-push
 if printf 'refs/heads/demo a refs/heads/main b\n' | .githooks/pre-push 2>/dev/null; then

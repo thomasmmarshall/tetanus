@@ -1,0 +1,40 @@
+record	layer	parent_width	retained_coordinates
+record	layer	arm	group	projection	rows	columns	structural_slots	tail_slots	code_bytes	scale_bytes	packed_bytes	single_source_per_row	mixed_sources_per_row	zero_only_per_row
+coordinates	0	192	64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127
+matrix	0	masked	64	gate	192	96	12288	6144	6144	768	6912	-	-	-
+matrix	0	masked	64	up	192	96	12288	6144	6144	768	6912	-	-	-
+matrix	0	masked	64	down	96	192	12288	0	4608	576	5184	-	-	-
+matrix	0	masked	128	gate	192	96	12288	6144	6144	384	6528	-	-	-
+matrix	0	masked	128	up	192	96	12288	6144	6144	384	6528	-	-	-
+matrix	0	masked	128	down	96	192	12288	6144	6144	384	6528	-	-	-
+matrix	0	compact	64	gate	64	96	0	2048	2048	256	2304	-	-	-
+matrix	0	compact	64	up	64	96	0	2048	2048	256	2304	-	-	-
+matrix	0	compact	64	down	96	64	0	0	1536	192	1728	1	0	0
+matrix	0	compact	128	gate	64	96	0	2048	2048	128	2176	-	-	-
+matrix	0	compact	128	up	64	96	0	2048	2048	128	2176	-	-	-
+matrix	0	compact	128	down	96	64	0	6144	3072	192	3264	1	0	0
+matrix	0	aligned	64	gate	128	96	6144	4096	4096	512	4608	-	-	-
+matrix	0	aligned	64	up	128	96	6144	4096	4096	512	4608	-	-	-
+matrix	0	aligned	64	down	96	128	6144	0	3072	384	3456	1	0	1
+matrix	0	aligned	128	gate	128	96	6144	4096	4096	256	4352	-	-	-
+matrix	0	aligned	128	up	128	96	6144	4096	4096	256	4352	-	-	-
+matrix	0	aligned	128	down	96	128	6144	0	3072	192	3264	1	0	0
+coordinates	1	192	0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,128,129
+matrix	1	masked	64	gate	192	96	12192	6144	6144	768	6912	-	-	-
+matrix	1	masked	64	up	192	96	12192	6144	6144	768	6912	-	-	-
+matrix	1	masked	64	down	96	192	12192	0	4608	576	5184	-	-	-
+matrix	1	masked	128	gate	192	96	12192	6144	6144	384	6528	-	-	-
+matrix	1	masked	128	up	192	96	12192	6144	6144	384	6528	-	-	-
+matrix	1	masked	128	down	96	192	12192	6144	6144	384	6528	-	-	-
+matrix	1	compact	64	gate	65	96	0	2080	2080	260	2340	-	-	-
+matrix	1	compact	64	up	65	96	0	2080	2080	260	2340	-	-	-
+matrix	1	compact	64	down	96	65	0	6048	3072	384	3456	1	1	0
+matrix	1	compact	128	gate	65	96	0	2080	2080	130	2210	-	-	-
+matrix	1	compact	128	up	65	96	0	2080	2080	130	2210	-	-	-
+matrix	1	compact	128	down	96	65	0	6048	3072	192	3264	0	1	0
+matrix	1	aligned	64	gate	128	96	6048	4096	4096	512	4608	-	-	-
+matrix	1	aligned	64	up	128	96	6048	4096	4096	512	4608	-	-	-
+matrix	1	aligned	64	down	96	128	6048	0	3072	384	3456	1	1	0
+matrix	1	aligned	128	gate	128	96	6048	4096	4096	256	4352	-	-	-
+matrix	1	aligned	128	up	128	96	6048	4096	4096	256	4352	-	-	-
+matrix	1	aligned	128	down	96	128	6048	0	3072	192	3264	0	1	0

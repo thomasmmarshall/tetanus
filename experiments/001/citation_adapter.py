@@ -8,6 +8,8 @@ import time
 import citation
 import pilot
 
+DEADLINE_SECONDS = 60
+
 
 class EpisodeDeadline(TimeoutError):
     """The registered episode alarm expired, rather than a backend I/O timeout."""
@@ -45,7 +47,7 @@ def run_episode(engine: pilot.Backend, job: citation.Job):
     args = citation.command("tools", job.family, job.world)
     start = time.monotonic()
     previous_handler = signal.signal(signal.SIGALRM, expire)
-    signal.alarm(60)
+    signal.alarm(DEADLINE_SECONDS)
     tool = None
     try:
         tool = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE)

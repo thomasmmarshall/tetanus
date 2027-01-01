@@ -2,6 +2,10 @@
 
 [Prior work](prior-art.md) · [Study 001](../experiments/001/protocol.md) · [Engine plan](engine.md) · [Ternary core](../experiments/engine/ternary.md)
 
+## 2027-01-01 · Synthetic low-bit reconstruction
+
+[Protocol and results](../experiments/engine/lowbit/protocol.md). An independent decoder verified 72 payloads and error records across ternary mean, fitted ternary, mixed and uniform four-bit layouts. Fitting improved all 18 matched ternary comparisons at the same byte count. The mixed bitmap added eight bytes without reducing error on exact ternary fixtures. At width 129, group width 64 reduced the fitted payload by 112 bytes versus group width 128 by avoiding 64 padding slots per row. The study used invented weights and assessed reconstruction and payload size.
+
 ## 2027-01-01 · E00 calibration preparation
 
 The [offline schedule and analysis](../experiments/engine/e00/protocol.md) check whether identical controls can exclude an apparent 10% gain in either direction. Synthetic checks cover bias, noise and pressure. Collection, meter validation and physical results remain pending.
@@ -70,9 +74,17 @@ The [download manifest](../experiments/baseline-models.lock) fixes three Q4_K_M 
 
 The [E01 replay contract](../experiments/engine/e01/protocol.md) fixes synthetic IDs, batch boundaries, logits requests, cache depths and placement for matched pp512 and tg128. The offline check accepts two exact synthetic records and rejects a one-token mismatch even when both records contain it. The E01 tg128 control expects effective batch and microbatch limits of 256 from its aligned causal context. A regression derives both workloads’ limits from the pinned clamp and requested settings. The llama.cpp adapter now captures per-request receipts and environment telemetry. Offline parser tests cover complete records, CPU output placement, duplicate placement and incomplete requests. Observed execution records are pending. No inference or timing was performed.
 
+## 2027-01-01 · E07 tiled prompt projection
+
+The [dense FP32 projection](../experiments/engine/e07/protocol.md) matched all 84,516 synthetic outputs exactly on a physical Apple M2. The tiled variant uses 2,048 bytes of static threadgroup scratch. Packed weights, model parity and performance remain open. [Prior work](prior-art.md#tiled-metal-prompt-projection--2027-01-01)
+
 ## 2027-01-01 · E07 bounded causal attention
 
-The [E07 operator protocol](../experiments/engine/e07-attention.md) describes the causal Metal baseline, the independent explicit-score control and fixed auxiliary scratch accounting. The chunk regression uses position-sensitive K/V so resetting a chunk’s absolute position changes its output. Model parity and performance measurements remain open.
+On the [physical M2 exact screen](../experiments/engine/e07-attention.md#physical-exact-screen-result--2027-01-01), all 459,264 analytic outputs matched. The position-sensitive whole-prompt and chunked outputs agreed bit for bit. Floating-point calibration, model parity and performance remain open.
+
+## 2027-01-01 · E05 and E07 validation
+
+[Metal operator contract](../experiments/engine/metal-validation.md) and [prior work](prior-art.md#metal-dispatch-and-numerical-screens--2027-01-01). An offline comparison helper separates calibration statistics from a numerical verdict. No GPU results or floating-point tolerances yet.
 
 ## 2027-01-01 · T02 packed ternary Metal correctness screen
 
@@ -97,6 +109,12 @@ incorrect KV grouping at the expected stages on both synthetic token fixtures.
 The [protocol](../experiments/qwen3-reference/protocol.md#e04-offline-parity-controls)
 and [results](../experiments/qwen3-reference/results.md#e04-offline-parity-controls)
 record the numerical bounds and the limits of the synthetic coverage.
+
+## 2027-01-01 · E04 cached GGUF replay
+
+Full, stepped and uneven-chunk execution matched all captured activation and
+logit rows on the invented GGUF. A fresh replay on a different input also
+matched its full pass. [Protocol](../experiments/qwen3-reference/protocol.md#e04-cached-gguf-replay) · [Results](../experiments/qwen3-reference/results.md#e04-cached-gguf-replay)
 
 ## 2027-01-01 · Apple bindings build time
 
@@ -141,6 +159,8 @@ The Rust planner consumes aggregate scores and returns one ordered keep list per
 
 [Citation telemetry](../experiments/001/citation-telemetry.md) checks the verified manifest entry and execution controls. Synthetic tests cover zero and increasing swap counts, counter failures and aborted runs. No inference or memory measurement.
 
+The [integrated runner](../experiments/001/citation-runner.md) completed the 56 scripted episodes offline and stopped on an injected backend failure. No model run has been released.
+
 The [citation episode adapter](../experiments/001/citation_adapter.py) reuses the pilot turn loop and starts a fresh Rust tool session per episode. Offline checks compare raw replies, tool isolation and budget failures with scripted backends. No model or performance measurements.
 
 ## 2027-01-01 · Streaming terminal Markdown
@@ -158,6 +178,10 @@ Independent review found that an unterminated code fence could style subsequent 
 Planning only. Start with Qwen3 1.7B and distinguish runtime gains, physical weight compaction and task outcomes. The register identifies parallel work, shared fixtures and exclusive physical measurements. Keep llama.cpp as the per-model control. No new engine results or adoption decisions.
 
 **[Ternary reasoning core](../experiments/engine/ternary.md).** T01–T04 test whether the retained MLP can be trained for packed ternary execution. Screen the hardware first, then compare matched students, mixed precision and whole decisions per joule. [Ternary references](prior-art.md#ternary-core-on-apple-silicon--2027-01-01)
+
+### E05 · Packed GGUF decode correctness
+
+On the [physical M2 screen](../experiments/engine/e05/protocol.md#physical-metal-results--2027-01-01), the Q4_K and Q6_K Metal kernels each matched all 126 synthetic scalar outputs exactly. The separate materialized FP32 control matched the same outputs. Calibration, real-model parity and timing remain open.
 
 ### E08 · Scratch memory across GPU completion boundaries
 
@@ -184,3 +208,7 @@ Compare free and grammar-constrained decoding, independently add policy-neutral 
 ## 2027-01-01 · Citation aggregate checks
 
 [Study 001 citation protocol](../experiments/001/citation.md) defines the 56-episode schedule and paired contrasts. The [offline report](../experiments/001/citation_report.py) validates saved episode rows, regrades raw replies with the Rust scorer and emits aggregate JSON. Synthetic tests cover forced stops, schema failures, receipt-present requests for missing information, row integrity and physical episode accounting. No model run.
+
+## 2027-01-01 · E17 synthetic representation costs
+
+The [offline ledger](../experiments/engine/e17.md) compares matched masked, compact and 128-aligned compact SwiGLU shapes using invented coordinates. At G64 the 65-channel compact down projection uses 3,456 packed bytes with or without channel alignment. The extra slots move from group tails into channel padding. In the same fixture alignment expands the gate and up projections and raises the total from 8,136 to 12,672 bytes. One compact down group spans different parent scale groups. That group needs a compatibility check before a lossless copy. No runtime or quality evidence.

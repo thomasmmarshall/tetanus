@@ -76,12 +76,12 @@ const SYNTHETIC: Config = Config {
     head_dim: 2,
     intermediate: 1,
     vocab: OUTPUT_TILE_ROWS + 1,
-    max_positions: 2,
+    max_positions: 4,
     rms_epsilon: 1.0,
     rope_theta: 16.0,
 };
 
-fn synthetic_gguf() -> Vec<u8> {
+fn synthetic_gguf(attention_output: &[f32; 4]) -> Vec<u8> {
     let mut directory = Vec::new();
     let mut payload = Vec::new();
     let mut tensor_count = 0_u64;
@@ -118,7 +118,7 @@ fn synthetic_gguf() -> Vec<u8> {
             ("attn_v", &[2, 2], &[1.0, 0.0, 0.0, 0.0]),
             ("attn_q_norm", &[2], &[1.0, 1.0]),
             ("attn_k_norm", &[2], &[1.0, 1.0]),
-            ("attn_output", &[2, 2], &[0.0; 4]),
+            ("attn_output", &[2, 2], attention_output),
             ("ffn_norm", &[2], &[1.0, 1.0]),
             ("ffn_gate", &[2, 1], &[0.0; 2]),
             ("ffn_up", &[2, 1], &[0.0; 2]),
@@ -151,7 +151,7 @@ fn write_string(data: &mut Vec<u8>, string: &str) {
 
 #[test]
 fn streamed_file_captures_selected_layer_and_uses_explicit_output_across_tile_boundary() {
-    let bytes = synthetic_gguf();
+    let bytes = synthetic_gguf(&[0.0; 4]);
     let header = tetanus_gguf::read(Cursor::new(&bytes), bytes.len() as u64).unwrap();
     assert_eq!(
         header
@@ -166,6 +166,7 @@ fn streamed_file_captures_selected_layer_and_uses_explicit_output_across_tile_bo
         2,
         &[0, last],
         &[1],
+        None,
     )
     .unwrap();
     assert_eq!(trace.tokens, [0, last]);
@@ -197,7 +198,7 @@ fn streamed_file_captures_selected_layer_and_uses_explicit_output_across_tile_bo
 
 #[test]
 fn row_read_stays_inside_the_named_tensor() {
-    let bytes = synthetic_gguf();
+    let bytes = synthetic_gguf(&[0.0; 4]);
     let header = tetanus_gguf::read(Cursor::new(&bytes), bytes.len() as u64).unwrap();
     let mut source = Source::new(Cursor::new(bytes), header);
     let shape = [SYNTHETIC.hidden as u64, SYNTHETIC.vocab as u64];
@@ -212,4 +213,52 @@ fn row_read_stays_inside_the_named_tensor() {
             .to_string()
             .contains("invalid GGUF row range")
     );
+}
+
+#[test]
+fn cached_chunks_match_full_trace_and_restart_with_empty_history() {
+    let bytes = synthetic_gguf(&[1.0, 0.0, 0.0, 0.0]);
+    let forward = Forward::new(SYNTHETIC);
+    let replay = |tokens: &[usize], chunks: Option<&[usize]>| {
+        let header = tetanus_gguf::read(Cursor::new(&bytes), bytes.len() as u64).unwrap();
+        run(
+            Source::new(Cursor::new(&bytes), header),
+            &forward,
+            2,
+            tokens,
+            &[0, 1],
+            chunks,
+        )
+        .unwrap()
+    };
+    let tokens = [0, 3, 0, 5];
+    let full = replay(&tokens, None);
+    // Repeated ID at a later position must see a different history.
+    assert_ne!(
+        full.activations["000.attention"][0],
+        full.activations["000.attention"][2]
+    );
+    for chunks in [&[1, 1, 1, 1][..], &[1, 2, 1], &[4]] {
+        let cached = replay(&tokens, Some(chunks));
+        assert_eq!(cached.tokens, full.tokens);
+        assert_eq!(cached.activations, full.activations);
+        assert_eq!(cached.logits, full.logits);
+    }
+
+    let second = [5, 0, 3];
+    let reset = replay(&second, Some(&[2, 1]));
+    let fresh = replay(&second, None);
+    assert_eq!(reset.tokens, fresh.tokens);
+    assert_eq!(reset.activations, fresh.activations);
+    assert_eq!(reset.logits, fresh.logits);
+}
+
+#[test]
+fn chunks_must_partition_input_before_opening_model() {
+    for chunks in [&[][..], &[0, 3], &[1, 1], &[1, 3], &[usize::MAX, 1]] {
+        let error =
+            qwen3_1_7b_cached(Path::new("missing.gguf"), &[0, 1, 2], &[0], chunks).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+        assert!(error.to_string().contains("must partition"));
+    }
 }

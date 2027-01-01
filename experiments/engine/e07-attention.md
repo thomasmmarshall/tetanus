@@ -23,3 +23,19 @@ Q and output are dense F32, K and V dense F16. Each is ordered token, head, chan
 ## Measurement status
 
 No timing, footprint or model experiments in this change. A comparison over measured prompt tokens/s and stage time requires an E00 slot and matched E02/E04 control. Collect device details, flags, revisions, swap-out deltas and aggregate evidence at that gate.
+
+## Physical exact-screen result · 2027-01-01
+
+The exact Metal test passed on commit `09ed1ad77017e76f68f0655087aad329d0032bff`. It used the locked default test profile with Rust 1.101.0 (`4fe83d837`) and Cargo 1.101.0 (`6b5fa4792`) on an Apple M2 with 8 GPU cores, 8 GB unified memory and macOS 27.3.1 (`26C91`). Metal compiled the source at runtime with the language and floating-point options above. The pipeline enforces a 32-lane SIMD width and the fixture used four query heads, two KV heads and 128 channels per head.
+
+| Prompt tokens | Analytic input fingerprint | First changed K/V position | Changed input fingerprint | Result |
+| ---: | --- | ---: | --- | --- |
+| 1 | `90a7b6c7d0112373` | — | — | Exact control passed |
+| 127 | `b8d46c1765ccf393` | 63 | `8c89c772099cf393` | Exact control, causal boundary and chunk comparison passed |
+| 128 | `49b8b524194a2503` | 64 | `4a6bcee24bba2503` | Exact control, causal boundary and chunk comparison passed |
+| 129 | `651bd0cda085eb73` | 64 | `9e3d7cb7cc6a2b73` | Exact control, causal boundary and chunk comparison passed |
+| 512 | `25ba75e406a95ca3` | 128 | `b15b3437efc95ca3` | Exact control, causal boundary and chunk comparison passed |
+
+All 459,264 analytic control outputs were exact. For the changed fixtures, all 163,328 outputs before the perturbation were bit-identical to their analytic outputs. Each of the 295,424 outputs at or after the perturbation changed in the expected direction, and all 458,752 outputs matched their whole-prompt counterparts bit for bit when run in chunks. The screen also rejected misaligned, short, overflowing and aliased output ranges. The 129-token case included a final chunk of one token.
+
+The floating-point calibration screen remains pending, including its other head dimensions and the independent F64 score comparison. No model, performance or energy runs were made.
