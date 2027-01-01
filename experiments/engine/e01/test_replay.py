@@ -61,7 +61,7 @@ class ReplayTest(unittest.TestCase):
             (("control", "revision"), "different revision"),
             (("control", "workloads", "pp512", "n_threads_batch"), 1),
             (("control", "workloads", "tg128", "n_threads"), 1),
-            (("control", "workloads", "tg128", "n_batch"), 256),
+            (("control", "workloads", "tg128", "n_batch"), 128),
             (("effective", "transformer_devices", 12), "cpu"),
             (("workloads", "tg128", "termination"), "eos"),
             (("workloads", "tg128", "batches", 0, "depth_before"), 1),
@@ -79,6 +79,17 @@ class ReplayTest(unittest.TestCase):
                 result = self.compare(self.record, other)
                 self.assertEqual(result.returncode, 1)
                 self.assertIn(str(keys[-1]), result.stderr)
+
+    def test_control_limits_follow_pinned_causal_context(self):
+        requested = self.spec["llama_cpp"]
+        controls = self.record["control"]["workloads"]
+        for name, workload in self.spec["workloads"].items():
+            with self.subTest(workload=name):
+                # The E01 requested contexts are already 256-aligned.
+                batch = min(workload["context"], requested["batch"])
+                microbatch = min(batch, requested["microbatch"] or requested["batch"])
+                self.assertEqual((controls[name]["n_batch"], controls[name]["n_ubatch"]),
+                                 (batch, microbatch))
 
     def test_control_microbatch_split_fails_at_same_work_counts(self):
         other = copy.deepcopy(self.record)
