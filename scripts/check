@@ -48,6 +48,7 @@ python3 -B experiments/qwen3-reference/test_gguf_oracle.py
 python3 -B experiments/qwen3-reference/test_run_gguf.py
 python3 -B experiments/qwen3-reference/test_first_token.py
 python3 -B experiments/qwen3-reference/test_layer_compare.py
+python3 -B experiments/qwen3-reference/test_layer_sequence_compare.py
 python3 -B experiments/qwen3-reference/test_block_zero.py
 python3 -B experiments/qwen3-reference/test_block_sequence.py
 python3 -B experiments/qwen3-reference/test_attention_replay.py

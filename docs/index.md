@@ -22,6 +22,10 @@ The [pinned weight adapter](../crates/tetanus-cli/src/inspect/metal_zero/layers.
 
 The [host adapter](../crates/tetanus-cli/src/inspect/metal_zero/all_layers.rs) uses one tracked serial encoder and the [three-position layout](../experiments/engine/forward/layer-layout.md) for token zero. A synthetic host fixture checks guard and cache integrity, finite rows and 640,512 copied bytes across three residuals, final normalization and raw logits. No model execution or parity decision.
 
+## 2027-01-01 · Three-position archive comparison
+
+The [offline comparator](../experiments/qwen3-reference/layer-sequence-compare.md) requires four Metal schedules to agree on all captured F32 bits before reporting per-position differences from the independent F64 archive. Synthetic controls only. Parity remains Unchecked.
+
 ## 2027-01-01 · First-position archive replay
 
 The [offline comparison helper](../experiments/qwen3-reference/layer-compare.md) checks two archived controls before comparing three residuals, final normalization and full logits. Synthetic checks only. No model run or parity decision.
