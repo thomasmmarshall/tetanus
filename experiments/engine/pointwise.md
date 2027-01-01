@@ -23,3 +23,28 @@ MTL_DEBUG_LAYER=1 cargo test --locked -p tetanus-cli --test metal_pointwise gpu:
 ```
 
 Record SHA, device, OS, Rust version, pipeline widths and all 14 aggregate rows. No inference or timing.
+
+## Physical screen · 2027-01-01
+
+The dedicated test ran once and passed at `f17e37d413af14c8542634c78925e404358b3bec` with the registered command. Hardware was the 8 GB Apple M2 with eight GPU cores, macOS 27.3.1 (26C91), Rust 1.101.0, locked default test profile, Metal API validation on and a 32-lane SIMD width for each pipeline. Both operations covered 14,434 elements from repetitions of the twelve pairs. All guards and input-preservation checks passed.
+
+All residual outputs matched the rounded FP32 oracle. The maximum absolute and RMS differences against the FP64 sum were zero at every length, including the large operand pair where FP64 itself rounds away the smaller addend. The gated product preserved the sign and nonzero magnitude at (−100, 2¹⁰⁰). For lengths above one, the first maximum error was at zero-based index 7, the (8, −16) pair. All FP64 statistics are **Unchecked**. These observations establish neither general numerical acceptance nor throughput.
+
+| Operation | Elements | Maximum absolute error | RMS error | First worst index |
+|---|---:|---:|---:|---:|
+| Residual | 1 | 0.0 | 0.0 | 0 |
+| Residual | 31 | 0.0 | 0.0 | 0 |
+| Residual | 32 | 0.0 | 0.0 | 0 |
+| Residual | 33 | 0.0 | 0.0 | 0 |
+| Residual | 2048 | 0.0 | 0.0 | 0 |
+| Residual | 6144 | 0.0 | 0.0 | 0 |
+| Residual | 6145 | 0.0 | 0.0 | 0 |
+| SwiGlu | 1 | 3.20967377571348e-19 | 3.20967377571348e-19 | 0 |
+| SwiGlu | 31 | 1.8430668831115327e-6 | 4.683392668475174e-7 | 7 |
+| SwiGlu | 32 | 1.8430668831115327e-6 | 5.644822647411031e-7 | 7 |
+| SwiGlu | 33 | 1.8430668831115327e-6 | 5.558637087869824e-7 | 7 |
+| SwiGlu | 2048 | 1.8430668831115327e-6 | 5.327184550552507e-7 | 7 |
+| SwiGlu | 6144 | 1.8430668831115327e-6 | 5.321989830106326e-7 | 7 |
+| SwiGlu | 6145 | 1.8430668831115327e-6 | 5.321556778327253e-7 | 7 |
+
+Restrict interpretation to the stored finite normal or zero inputs tested here. There is no guarantee that Metal preserves subnormal operands or intermediate results. In particular, a subnormal gate multiplied by a large up value can contribute to a normal mathematical result even though flushing the gate to zero loses it. Splitting the exponential avoids one overflow mechanism. It cannot recover a flushed input. Exclude cases requiring recovery from intermediate underflow or overflow from any accuracy claim.

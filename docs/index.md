@@ -107,7 +107,7 @@ The [FP32 calibration plan](../experiments/engine/e07/calibration.md) specifies 
 
 On the [physical M2 exact screen](../experiments/engine/e07-attention.md#physical-exact-screen-result--2027-01-01), all 459,264 analytic outputs matched. The position-sensitive whole-prompt and chunked outputs agreed bit for bit. The [physical floating-point calibration](../experiments/engine/e07-attention.md#physical-floating-point-calibration--2027-01-01) recorded unchecked errors for 7,828 finite outputs across seven cases. The [portable validator tests](../experiments/engine/e07-attention.md#portable-tests-of-the-exact-validator--2027-01-01) reject planted causal, grouping and output-completeness failures using the same exact fixture. Model parity and performance remain open.
 
-The [Qwen3 Metal RoPE and cache-write protocol](../experiments/engine/e07-rope.md) records the fixed geometry, absolute positions, F32 and F16 trace boundaries, and synthetic host checks. The physical operator screen and model integration remain pending.
+The [Qwen3 Metal RoPE and cache-write protocol](../experiments/engine/e07-rope.md) records the fixed geometry, absolute positions, F32 and F16 trace boundaries, and synthetic host checks. On the physical M2, chunked outputs matched the whole prompt bit for bit. All 3,072 cached keys matched the independently rounded F16 reference. Model integration remains pending.
 
 ## 2027-01-01 · E05 and E07 validation
 
@@ -131,7 +131,7 @@ The [first feed-forward slice](../experiments/engine/forward/protocol.md) stream
 
 ## 2027-01-01 · Qwen3 residual and SwiGLU
 
-[Pointwise Metal protocol](../experiments/engine/pointwise.md) covers residual addition and the gated product for the first forward pass. Compare FP32 results with a separate FP64 formula, including a large multiplier that exposes premature underflow.
+[Pointwise Metal protocol](../experiments/engine/pointwise.md) covers residual addition and the gated product for the first forward pass. All 14,434 residual sums matched their rounded references on the M2. The gated product preserved a small nonzero result with a large multiplier. General numerical acceptance remains open.
 
 ## 2027-01-01 · Dense Qwen3 reference
 
@@ -251,11 +251,11 @@ The [E05 floating-point calibration](../experiments/engine/e05/float-results.md)
 
 The [offline packing fault controls](../experiments/engine/e05/float-calibration.md#host-packing-fault-controls) exercised Q4_K scale/minimum high bits and Q6_K high-plane and signed-scale bits through the calibration fixture writer. All four planted faults changed only the targeted probe as expected.
 
-The [E05 embedding lookup](../experiments/engine/e05/embeddings.md) expands selected Q4_K and Q6_K rows in token order into a contiguous F32 GPU buffer. The exact independent GGML screen is queued.
+The [E05 embedding lookup](../experiments/engine/e05/embeddings.md) expands selected Q4_K and Q6_K rows in token order into a contiguous F32 GPU buffer. All 25,600 selected values matched independent GGML results bit for bit on the physical M2.
 
 ### Qwen3 FP32 Metal RMSNorm
 
-The [RMSNorm protocol](../experiments/engine/rms-norm.md) covers both token-wide rows and separate Q and K head rows before RoPE. The baseline uses one SIMD group per row with no global or threadgroup scratch. Physical numerical validation is pending. [Prior work](prior-art.md#qwen3-metal-rmsnorm--2027-01-01)
+The [RMSNorm protocol](../experiments/engine/rms-norm.md) covers both token-wide rows and separate Q and K head rows before RoPE. The baseline uses one SIMD group per row with no global or threadgroup scratch. The physical M2 screen recorded 20,718 finite outputs. Maximum absolute error against FP64 was 2.54e-7. General acceptance remains open. [Prior work](prior-art.md#qwen3-metal-rmsnorm--2027-01-01)
 
 ### E08 · Scratch memory across GPU completion boundaries
 

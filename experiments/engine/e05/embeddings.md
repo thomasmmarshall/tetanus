@@ -31,4 +31,16 @@ MTL_DEBUG_LAYER=1 cargo test --locked -p tetanus-cli --test packed_metal \
   gpu::compare_packed_and_materialized -- --ignored --exact --nocapture
 ```
 
-Require digest `81cbc71ae9fdcd785bafd1fde1b7231e098cb8fd2a2fd83baea3df91ace72be3` for the 213,816-byte archive. Each GPU filter should run exactly one test. Record exact source revision, hardware, Metal runtime, Rust version and output counts. Model integration can then compare the embedding stage against real GGML rows for the same token sequences after manifest verification. The first screen is synthetic and awaits an exclusive slot.
+Require digest `81cbc71ae9fdcd785bafd1fde1b7231e098cb8fd2a2fd83baea3df91ace72be3` for the 213,816-byte archive. Each GPU filter should run exactly one test. Record exact source revision, hardware, Metal runtime, Rust version and output counts. Model integration can then compare the embedding stage against real GGML rows for the same token sequences after manifest verification.
+
+## Physical synthetic screen · 2027-01-01
+
+On 2027-01-01, the physical 8 GiB Apple M2 (Mac14,2, arm64) ran the synthetic embedding protocol at `8fab66f6d41faf45f6b6ea60aed234f85780b5da` under macOS 27.3.1 (26C91) with Homebrew Rust 1.101.0 and default locked Cargo test settings. The runtime compiled MSL 2.4 with fast math and FMA contraction disabled. The logs confirm Metal API Validation and one passing physical test per exact filter, with seven other tests filtered out in each run.
+
+| Screen | Comparisons | Maximum absolute error |
+|---|---:|---:|
+| Q4_K direct row expansion versus GGML F32 bits | 12,800 / 12,800 exact | 0 |
+| Q6_K direct row expansion versus GGML F32 bits | 12,800 / 12,800 exact | 0 |
+| Same-source packed matvec and materialized regression, both formats | 504 / 504 exact | 0 |
+
+The embedding fixture digest was `81cbc71ae9fdcd785bafd1fde1b7231e098cb8fd2a2fd83baea3df91ace72be3` (213,816 bytes), generated with the independently verified Homebrew GGML 1.4.0 library. Requests selected `[0]`, `[0,42,42]` and `[41]` from 43-row tables at both widths, including byte-stride padding. The out-of-vocabulary batch wrote no prefix, overlapping bindings were rejected and sentinels survived. Both packed matvec pipelines reported 32 SIMD lanes per row. These results validate the synthetic operator and the existing exact matvec regression. Full-model embedding parity and prompt performance remain open.
