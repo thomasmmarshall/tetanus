@@ -131,7 +131,7 @@ The [native packed tile protocol](../experiments/engine/e07/packed-tile.md) comp
 
 On the [physical M2 exact screen](../experiments/engine/e07-attention.md#physical-exact-screen-result--2027-01-01), all 459,264 analytic outputs matched. The position-sensitive whole-prompt and chunked outputs agreed bit for bit. The [physical floating-point calibration](../experiments/engine/e07-attention.md#physical-floating-point-calibration--2027-01-01) recorded unchecked errors for 7,828 finite outputs across seven cases. The [portable validator tests](../experiments/engine/e07-attention.md#portable-tests-of-the-exact-validator--2027-01-01) reject planted causal, grouping and output-completeness failures using the same exact fixture. Model parity and performance remain open.
 
-The [Qwen3 Metal RoPE and cache-write protocol](../experiments/engine/e07-rope.md) records the fixed geometry, absolute positions, F32 and F16 trace boundaries, and synthetic host checks. On the physical M2, chunked outputs matched the whole prompt bit for bit. All 3,072 cached keys matched the independently rounded F16 reference. Model integration remains pending.
+The [Qwen3 Metal RoPE and cache-write protocol](../experiments/engine/e07-rope.md) records the fixed geometry, absolute positions, F32 and F16 trace boundaries, and synthetic host checks. On the physical M2, chunked outputs matched the whole prompt bit for bit. All 3,072 cached keys matched the independently rounded F16 reference. Model integration remains pending. The [optional pre-cache K tap](../experiments/engine/e07-rope.md#optional-f32-key-trace) exposes the F32 rotated values used for F16 storage, without changing the default path.
 
 ## 2027-01-01 · E05 and E07 validation
 
