@@ -55,3 +55,13 @@ fn invalid_data_cannot_look_like_agreement() {
         );
     }
 }
+
+#[test]
+fn rms_survives_extreme_finite_reference_scales() {
+    for scale in [1e-170, 1e170, f64::MAX, f64::from_bits(1)] {
+        let stats = compare(&[0.], &[scale], None).unwrap();
+        assert_eq!(stats.rms, scale);
+    }
+    let mixed = compare(&[0.; 4], &[1e170, 1e-170, 0., 0.], None).unwrap();
+    assert_eq!(mixed.rms, 5e169);
+}

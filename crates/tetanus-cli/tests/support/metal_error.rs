@@ -45,11 +45,9 @@ pub fn compare(actual: &[f32], reference: &[f64], bounds: Option<Bounds>) -> Res
         Some(_) => Verdict::Pass,
     };
     let mut max_abs = 0.0_f64;
-    let mut sum = 0.0;
     for (i, (&candidate, &expected)) in actual.iter().zip(reference).enumerate() {
         let error = (f64::from(candidate) - expected).abs();
-        sum += error * error;
-        if !sum.is_finite() {
+        if !error.is_finite() {
             return Err(Error::NonFinite(i));
         }
         max_abs = max_abs.max(error);
@@ -63,10 +61,21 @@ pub fn compare(actual: &[f32], reference: &[f64], bounds: Option<Bounds>) -> Res
             }
         }
     }
+    // Normalize before squaring so finite errors near either exponent
+    // limit do not overflow or disappear from a single-scale fixture.
+    let rms = if max_abs == 0.0 {
+        0.0
+    } else {
+        let squares = actual.iter().zip(reference).map(|(&x, &y)| {
+            let scaled = (f64::from(x) - y) / max_abs;
+            scaled * scaled
+        });
+        max_abs * (squares.sum::<f64>() / actual.len() as f64).sqrt()
+    };
     Ok(Report {
         count: actual.len(),
         max_abs,
-        rms: (sum / actual.len() as f64).sqrt(),
+        rms,
         verdict,
     })
 }
