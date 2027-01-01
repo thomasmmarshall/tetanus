@@ -10,6 +10,8 @@ The [synthetic byte ledger](../experiments/engine/forward/activation-bytes.md) c
 
 [Joined CPU and Metal first block](../experiments/qwen3-reference/joined-zero.md) completed nine pinned M2 diagnostics. Two V cache differences reached four attention coordinates. Parity remains Unchecked.
 
+[Pinned sequence protocol](../experiments/qwen3-reference/joined-sequence.md) compares four cold cache schedules on each backend.
+
 ## 2027-01-01 · Pre-commit index lookups
 
 Hypothesis. Listing required entries once keeps Git process count independent of the number of required files. In the [synthetic hook fixture](../scripts/test-pre-commit), compare a clean alternate index and an ignored staged deletion of a late required input on the parent and candidate. Count Git ls-files processes, including the separate untracked scan. Require two on success and one on missing input. Stop on a changed diagnostic, acceptance mismatch or excess count. Preserve the per-file cases. No timing, model, seed or hardware measurement.
@@ -193,7 +195,7 @@ On the physical 8 GiB M2, the layerwise Rust reference matched an independent GG
 
 ## 2027-01-01 · Pinned Qwen3 sequence supervisor
 
-The [three-token supervisor](../experiments/qwen3-reference/block_sequence.py) checks four partitions of `[0, 42, 42]` for exact F32 agreement within each arm and verifies K/V cache rounding. It reports nine CPU versus Metal diagnostics per position as Unchecked. Only synthetic validator tests have run for this implementation. Worker integration and physical results are pending.
+The [three-token supervisor](../experiments/qwen3-reference/block_sequence.py) checks four partitions of `[0, 42, 42]` for exact F32 agreement within each arm and verifies K/V cache rounding. It reports nine CPU versus Metal diagnostics per position as Unchecked. Only synthetic validator tests have run for this implementation. The release-gated worker is integrated. Physical results are pending.
 
 ## 2027-01-01 · E04 offline parity controls
 
