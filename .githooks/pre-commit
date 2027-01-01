@@ -33,11 +33,19 @@ set -- .github/workflows/codex-reviews.yml .githooks/pre-commit .githooks/pre-pu
     experiments/engine/lowbit/results.csv \
     experiments/qwen3-reference/run_gguf.py experiments/qwen3-reference/test_gguf_oracle.py \
     experiments/qwen3-reference/test_run_gguf.py
+# Required paths above are literal ASCII filenames. Git quotes unusual names
+# (including embedded newlines). Match whole lines in declaration order.
+tracked=$(git ls-files --cached -- "$@")
+newline='
+'
 for input do
-    if ! git ls-files --error-unmatch -- "$input" > /dev/null 2>&1; then
-        printf 'Required check input is missing from the index: %s\n' "$input" >&2
-        exit 1
-    fi
+    case "$newline$tracked$newline" in
+        *"$newline$input$newline"*) ;;
+        *)
+            printf 'Required check input is missing from the index: %s\n' "$input" >&2
+            exit 1
+            ;;
+    esac
 done
 set -- "$@" .gitignore .githooks crates scripts experiments/001 experiments/002/harness experiments/phase2b experiments/baseline/m2 \
     experiments/engine/e17_cost.rs experiments/engine/e17-cost.tsv

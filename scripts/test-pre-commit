@@ -54,6 +54,39 @@ git -c core.hooksPath=/dev/null -c user.name='Hook fixture' \
 touch scripts/generated.log unrelated.note
 
 export GIT_INDEX_FILE="$fixture/alternate-index"
+# Probe the actual hook with a clean alternate index and a late missing
+# requirement. Count Git processes rather than imposing a wall-clock limit.
+cp .git/index "$GIT_INDEX_FILE"
+GIT_TRACE2_EVENT="$fixture/clean.jsonl" "$hook"
+late=experiments/qwen3-reference/test_run_gguf.py
+printf '/%s\n' "$late" >> .gitignore
+git add -- .gitignore
+git rm -q --cached -- "$late"
+if GIT_TRACE2_EVENT="$fixture/missing.jsonl" "$hook" > "$fixture/hook.log" 2>&1; then
+    echo "Pre-commit accepted an ignored required file missing from the index" >&2
+    exit 1
+fi
+grep -Fq "Required check input is missing from the index: $late" "$fixture/hook.log"
+# The earlier declaration must win even when its name sorts after the other.
+git rm -q --cached -- scripts/tetanus
+if "$hook" > "$fixture/hook.log" 2>&1; then
+    echo 'Pre-commit accepted multiple missing inputs' >&2
+    exit 1
+fi
+grep -Fxq 'Required check input is missing from the index: scripts/tetanus' "$fixture/hook.log"
+git restore --source=HEAD --worktree -- .gitignore
+python3 -B - <<'PY'
+import json
+
+for case, expected in (("clean", 2), ("missing", 1)):
+    with open(case + ".jsonl", encoding="utf-8") as stream:
+        count = sum(event.get("name") == "ls-files"
+                    for event in map(json.loads, stream)
+                    if event.get("event") == "cmd_name")
+    if count != expected:
+        raise SystemExit(f"{case} hook ran git ls-files {count} times, expected {expected}")
+PY
+
 for input do
     cp .git/index "$GIT_INDEX_FILE"
     "$hook"
@@ -104,3 +137,15 @@ for input in crates/sample/src/local.rs scripts/extra-test experiments/001/local
     rm "$input"
 done
 "$hook"
+
+# A pathspec also selects descendants. A staged directory must not satisfy
+# the requirement for the exact scripts/check file.
+rm scripts/check
+mkdir scripts/check
+touch scripts/check/child
+git add -A -- scripts/check
+if "$hook" > "$fixture/hook.log" 2>&1; then
+    echo 'Pre-commit accepted a directory in place of scripts/check' >&2
+    exit 1
+fi
+grep -Fxq 'Required check input is missing from the index: scripts/check' "$fixture/hook.log"
