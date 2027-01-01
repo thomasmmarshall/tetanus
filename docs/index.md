@@ -167,6 +167,8 @@ The Rust planner consumes aggregate scores and returns one ordered keep list per
 
 [Citation telemetry](../experiments/001/citation-telemetry.md) checks the verified manifest entry and execution controls. Synthetic tests cover zero and increasing swap counts, counter failures and aborted runs. No inference or memory measurement.
 
+The [retrospective decision audit](../experiments/001/reasoning-audit.md) found 29 invoice omissions and one receipt omission. Policy wording plus receipt presence determines every decision in these fixtures. The strict gate is unchanged.
+
 The [integrated runner](../experiments/001/citation-runner.md) completed the 56 scripted episodes offline and stopped on an injected backend failure. The subsequent model run completed with no swap-out increase.
 
 The [citation episode adapter](../experiments/001/citation_adapter.py) reuses the pilot turn loop and starts a fresh Rust tool session per episode. Offline checks compare raw replies, tool isolation and budget failures with scripted backends. No model or performance measurements.
