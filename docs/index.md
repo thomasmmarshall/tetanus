@@ -51,3 +51,9 @@ The [download manifest](../experiments/baseline-models.lock) fixes three Q4_K_M 
 [Hardware measurements](../experiments/000/results.md) show 84.51 GB/s logical matrix throughput on the GPU for 256 MiB. The file-read comparison did not isolate SSD traffic. [Warm inference measurements](../experiments/baseline/results.md) show full layer offload on all three models. System swap-outs rose during 4B execution. Start with 1.7B for harness integration, then retain the 4B parent for the planned quality study with memory monitoring. Speed alone cannot select the best model.
 
 ![Warm prompt and decode throughput](../experiments/baseline/throughput.svg)
+
+## 2027-01-01 · Apple bindings build time
+
+Enabling only the Foundation and Metal APIs used by the CLI should shorten a clean build. Compare default features at e45d5b7 with restricted features on the same Mac. Run one offline `cargo check --locked --workspace --all-targets` per configuration with a fresh target directory and a populated crate cache. Keep the change only if elapsed time falls and all checks and the Metal doctor pass.
+
+Apple M2, arm64, Homebrew rustc 1.101.0, dev profile with debug information. Cargo reported 9.05 s with defaults and 1.73 s with the feature list in this commit. GPU timing requires the Metal crate's `objc2-core-foundation` feature, which the initial build omitted. With that feature restored, `scripts/check` and `cargo run --locked -- doctor` passed, including F32 matvec and stream checksum validation. One ordered pair of local builds leaves filesystem cache effects uncontrolled and does not predict hosted runner queues.
