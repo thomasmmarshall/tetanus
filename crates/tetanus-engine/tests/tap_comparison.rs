@@ -7,7 +7,7 @@ use tetanus_reference::{activation::TiledPromptMeans, activation_readback};
 
 fn compare(layer: usize, width: usize, inputs: &[&[f32]], tile_rows: usize) {
     let gate = [1., 0.].repeat(width);
-    let coefficient = |i: usize| (1 + i % 5) as f32 * if i % 2 == 0 { 1. } else { -1. };
+    let coefficient = |i: usize| (1 + i % 5) as f32 * if i.is_multiple_of(2) { 1. } else { -1. };
     let up: Vec<_> = (0..width).flat_map(|i| [0., coefficient(i)]).collect();
     let mut down = vec![0.; width];
     down[0] = 1.;
