@@ -43,3 +43,5 @@ The [download manifest](../experiments/baseline-models.lock) fixes three Q4_K_M 
 [Hardware protocol](../experiments/000/protocol.md) now covers validated F32 and streaming kernels, empty dispatches and bounded file reads. The physical-Mac commit hook checks the shaders before any timing.
 
 [Inference protocol](../experiments/baseline/protocol.md) fixes llama-bench arguments and how to handle incomplete or CPU-only runs. The CLI reads model IDs and exact sizes from the manifest.
+
+[Study 001 development fixtures](../experiments/001/development.md) exercise 18 policy flips and two missing-receipt pairs. The CLI provides isolated records, scratch and exact scoring. No model answers have been scored.

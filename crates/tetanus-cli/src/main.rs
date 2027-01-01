@@ -1,10 +1,11 @@
+mod evaluation;
 #[cfg(target_os = "macos")]
 mod gpu;
 #[cfg(target_os = "macos")]
 mod hardware;
 mod inference;
 
-const USAGE: &str = "usage: tetanus doctor | hardware | models list | benchmark <model-id>";
+const USAGE: &str = "usage: tetanus doctor | hardware | models list | benchmark <model-id> | evaluate self-check|case|score|score-pair|tools";
 
 fn main() -> Result<(), String> {
     let args = std::env::args_os()
@@ -26,6 +27,7 @@ fn main() -> Result<(), String> {
             Err("Metal requires macOS".into())
         }
         [cmd, ..] if cmd == "models" || cmd == "benchmark" => inference::run(&args),
+        [cmd, rest @ ..] if cmd == "evaluate" => evaluation::run(rest),
         _ => Err(USAGE.into()),
     }
 }
