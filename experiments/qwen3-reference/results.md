@@ -18,3 +18,9 @@ All checks met the recorded tolerances. Invalid geometry, wrong tensor length, n
 python3 -B experiments/qwen3-reference/oracle.py | diff -u experiments/qwen3-reference/logits.csv -
 cargo test --locked -p tetanus-reference -- --nocapture
 ```
+
+## Numerical review follow-up
+
+Re-ran on the same host and profiles at `ba473cfa132a7db79e03912531fb3ff0d40337e2`. The full-sequence and four-token oracle errors were `2.6864756363931264e-8` and `2.0357912411395063e-8`, respectively. Argmax, causal prefix agreement and both decode comparisons reproduced the table above.
+
+The original fixture missed finite-magnitude errors because its weights were small. Both new end-to-end numerical tests failed on the original code, returning zero logits for a `1e200` embedding and dropping the contribution from a `-710` gate. The scaled RMS and gated-product implementations passed those tests and the isolated `-800` product test. Zero-valued retry outputs had also masked a retained cache slot. Checking every layer's exact length directly after rollback rejected a deliberate extra-slot mutation. The correct implementation passed that check and reproduced the clean retry logits.
