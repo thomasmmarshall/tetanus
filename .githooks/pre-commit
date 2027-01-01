@@ -8,7 +8,8 @@ set -- .github/workflows/codex-reviews.yml .githooks/pre-commit .githooks/pre-pu
     experiments/001/pilot.py experiments/001/report.py experiments/001/test_pilot.py \
     experiments/baseline-models.lock experiments/baseline/report.py experiments/baseline/throughput.svg \
     experiments/phase2b/example.sh experiments/phase2b/mask_plan.rs experiments/phase2b/protocol.md \
-    experiments/qwen3-reference/logits.csv
+    experiments/qwen3-reference/gguf_oracle.py experiments/qwen3-reference/logits.csv \
+    experiments/qwen3-reference/test_gguf_oracle.py
 for input do
     if ! git ls-files --error-unmatch -- "$input" > /dev/null 2>&1; then
         printf 'Required check input is missing from the index: %s\n' "$input" >&2
