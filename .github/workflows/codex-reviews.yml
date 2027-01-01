@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Publish Codex code and security review statuses
+      - name: Publish Codex code review status
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 -B scripts/codex_review_gate.py
@@ -54,7 +54,7 @@ jobs:
         with:
           persist-credentials: false
       - id: waiting
-        name: Find PRs with missing, pending, or outdated Codex reviews
+        name: Find PRs needing a Codex code review refresh
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 -B scripts/codex_review_gate.py
@@ -80,7 +80,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Refresh missing, pending, or outdated Codex reviews
+      - name: Refresh Codex code review status
         env:
           GH_TOKEN: ${{ github.token }}
           CODEX_REVIEW_PR: ${{ matrix.pull_request }}
