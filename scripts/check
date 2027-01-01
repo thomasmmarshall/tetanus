@@ -49,6 +49,21 @@ rustfmt --edition 2024 --check experiments/phase2b/mask_plan.rs
 rustc --edition 2024 -D warnings --test experiments/phase2b/mask_plan.rs -o "$mask_test"
 "$mask_test"
 scripts/test-mask-doc
+(
+    deduction_tmp=$(mktemp -d)
+    trap 'rm -rf "$deduction_tmp"' EXIT
+    rustfmt --edition 2024 --check experiments/002/deduction/study.rs
+    rustc --edition 2024 -D warnings --test experiments/002/deduction/study.rs -o "$deduction_tmp/test"
+    "$deduction_tmp/test"
+    rustc --edition 2024 -D warnings experiments/002/deduction/study.rs -o "$deduction_tmp/deduction"
+    "$deduction_tmp/deduction" baselines development > "$deduction_tmp/baselines.tsv"
+    diff -u experiments/002/deduction/baselines.tsv "$deduction_tmp/baselines.tsv"
+    "$deduction_tmp/deduction" prompts development > "$deduction_tmp/prompts.tsv"
+    "$deduction_tmp/deduction" keys development > "$deduction_tmp/keys.tsv"
+    cut -f1 "$deduction_tmp/prompts.tsv" > "$deduction_tmp/prompt-ids"
+    cut -f1 "$deduction_tmp/keys.tsv" > "$deduction_tmp/key-ids"
+    diff -u "$deduction_tmp/prompt-ids" "$deduction_tmp/key-ids"
+)
 e17_check=$(mktemp -d)
 trap 'rm -f "$mask_test"; rm -rf "$e17_check"' EXIT
 rustfmt --edition 2024 --check experiments/engine/e17_cost.rs

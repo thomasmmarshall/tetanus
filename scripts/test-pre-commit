@@ -24,6 +24,8 @@ set -- scripts/tetanus scripts/test-launcher scripts/test-mask-doc scripts/test-
     experiments/engine/e01/check_replay.py experiments/engine/e01/replay.json \
     experiments/engine/e01/test_replay.py \
     experiments/engine/e17_cost.rs experiments/engine/e17-cost.tsv \
+    experiments/002/deduction/study.rs experiments/002/deduction/oracle.rs \
+    experiments/002/deduction/baselines.tsv \
     experiments/phase2b/example.sh experiments/phase2b/mask_plan.rs experiments/phase2b/protocol.md \
     experiments/qwen3-reference/gguf_oracle.py experiments/qwen3-reference/test_gguf_oracle.py \
     experiments/qwen3-reference/runtime/control.py experiments/qwen3-reference/runtime/test_control.py \
@@ -89,7 +91,8 @@ git restore --source=HEAD --worktree -- .gitignore "$retired"
 
 cp .git/index "$GIT_INDEX_FILE"
 mkdir -p crates/sample/src
-for input in crates/sample/src/local.rs scripts/extra-test experiments/001/local.py experiments/002/harness/local.py experiments/phase2b/local.rs; do
+for input in crates/sample/src/local.rs scripts/extra-test experiments/001/local.py \
+    experiments/002/deduction/local.rs experiments/002/harness/local.py experiments/phase2b/local.rs; do
     touch "$input"
     if "$hook" > "$fixture/hook.log" 2>&1; then
         echo "Pre-commit accepted an untracked check input at $input" >&2

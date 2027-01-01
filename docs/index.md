@@ -42,6 +42,15 @@ A tool bill of just 1% of the original budget cuts 100× to 50×. This is arithm
 
 **Next decision.** Run the intact model through the four conditions in Study 001. If performance collapses with minimal scaffolding, diagnose the harness before removing any weights.
 
+## 2027-01-01 · Study 002 deductive contrasts
+
+The [deduction protocol](../experiments/002/deduction/protocol.md) separates
+decisive edits from irrelevant edits and distractors across direct
+deduction, directional transitivity, shared bindings, branched proofs,
+local conflict and missing premises. Public calibration and development
+families exercise the independent oracle and shortcut baselines. Sealed
+families and checkpoint comparisons remain pending.
+
 ## 2027-01-01 · Friday review and environment
 
 [Systems](systems.md) · [Capabilities and Cale](capabilities.md) · [Harness evidence](evaluation.md) · [Hugging Face shortlist](models.md) · [000 protocol](../experiments/000/protocol.md)
