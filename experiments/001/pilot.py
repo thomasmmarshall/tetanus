@@ -56,12 +56,17 @@ class Llama:
                     raise ContextLimit
                 raise RuntimeError(data)
             choice = data["choices"][0]
-            return (choice["message"]["content"] or "", data["usage"]["completion_tokens"],
+            return (choice["message"].get("content") or "", data["usage"]["completion_tokens"],
                     choice["finish_reason"])
 
 
 def swaps():
     return int(re.search(r"Swapouts:\s+(\d+)", sp.check_output(["vm_stat"], text=True))[1])
+
+
+def server_env(key):
+    clean = {k: v for k, v in os.environ.items() if not k.startswith("LLAMA_")}
+    return {**clean, "LLAMA_API_KEY": key}
 
 
 @contextlib.contextmanager
@@ -84,7 +89,7 @@ def server(name):
     with sp.Popen(["llama-server", "--offline", "--no-ui", "--host", "127.0.0.1",
                    "--port", str(port), "-m", str(path), "-np", "1", "-c", "4096",
                    "--reasoning", "off", "--cache-ram", "0"],
-                  env={**os.environ, "LLAMA_API_KEY": key}) as proc:
+                  env=server_env(key)) as proc:
         try:
             for _ in range(240):
                 if proc.poll() is not None:
@@ -124,7 +129,12 @@ def episode(engine: Backend, row, prompt, tool=None):
     while row["tokens"] < 256:
         reply, tokens, stop = engine.generate(messages, 256 - row["tokens"])
         row["tokens"] += tokens
-        if stop != "stop" or row["tokens"] > 256:
+        if stop == "tool_calls":
+            row["failure"] = "protocol"
+            return
+        if stop not in ("stop", "length"):
+            raise RuntimeError(f"unexpected finish reason {stop}")
+        if stop == "length" or row["tokens"] > 256:
             row["failure"] = "length"
             return
         call = re.fullmatch(r"CALL ([^\r\n]+)", reply.strip()) if tool else None
@@ -180,7 +190,7 @@ def run(engine, arm, i, world):
         except ContextLimit:
             row.update(correct=False, failure="context")
         except TimeoutError:
-            row.update(correct=False, failure="timeout")
+            row.update(correct=False, failure="timeout", tokens=None)
         finally:
             signal.alarm(0)
         row["ms"] = round(1000 * (time.monotonic() - start))

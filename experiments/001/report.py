@@ -20,8 +20,10 @@ def summarize(rows, models, missing):
         pending[m].remove((arm, i, w))
         if (type(r["correct"]) is not bool or r["correct"] != (r["failure"] == "")
                 or any(type(r[k]) is not int or r[k] < 0 for k in
-                       ("ms", "tokens", "swap_pages", "calls", "errors", "repeats"))):
+                       ("ms", "swap_pages", "calls", "errors", "repeats"))):
             raise ValueError("inconsistent result")
+        if r["failure"] != "timeout" and (type(r["tokens"]) is not int or r["tokens"] < 0):
+            raise ValueError("missing token usage")
         groups[m, arm][i, w] = r
     if any(pending.values()) or len(missing) != 2:
         raise ValueError("incomplete development data")
@@ -36,9 +38,10 @@ def summarize(rows, models, missing):
                    changed_pairs=len(pairs - missing) if purchase else "",
                    missing_correct=sum(i in missing for i, _ in scored) if purchase else "",
                    **{k: failures[k] for k in ("schema", "decision", "amounts", "evidence",
-                                               "missing", "length", "timeout", "context", "calls", "recall")},
+                                               "missing", "length", "timeout", "protocol", "context", "calls", "recall")},
                    **{k + "_total": sum(r[k] for r in group.values())
-                      for k in ("calls", "repeats", "errors", "invoice", "trim_valid", "trim_correct", "tokens", "ms", "swap_pages")},
+                      for k in ("calls", "repeats", "errors", "invoice", "trim_valid", "trim_correct", "ms", "swap_pages")},
+                   tokens_total="" if failures["timeout"] else sum(r["tokens"] for r in group.values()),
                    swap_cases=sum(r["swap_pages"] > 0 for r in group.values()),
                    median_ms=statistics.median(times), p95_ms=times[-(len(times)//20 + 1)])
 

@@ -45,6 +45,28 @@ class PilotTests(unittest.TestCase):
         self.assertEqual(row["failure"], "length")
         self.assertFalse(row["correct"])
 
+    def test_structured_call_is_not_truncation(self):
+        body = b'{"choices":[{"message":{"tool_calls":[{}]},"finish_reason":"tool_calls"}],"usage":{"completion_tokens":7}}'
+        with patch("pilot.http.client.HTTPConnection") as connection:
+            response = io.BytesIO(body)
+            response.status = 200
+            connection.return_value.getresponse.return_value = response
+            row = dict(tokens=0)
+            pilot.episode(pilot.Llama(1, "test"), row, "prompt")
+        self.assertEqual(row, dict(tokens=7, failure="protocol"))
+
+    def test_clean_server_environment(self):
+        with patch.dict(pilot.os.environ, {"LLAMA_ARG_CHAT_TEMPLATE": "other",
+                                           "LLAMA_API_KEY": "ambient", "PATH": "bin"}, clear=True):
+            self.assertEqual(pilot.server_env("local"), {"LLAMA_API_KEY": "local", "PATH": "bin"})
+
+    def test_timeout_has_unknown_usage(self):
+        with patch("pilot.swaps", return_value=0), patch.object(Fake, "generate", side_effect=TimeoutError):
+            row = pilot.run(Fake(), "recall", 0, "")
+        self.assertIsNone(row["tokens"])
+        self.assertEqual(row["failure"], "timeout")
+        self.assertFalse(row["correct"])
+
     def test_complete_pairs_only(self):
         rows = [dict(model="test", arm=a, id=i, world=w, correct=w != "b",
                      failure="amounts" if w == "b" else "", calls=0, repeats=0,
@@ -55,6 +77,11 @@ class PilotTests(unittest.TestCase):
         self.assertEqual(len(rows), 168)
         self.assertEqual(report(rows)[0]["pairs"], 0)
         self.assertEqual(report(rows)[0]["missing_correct"], 2)
+        first = next(r for r in rows if r["arm"] == "inline-checklist")
+        first.update(correct=False, failure="timeout", tokens=None)
+        self.assertEqual(report(rows)[0]["tokens_total"], "")
+        first.update(tokens=0)  # Also suppress incomplete counts from older collectors.
+        self.assertEqual(report(rows)[0]["tokens_total"], "")
         for broken in (rows[:-1], rows + rows[:1]):
             with self.assertRaises(ValueError):
                 report(broken)
