@@ -363,11 +363,54 @@ Searched `site:arxiv.org lessons learned language model evaluations harness`, `s
 - Searches for `arithmetic diagnostics LLM GSM-Symbolic perturbations calculator exact match` and `isolated arithmetic carry exact match BIG-bench` found [GSM-Symbolic](https://arxiv.org/abs/2410.05229), [templates](https://github.com/apple/ml-gsm-symbolic), [BIG-bench arithmetic](https://github.com/google/BIG-bench/blob/main/bigbench/benchmark_tasks/multistep_arithmetic/README.md) and [an arithmetic harness with a documented parsing issue](https://github.com/maxim-saplin/llm_arithmetic). Here each pair shares numbers and changes policy. The model must still choose which amounts to return. Keep parse errors distinct.
 - GSM-Symbolic discussion searches on [Reddit](https://www.reddit.com/r/MachineLearning/comments/1g1wbir) and [Hacker News](https://news.ycombinator.com/item?id=41823822) surfaced debate about controls and inference. Searches for `site:x.com "GSM-Symbolic" Mirzadeh Apple` and `site:x.com "Enabling Large Language Models to Generate Text with Citations" Gao` yielded no verified directly comparable X result. The [linked X thread](https://x.com/MFarajtabar/status/1844456880971858028) was inaccessible. Novelty remains open.
 
+## Study 002 numerical run registration · 2027-01-01
+
+Searched `Qwen3 4B Thinking 2507 Instruct 2507 template max tokens official github Hugging Face discussion`,
+`budget controlled reasoning thinking tokens s1 simple test time scaling github independent evaluation`,
+`site:github.com/ggml-org/llama.cpp discussion Qwen3 thinking budget forced end reasoning limit`,
+`site:arxiv.org reasoning model matched test-time compute tokens budget accuracy overthinking efficiency benchmark`,
+`site:x.com Qwen 4B 2507 thinking instruct token budget qwen` and
+`site:x.com/Qwen_LM "4B" "Thinking-2507"`. Indexed X searches returned no usable posts. Native X was outside the accessible search.
+The [Qwen3 repository](https://github.com/QwenLM/Qwen3) and
+[Thinking model card](https://huggingface.co/Qwen/Qwen3-4B-Thinking-2507)
+describe separate 2507 checkpoints, native thinking boundaries and long-budget benchmarks.
+[s1](https://arxiv.org/abs/2501.19393) and its
+[repository](https://github.com/simplescaling/s1) test forced stops and extensions for test-time scaling.
+The [llama.cpp budget discussion](https://github.com/ggml-org/llama.cpp/discussions/21445)
+and a [parser issue](https://github.com/ggml-org/llama.cpp/issues/28182) illustrate
+why the adapter must validate the actual token transition and receipt boundaries.
+A [public checkpoint discussion](https://www.reddit.com/r/LocalLLaMA/comments/1mj7i8b/qwen34bthinking2507_and_qwen34binstruct2507/)
+raises compute as a confound. The local [run registration](../experiments/002/registration.md) fixes
+short caps, exact independent contrast scoring and a checkpoint-resident counterbalanced schedule.
+Novelty remains open.
+
+## Study 002 matched outcome reporting · 2027-01-01
+
+Searched `contrast sets paired evaluation NLP Gardner CheckList behavior testing GitHub paired accuracy`,
+`paired classification cross tab McNemar benchmark model assessment matched pairs descriptive`,
+`site:github.com marcotcr checklist behavioral testing NLP invariance directional expectation`,
+`site:aclweb.org Beyond Accuracy Behavioral Testing NLP Models CheckList`,
+`site:x.com NLP contrast sets CheckList behavioral testing matched evaluation` and
+`site:x.com marcotcr CheckList behavioral testing NLP contrast sets`. Indexed X
+results were inconclusive. Native X was outside the accessible search.
+[Contrast Sets](https://arxiv.org/abs/2004.02709) use local gold-changing edits.
+[CheckList](https://github.com/marcotcr/checklist) also tests invariance.
+The [minimal-pairs repository](https://github.com/heralddi/minimal-pairs)
+aligns models on the same units to compare their successes. The local scorer
+keeps paired correctness, observed label changes and incomplete receipts
+separate and reports descriptive matched counts. Novelty remains open.
+
 ## Matched Qwen3 reasoning-budget harness · 2027-01-01
 
 Searched `arxiv Qwen3 technical report thinking budget 2505.09388`, `Qwen3 technical report thinking budget 2507 instruct thinking apply chat template official huggingface Qwen`, `site:huggingface.co/Qwen/Qwen3-4B-Instruct-2507 enable_thinking not supported template`, `llama.cpp reasoning budget grammar Qwen3 thinking github discussion reasoning budget`, `site:x.com Qwen 4B Thinking 2507 QwenLM thinking budget`, and `site:x.com/QwenLM "Qwen3-4B-Thinking-2507" budget`. Indexed X searches yielded no relevant posts. Direct X coverage was unavailable.
 
 The [Qwen3 technical report](https://arxiv.org/abs/2505.09388) describes hybrid mode selection and inference budgets. The [Qwen3 repository quickstart](https://github.com/QwenLM/Qwen3/blob/main/docs/source/getting_started/quickstart.md) and the [Thinking-2507](https://huggingface.co/Qwen/Qwen3-4B-Thinking-2507) and [Instruct-2507](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507) cards distinguish fixed-mode releases from original hybrid Qwen3. The [llama.cpp server](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md) describes a reasoning cap and optional forced closure message. Its [per-request budget discussion](https://github.com/ggml-org/llama.cpp/discussions/21445), [parser issue](https://github.com/ggml-org/llama.cpp/issues/28182) and [grammar interaction issue](https://github.com/ggml-org/llama.cpp/issues/20345) document failure modes at the transition into the final answer. This harness uses a backend-independent receipt contract, explicit phase accounting and the same constrained label set on paired synthetic cases. Novelty remains open.
+
+## Fixed-mode checkpoint and token preflight · 2027-01-01
+
+Searched `Qwen3 technical report Thinking 2507 template assistant think newline tokenizer llama.cpp tokenize add_special parse_special apply-template props GGUF GitHub`, `site:github.com/ggml-org/llama.cpp discussions Qwen3 Thinking 2507 grammar reasoning budget tokenize think token apply template`, and `site:x.com Qwen3-4B-Thinking-2507 template think token llama.cpp grammar tokenizer`. No relevant indexed X results surfaced. Direct X was inaccessible.
+
+The [Qwen3 report](https://arxiv.org/abs/2505.09388) describes reasoning modes and budgets. The [Qwen3 quickstart](https://github.com/QwenLM/Qwen3) documents the fixed-mode Thinking opening delimiter in the prompt. The pinned [llama.cpp server contract](https://github.com/ggml-org/llama.cpp/blob/7b923e60a/tools/server/README.md) exposes tokenizer and template operations without generation. Its [GBNF format](https://github.com/ggml-org/llama.cpp/blob/master/grammars/README.md) supports exact token rules, and [parser discussion](https://github.com/ggml-org/llama.cpp/issues/27661) documents ambiguity when ordinary delimiters occur inside thought. Here the check pins two converter templates, independently validates the single-turn boundary and gives the adapter canonical label token paths with a reserved terminator. Novelty remains open.
 
 ## Citation run telemetry · 2027-01-01
 

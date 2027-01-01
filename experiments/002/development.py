@@ -133,6 +133,24 @@ def prepare_archives(cases):
     return archives, rules
 
 
+def contrasts(archives):
+    """Yield matched group membership in stable scorer order."""
+    for (family, _), ids in archives.items():
+        yield family, "query", tuple(ids)
+
+    for unit, family, _, variant, _ in roster():
+        if variant == "original":
+            memberships = {edit: ("original", edit) for edit in EDITS}
+        elif variant == "direct":
+            memberships = {"recall": RECALL, "position": ("distracted", "reordered"),
+                         "value": ("distracted", "replaced"), "missing": ("missing",),
+                         "inline": ("oracle",)}
+        else:
+            continue
+        for name, members in memberships.items():
+            yield family, name, tuple(f"{unit}-{member}" for member in members)
+
+
 def paired(cases, rows, prepared=None):
     """Count all-correct units and answer changes separately within each arm."""
     by_id = {case.id: case for case in cases}
@@ -165,26 +183,17 @@ def paired(cases, rows, prepared=None):
 
     for unit, family, capability, variant, _ in roster():
         ident = f"{unit}-{variant}"
-        passed = answers[ident] == by_id[ident].expected
-        for scope in (capability, family + "/" + capability):
-            groups[scope + "/" + variant].update(total=1, correct=int(passed))
+        key = by_id[ident].expected
         if capability == "evidence-recovery":
             baselines[ident] = dict(rules[ident], recall_reuse=answers[unit + "-direct"] or "")
+        for scope in (capability, family + "/" + capability):
+            counts = groups[scope + "/" + variant]
+            counts.update(total=1, correct=int(answers[ident] == key))
+            for rule, label in baselines.get(ident, {}).items():
+                counts["baseline/" + rule] += int(label == key)
 
-    for (family, _), ids in archives.items():
-        contrast(family, "query", ids)
-
-    for unit, family, _, variant, _ in roster():
-        if variant == "original":
-            contrasts = {edit: ("original", edit) for edit in EDITS}
-        elif variant == "direct":
-            contrasts = {"recall": RECALL, "position": ("distracted", "reordered"),
-                         "value": ("distracted", "replaced"), "missing": ("missing",),
-                         "inline": ("oracle",)}
-        else:
-            continue
-        for name, members in contrasts.items():
-            contrast(family, name, [f"{unit}-{member}" for member in members])
+    for family, name, ids in contrasts(archives):
+        contrast(family, name, ids)
     return dict(groups)
 
 

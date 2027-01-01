@@ -7,13 +7,17 @@ set -- .github/workflows/codex-reviews.yml .githooks/pre-commit .githooks/pre-pu
     scripts/tetanus scripts/test-launcher \
     scripts/test-report scripts/test_codex_review_gate.py \
     experiments/001/citation_adapter.py experiments/001/test_citation_adapter.py \
+    experiments/002/outcomes.py experiments/002/test_outcomes.py \
     experiments/002/development.py experiments/002/test_development.py \
+    experiments/002/registration.json experiments/002/registration.md \
     experiments/001/citation_runner.py experiments/001/test_citation_runner.py \
     experiments/001/citation.py experiments/001/test_citation.py \
     experiments/001/diagnostics.py experiments/001/diagnostics_report.py experiments/001/test_diagnostics.py \
     experiments/002/harness/matched.py experiments/002/harness/test_matched.py \
     experiments/002/live/adapter.py experiments/002/live/test_adapter.py \
     experiments/002/live/native.py experiments/002/live/shim.c experiments/002/live/protocol.md \
+    experiments/002/candidates.lock experiments/002/preflight/check.py \
+    experiments/002/preflight/test_check.py \
     experiments/engine/e00/supervise.py experiments/engine/e00/test_supervise.py \
     experiments/engine/e00/collect.py experiments/engine/e00/test_collect.py \
     experiments/engine/e00/calibrate.py experiments/engine/e00/protocol.md experiments/engine/e00/test_calibrate.py \

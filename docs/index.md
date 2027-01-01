@@ -16,9 +16,9 @@ With Git 2.54.0 (Apple Git-157) on arm64 macOS, Git Trace2 command events on the
 
 [Protocol and results](../experiments/engine/lowbit/protocol.md). An independent decoder verified 72 payloads and error records across ternary mean, fitted ternary, mixed and uniform four-bit layouts. Fitting improved all 18 matched ternary comparisons at the same byte count. The mixed bitmap added eight bytes without reducing error on exact ternary fixtures. At width 129, group width 64 reduced the fitted payload by 112 bytes versus group width 128 by avoiding 64 padding slots per row. The study used invented weights and assessed reconstruction and payload size.
 
-## 2027-01-01 · E00 calibration preparation
+## 2027-01-01 · E00 latency calibration
 
-The [offline schedule and analysis](../experiments/engine/e00/protocol.md) check whether identical controls can exclude an apparent 10% gain in either direction. Synthetic checks cover bias, noise and pressure. The [arm collector and meter protocol](../experiments/engine/e00/collection.md) require matched receipts and nested swap counters. Startup-only increases also block readiness. The [scheduled supervisor](../experiments/engine/e00/collection.md#supervised-run) validates each arm before opening the next. Synthetic controls cover the complete schedule and immediate stop on process, receipt or counter failure. A qualified meter and physical results remain pending.
+The [offline schedule and analysis](../experiments/engine/e00/protocol.md) check whether identical controls can exclude an apparent 10% gain in either direction. Synthetic checks cover bias, noise and pressure. The [arm collector and meter protocol](../experiments/engine/e00/collection.md) require matched receipts and nested swap counters. Startup-only increases also block readiness. The [scheduled supervisor](../experiments/engine/e00/collection.md#supervised-run) validates each arm before opening the next. Synthetic controls cover the complete schedule and immediate stop on process, receipt or counter failure. The [physical M2 series](../experiments/engine/e00/results.md) passed tg128 but failed pp512 after prompt latency drifted. Latency comparisons remain blocked. Energy still requires a qualified meter.
 
 ## 2027-01-01 · Development launcher
 
@@ -117,7 +117,7 @@ The [FP32 calibration plan](../experiments/engine/e07/calibration.md) specifies 
 
 ## 2027-01-01 · E07 four-token packed prefill
 
-The [native packed tile protocol](../experiments/engine/e07/packed-tile.md) compares Q4_K and Q6_K projections against repeated matvec and independent exact controls. Host checks reuse the serial fixtures. The physical tile screen and performance remain open.
+The [native packed tile protocol](../experiments/engine/e07/packed-tile.md) compares Q4_K and Q6_K projections against repeated matvec and independent exact controls. On Apple M2 all 420 tiled outputs matched both controls exactly. Throughput remains unmeasured.
 
 ## 2027-01-01 · E07 bounded causal attention
 
@@ -291,7 +291,7 @@ The [offline packing fault controls](../experiments/engine/e05/float-calibration
 
 The [E05 embedding lookup](../experiments/engine/e05/embeddings.md) expands selected Q4_K and Q6_K rows in token order into a contiguous F32 GPU buffer. All 25,600 selected values matched independent GGML results bit for bit on the physical M2.
 
-The [serial packed prefill control](../experiments/engine/e05/serial-prefill.md) applies the same packed projection to each token row in one compute encoder. It fixes the layout and exact synthetic tail cases for comparison with a tiled kernel.
+The [serial packed prefill control](../experiments/engine/e05/serial-prefill.md) applies the same packed projection to each token row in one compute encoder. All 420 synthetic outputs matched the independent scalar control exactly on Apple M2, including partial token tiles.
 
 ### Qwen3 FP32 Metal RMSNorm
 
@@ -308,6 +308,21 @@ The [synthetic protocol](../experiments/engine/e16/protocol.md) fixes intermedia
 ### E16 · Exact ternary scales after regrouping
 
 All five [synthetic scale controls](../experiments/engine/provenance.md#synthetic-result) passed at group sizes 64 and 128. Conflicts identified the first pair of incompatible source scales. Equal-scale and zero-code controls preserved decoded values even when the whole-block copy rejected the coordinate order.
+
+## 2027-01-01 · Study 002 matched 4B development run registration
+
+The [registration](../experiments/002/registration.md) fixes the 324-cell development
+plan, caps, sweep order, scorer denominators and abort criteria. The associated
+[JSON](../experiments/002/registration.json) pins raw split exports and the candidate
+manifest. The token preflight and model run remain pending.
+
+## 2027-01-01 · Study 002 matched outcome report
+
+The [independent outcome report](../experiments/002/outcomes.py) joins a completed
+324-cell development ledger to the public generators' scoring exports. It preserves
+family, variant and paired counts, signed proof depths and shortcut controls. Review
+the scripted checks with `python3 -B experiments/002/test_outcomes.py`. The
+fixtures exercise aggregation before checkpoint execution.
 
 ## 2027-01-01 · Study 002 integrated rehearsal
 
@@ -326,6 +341,10 @@ All ten renderer tests passed on Apple M2 with the locked debug test profile, in
 Compare free and grammar-constrained decoding, independently add policy-neutral arithmetic, and test whether a worked exchange improves verified invoice reads and exact copying. Repeat the strict 20-pair guided inline feasibility gate on fresh development families with only the grammar enabled.
 
 [Measured diagnostics](../experiments/001/diagnostics-results.md) · 104 episodes on the M2. The grammar raised strict schema validity from 0/16 to 16/16 on matched prompts. A worked tool example raised verified invoice read-and-copy success from 0/8 to 8/8. Supplied arithmetic yielded no fully correct pair. The fresh grammar-only feasibility gate stayed at 0/20 against a threshold of 16/20. Evidence was the most frequent field failure. System swap-outs increased. Pruning remains paused.
+
+## 2027-01-01 · Study 002 checkpoint and token preflight
+
+The [preflight protocol](../experiments/002/preflight/protocol.md) checks both fixed-mode checkpoint identities, native single-user prompt boundaries, exact final choice paths and context reserves. Synthetic controls exercise rejection paths. Native preflight is pending. [Prior work](prior-art.md#fixed-mode-checkpoint-and-token-preflight--2027-01-01)
 
 ## 2027-01-01 · Study 002 matched Qwen3 harness
 

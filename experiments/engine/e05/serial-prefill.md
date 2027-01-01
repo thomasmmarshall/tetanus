@@ -22,4 +22,4 @@ MTL_DEBUG_LAYER=1 cargo test --locked -p tetanus-cli --test packed_metal \
   -- --ignored --exact --nocapture
 ```
 
-Use default locked Cargo test flags and the existing runtime MSL 2.4 compilation with fast math and FMA contraction disabled. Run the last command only in a directly granted physical Mac slot. Require one executed GPU test and record source SHA, hardware, OS runtime and compiler. The existing packed decode exact test provides the separate single-token regression. No physical serial-prefill result is reported yet.
+Use default locked Cargo test flags and the existing runtime MSL 2.4 compilation with fast math and FMA contraction disabled. Run the last command only in a directly granted physical Mac slot. Require one executed GPU test and record source SHA, hardware, OS runtime and compiler. The existing packed decode exact test provides the separate single-token regression. See the [paired physical results](../e07/packed-tile.md#physical-exact-screens--2027-01-01).
