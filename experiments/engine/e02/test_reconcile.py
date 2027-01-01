@@ -1,6 +1,6 @@
 import unittest
 
-from reconcile import compare
+from reconcile import compare, validate_pinned
 from gguf_oracle import TensorRows
 
 
@@ -36,6 +36,18 @@ class ReconcileTest(unittest.TestCase):
         ]:
             with self.subTest(field=old), self.assertRaises(ValueError):
                 compare(REPORT.replace(old, new), directory, 128, 704, 8)
+
+
+    def test_pinned_postconditions_reject_matching_but_wrong_inventories(self):
+        expected = {"physical_tensors": 311, "payload_bytes": 1_276_487_680}
+        directory = {"output.weight": TensorRows(128, 144, (4, 256), 12)}
+        self.assertEqual(validate_pinned(expected, directory)["output_source"], "output.weight")
+        for key in expected:
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, key):
+                validate_pinned({**expected, key: expected[key] - 1}, directory)
+        tied = {"token_embd.weight": directory["output.weight"]}
+        with self.assertRaisesRegex(ValueError, r"explicit output\.weight"):
+            validate_pinned(expected, tied)
 
 
 if __name__ == "__main__":

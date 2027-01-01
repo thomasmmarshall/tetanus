@@ -92,6 +92,15 @@ def compare(report, directory, data_offset, file_bytes, kv_elements):
             "logical_bytes_by_component": dict(components)}
 
 
+def validate_pinned(result, directory):
+    for key, expected in [("physical_tensors", 311), ("payload_bytes", 1_276_487_680)]:
+        if result[key] != expected:
+            raise ValueError(f"pinned {key}: expected {expected}, got {result[key]}")
+    if "output.weight" not in directory:
+        raise ValueError("pinned directory is missing explicit output.weight")
+    return {**result, "output_source": "output.weight"}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--models", type=Path, required=True)
@@ -112,6 +121,7 @@ def main():
     config = oracle.config
     result = compare(report, oracle.tensors, oracle.data_offset, file_bytes,
                      2 * config["layers"] * config["kv_heads"] * config["head_dim"])
+    result = validate_pinned(result, oracle.tensors)
     print(json.dumps({"model": identity, **result}, sort_keys=True, indent=2))
 
 

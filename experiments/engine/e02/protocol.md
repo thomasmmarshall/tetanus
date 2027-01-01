@@ -2,7 +2,7 @@
 
 **Hypothesis.** The execution inventory agrees exactly with the GGML directory for the manifest-pinned Qwen3 1.7B Q4_K_M. Compare all physical tensor names, shapes, types, absolute offsets, row strides and payload bytes, and reconcile both logical read columns and their component totals. The independent directory comes from the existing Qwen reference's GGML reader with allocation disabled. The comparator reverses the oracle's matrix shape convention and derives logical roles from the pinned graph. It verifies the combined header and alignment size against GGML's aligned data offset.
 
-Require 311 physical tensors, 1,276,487,680 payload bytes and a 1,282,439,264-byte file, as established by the [storage control](../../../docs/model-inspect.md). Expect an explicit vocabulary projection. Stop on missing prerequisites, manifest failure, process failure or the first discrepancy. Retain the error locally. Synthetic planted offsets, orientation, alignment and totals errors must be detected before requesting a slot. There is no calibration, sealed evaluation, inference, timing or seed.
+Require 311 physical tensors, 1,276,487,680 payload bytes and a 1,282,439,264-byte file, as established by the [storage control](../../../docs/model-inspect.md). Require an explicit vocabulary projection and its source name, `output.weight`, in the success JSON. Stop on missing prerequisites, manifest failure, process failure or the first discrepancy. Retain the error locally. Synthetic planted offsets, orientation, alignment, totals and pinned postcondition errors must be detected before requesting a slot. There is no calibration, sealed evaluation, inference, timing or seed.
 
 ## Physical Mac queue request
 
