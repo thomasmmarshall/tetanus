@@ -272,19 +272,22 @@ def valid_rows(rows, positions):
     )
 
 
-def errors(name, expected, actual, positions):
+def errors(name, expected, actual, positions, *, atol, rtol):
     if not valid_rows(expected, positions) or not valid_rows(actual, positions):
         raise ValueError(f"{name}: invalid token-row shape")
     if len(expected[0]) != len(actual[0]):
         raise ValueError(f"{name}: incompatible feature widths")
     max_abs, per_row = 0.0, []
     worst = [0, 0]
+    first_outside_bound = None
     for position, (expected_row, actual_row) in enumerate(zip(expected, actual)):
         squares = []
         for column, (reference, candidate) in enumerate(zip(expected_row, actual_row)):
             if not all(type(v) in (int, float) and math.isfinite(v) for v in (reference, candidate)):
                 raise ValueError(f"{name}: non-finite or non-numeric value at [{position}, {column}]")
             difference = abs(reference - candidate)
+            if first_outside_bound is None and difference > atol + rtol * abs(reference):
+                first_outside_bound = [position, column]
             if difference > max_abs:
                 max_abs = difference
                 worst = [position, column]
@@ -292,10 +295,14 @@ def errors(name, expected, actual, positions):
         per_row.append(math.fsum(squares))
     elements = positions * len(expected[0])
     return {"max_abs": max_abs, "rms_abs": math.sqrt(math.fsum(per_row) / elements),
-            "worst_index": worst}
+            "worst_index": worst, "first_outside_bound": first_outside_bound}
 
 
-def compare(expected, actual, activation_atol, logit_atol, top_k, min_overlap):
+def compare(expected, actual, activation_atol, logit_atol, top_k, min_overlap, *,
+            activation_rtol=0.0, logit_rtol=0.0):
+    limits = (activation_atol, logit_atol, activation_rtol, logit_rtol)
+    if any(not math.isfinite(limit) or limit < 0 for limit in limits):
+        raise ValueError("tolerances must be finite and nonnegative")
     tokens, actual_tokens = expected["tokens"], actual["tokens"]
     if (not isinstance(tokens, list) or not tokens or not isinstance(actual_tokens, list)
             or tokens != actual_tokens or any(type(t) is not int for t in tokens + actual_tokens)):
@@ -307,10 +314,12 @@ def compare(expected, actual, activation_atol, logit_atol, top_k, min_overlap):
     if reference.keys() != candidate.keys():
         raise ValueError("trace activation names must agree")
     activations = {
-        name: errors(name, rows, candidate[name], len(tokens))
+        name: errors(name, rows, candidate[name], len(tokens),
+                     atol=activation_atol, rtol=activation_rtol)
         for name, rows in reference.items()
     }
-    logit_errors = errors("logits", expected["logits"], actual["logits"], len(tokens))
+    logit_errors = errors("logits", expected["logits"], actual["logits"], len(tokens),
+                          atol=logit_atol, rtol=logit_rtol)
     width = len(expected["logits"][0])
     if not 1 <= top_k <= width or width < 2:
         raise ValueError("top-k must fit the vocabulary, which must contain at least two IDs")
@@ -329,8 +338,8 @@ def compare(expected, actual, activation_atol, logit_atol, top_k, min_overlap):
             "actual_top_two_margin": candidate_row[actual_top[0]] - candidate_row[actual_top[1]],
             "top_k_overlap": len(set(ref_top[:top_k]).intersection(actual_top[:top_k])),
         })
-    failures = [name for name, stats in activations.items() if stats["max_abs"] > activation_atol]
-    if logit_errors["max_abs"] > logit_atol:
+    failures = [name for name, stats in activations.items() if stats["first_outside_bound"] is not None]
+    if logit_errors["first_outside_bound"] is not None:
         failures.append("logits")
     for index, rank in enumerate(rankings):
         if rank["expected_argmax"] != rank["actual_argmax"]:
@@ -339,6 +348,7 @@ def compare(expected, actual, activation_atol, logit_atol, top_k, min_overlap):
             failures.append(f"top-{top_k} overlap at position {index}")
     return {"passed": not failures, "failures": failures, "tokens": tokens,
             "activation_atol": activation_atol, "logit_atol": logit_atol,
+            "activation_rtol": activation_rtol, "logit_rtol": logit_rtol,
             "top_k": top_k, "min_top_k_overlap": min_overlap,
             "activations": activations, "logits": logit_errors, "rankings": rankings}
 
@@ -371,6 +381,8 @@ def main():
     check.add_argument("actual", type=Path)
     check.add_argument("--activation-atol", required=True, type=nonnegative)
     check.add_argument("--logit-atol", required=True, type=nonnegative)
+    check.add_argument("--activation-rtol", type=nonnegative, default=0.0)
+    check.add_argument("--logit-rtol", type=nonnegative, default=0.0)
     check.add_argument("--top-k", type=int, default=10)
     check.add_argument("--min-top-k-overlap", type=nonnegative, default=1.0)
     args = parser.parse_args()
@@ -381,7 +393,8 @@ def main():
             with args.expected.open() as reference, args.actual.open() as candidate:
                 result = compare(json.load(reference), json.load(candidate),
                                  args.activation_atol, args.logit_atol,
-                                 args.top_k, args.min_top_k_overlap)
+                                 args.top_k, args.min_top_k_overlap,
+                                 activation_rtol=args.activation_rtol, logit_rtol=args.logit_rtol)
             print(json.dumps(result, allow_nan=False, indent=2))
             return 0 if result["passed"] else 1
 
