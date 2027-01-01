@@ -1,0 +1,9 @@
+/target/
+/models/
+/runs/
+/.cache/
+.env
+.env.*
+*.gguf
+*.safetensors
+.DS_Store
