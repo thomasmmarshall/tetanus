@@ -1,0 +1,25 @@
+--- a/runs/ip.mm
++++ b/runs/ip.mm
+@@ -15,7 +15,7 @@
+     NSError *error = nil;
+     auto src = [NSString stringWithContentsOfFile:@"crates/tetanus-cli/src/metal_decode/matvec.metal" encoding:NSUTF8StringEncoding error:&error];
+     require(src != nil);
+-    src=[src stringByAppendingString:[NSString stringWithContentsOfFile:@"runs/mergedheads" encoding:NSUTF8StringEncoding error:&error]];
++    src=[src stringByAppendingString:[NSString stringWithContentsOfFile:@"runs/alignedheads" encoding:NSUTF8StringEncoding error:&error]];
+     auto opts = [MTLCompileOptions new];
+     opts.languageVersion = MTLLanguageVersion2_4;
+     opts.fastMathEnabled = NO;
+@@ -42,8 +42,11 @@
+         unsigned char temp[6720];
+         auto data=(unsigned char*)packed.contents+off;
+         memcpy(temp,data,6720);
+-        for(unsigned k=0;k<1680;k++)
+-            for(unsigned j=0;j<4;j++) data[4*k+j]=temp[j*1680+k];
++        for(unsigned k=0;k<32;k++) {
++            memcpy(data+k*192,temp+k*210,192);
++            memcpy(data+6144+k*16,temp+k*210+192,16);
++            memcpy(data+6656+k*2,temp+k*210+208,2);
++        }
+     }
+     fprintf(stderr,"interleave_ns %lld\n",(long long)std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now()-start).count());
+     auto saved=[dev newBufferWithLength:151936*4 options:MTLResourceStorageModeShared];

@@ -10,7 +10,7 @@ We build the experiments and the inference engine together. The experiments tell
 
 [M2 chat results and next steps](docs/handover-2027-01-01.md) · [Research log](docs/index.md) · [Engine design](docs/engine.md) · [Run locally](docs/running.md) · [Prior work](docs/prior-art.md)
 
-On the [latest M2 replay](docs/handover-2027-01-01.md#latest-matched-replay), Tetanus reached 31.67 decode tokens/s and llama.cpp reached 62.60. Both chose the same tokens on this short fixed input.
+On the [latest M2 replay](docs/handover-2027-01-01.md#latest-matched-replay), Tetanus reached 34.59 decode tokens/s and llama.cpp reached 62.44. Both chose the same tokens on this short fixed input.
 
 ## Chat on Apple Silicon
 

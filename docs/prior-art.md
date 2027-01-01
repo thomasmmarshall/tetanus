@@ -981,3 +981,13 @@ Searched `site:github.com Metal fused SwiGLU gate up projections Q4_K ggml`,
 tracks gate/up fusion for Metal. This experiment retains GGUF Q4_K
 scales and the negative-gate split exponential. No directly matching
 paper or indexed X post found. Native X unavailable. Novelty open.
+
+### In-place Q6_K vocabulary interleave · 2027-01-01
+
+Searched `site:github.com llama.cpp quantization repack interleaved rows Q6_K weights at load Metal`,
+`site:arxiv.org weight preprocessing repack quantized GPU GEMV Marlin` and
+`site:x.com llm inference weight repacking Metal GEMV`.
+[ggml CPU repacking](https://github.com/ggml-org/llama.cpp/blob/master/ggml/src/ggml-cpu/repack.h)
+defines multi-row block layouts. Here four independent Q6_K head rows
+share a byte-addressed Metal read with no increase to packed file size.
+No directly comparable X post or paper identified. Novelty remains open.

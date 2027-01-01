@@ -135,3 +135,44 @@ and SwiGLU. The end-to-end evidence did not clear the latency gate.
 Apply [fusion.patch](fusion.patch) to 5e5b3e5 to reproduce the candidate,
 then run the ignored packed prompt tests including fused_gate_matches_separate_projections.
 Keep the step 3 binary as the control for any subsequent work.
+
+## 5. Load-time weight interleave
+
+Start with the fixed vocabulary head. Transform four consecutive packed
+rows in place to interleave equal-offset bytes. Hypothesis: contiguous
+four-byte reads improve GPU throughput. Keep every weight bit, scale and
+accumulation order unchanged. No changes to on-disk GGUF. Use the step 3
+synthetic harness and same nine shuffled rounds with the current head as
+control. Require identical finite output across all 151,936 IDs and lower
+median GPU time before testing the CLI. Count one-time host transform
+cost and scratch bytes separately. Use the same 64-position gate for the
+resident session. Retain the current release if either check fails.
+
+The [initial interleave](interleave.csv) lost all nine rounds, median
+12.196 ms vs 10.900 ms, 41.118 ms one-time in-place C++ transform,
+zero swap increase. Absolute times also changed sharply from step 3.
+Compare only within the same test. Reject byte interleaving. A second
+candidate keeps the four original row calculations and aligns each
+192-byte code payload by separating the 16 scale bytes and two
+multiplier bytes. Identical controls, timing and selection rule.
+
+The [aligned layout](planes.csv) lost eight of nine rounds, 6.658 ms vs
+6.036 ms median, 19.532 ms transform and zero swap increase. The original
+runtime varied substantially between screens. No claim about the cause.
+Both experiments reproduced all 151,936 synthetic scores bit for bit.
+Neither qualified for CLI integration. The original model is unchanged.
+
+**Reproduction.** At 40a21dd plus these experiment files, use the
+[driver](repack.mm) with the same M2, RNG seed 17, Metal 2.4 and Clang
+flags as [projection.md](projection.md). In an empty local runs directory
+copy repack.mm to runs/ip.mm. Concatenate the CLI head.metal with
+[interleave.metal](interleave.metal), renaming their respective entry
+points from head_q6k and head_interleaved to head_0 and head_1, to make
+runs/mergedheads. For the second experiment apply [planes.patch](planes.patch)
+to runs/ip.mm and generate runs/alignedheads using [planes.metal](planes.metal)
+as the second shader, renaming its head_q6k to head_1. Variant 0 is
+always the shipping layout. The comparison harness retains a second
+255,252,480-byte buffer to keep the control available. The transformation
+itself uses a 6,720-byte temporary per four rows reused across groups.
+Startup cost here measures that in-place transform only, excluding
+the harness copy and any model loading. No physical savings established.
