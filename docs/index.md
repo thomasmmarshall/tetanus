@@ -307,7 +307,7 @@ The [E05 embedding lookup](../experiments/engine/e05/embeddings.md) expands sele
 
 The [serial packed prefill control](../experiments/engine/e05/serial-prefill.md) applies the same packed projection to each token row in one compute encoder. All 420 synthetic outputs matched the independent scalar control exactly on Apple M2, including partial token tiles.
 
-The [synthetic three-token block sequence](../experiments/engine/forward/block-sequence.md) applies the same checked operators to [0,42,42] with explicit absolute positions and full-capacity cache bindings. The registered partition comparison is queued for the physical M2.
+The [synthetic three-token block sequence](../experiments/engine/forward/block-sequence.md) applies the same checked operators to [0,42,42] with explicit absolute positions and full-capacity cache bindings. On the physical M2, all three split schedules matched the full three-token dispatch bit-for-bit across all 30 named spans. This checks partition equivalence on the synthetic fixture.
 
 ### Qwen3 FP32 Metal RMSNorm
 
