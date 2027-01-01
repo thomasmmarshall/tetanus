@@ -52,6 +52,23 @@ The [download manifest](../experiments/baseline-models.lock) fixes three Q4_K_M 
 
 ![Warm prompt and decode throughput](../experiments/baseline/throughput.svg)
 
+## 2027-01-01 · Apple bindings build time
+
+Enabling only the Foundation and Metal APIs used by the CLI should shorten a clean build. Compare default features at e45d5b7 with restricted features on the same Mac. Run one offline `cargo check --locked --workspace --all-targets` per configuration with a fresh target directory and a populated crate cache. Keep the change only if elapsed time falls and all checks and the Metal doctor pass.
+
+Apple M2, arm64, Homebrew rustc 1.101.0, dev profile with debug information. Cargo reported 9.05 s with defaults and 1.73 s with the feature list in this commit. GPU timing requires the Metal crate's `objc2-core-foundation` feature, which the initial build omitted. With that feature restored, `scripts/check` and `cargo run --locked -- doctor` passed, including F32 matvec and stream checksum validation. One ordered pair of local builds leaves filesystem cache effects uncontrolled and does not predict hosted runner queues.
+
+## 2027-01-01 · Linux CI Cargo profiles
+
+Test whether disabling debug information and incremental compilation for the Linux CI job moves job execution toward 30 seconds. Compare two manual dispatches with the same hosted runner label, workflow steps and locked dependencies. Stop after one successful treatment. Measure job completion minus start, and track queue time separately as job start minus run creation. No model, GPU or random seeds are involved.
+
+| Hosted run | Revision | Cargo configuration | Queue (s) | Job (s) | Repository checks (s) | Apple target (s) |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| [Control](https://github.com/thomasmmarshall/tetanus/actions/runs/53153376878) | `2900544` | Defaults | 24 | 37 | 25 | 4 |
+| [Trial](https://github.com/thomasmmarshall/tetanus/actions/runs/53153556010) | `be29039` | `CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0` | 4 | 22 | 13 | 5 |
+
+Both runs passed on hosted `ubuntu-latest` runners. The single ordered comparison does not isolate Cargo profile effects from runner variance. The Apple target step took a second longer in the trial.
+
 ## 2027-01-01 · US model extension
 
 [Protocol](../experiments/baseline/us-protocol.md) · [Pinned files](../experiments/baseline-models.lock). Test IBM Granite and Google Gemma with the original warm Metal workloads. Meta Muse Glimmer exceeds physical memory even at IQ2_XXS, so use a separate bounded CPU mapping test.

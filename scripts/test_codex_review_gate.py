@@ -29,6 +29,10 @@ def comment(code, security):
 
 
 class ReviewGateTest(unittest.TestCase):
+    def test_workflow_avoids_the_repository_blocked_trigger(self):
+        workflow = Path(__file__).resolve().parents[1] / ".github/workflows/codex-reviews.yml"
+        self.assertNotIn("pull_request_target", workflow.read_text())
+
     def test_both_current_reviews_must_pass(self):
         self.assertEqual(evaluate([comment(review(), review())], HEAD)[0], "success")
 
