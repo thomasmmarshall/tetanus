@@ -158,24 +158,6 @@ fn cached_decode_matches_full_sequence() {
 }
 
 #[test]
-fn rejected_numeric_chunk_rolls_back_every_layer() {
-    let mut weights = fixture();
-    weights.embedding.fill(0.0);
-    weights.embedding[CONFIG.hidden..2 * CONFIG.hidden].fill(1.0);
-    weights.layers[0].gate.fill(1e308);
-    weights.layers[0].up.fill(1e308);
-    let model = Model::new(CONFIG, weights).unwrap();
-    let mut decoder = model.decoder();
-
-    decoder.append(&[0]).unwrap();
-    assert_eq!(model.full_sequence(&[0, 1]), Err(Error::NonFiniteLogits));
-    assert_eq!(decoder.append(&[0, 1]), Err(Error::NonFiniteLogits));
-    assert_eq!(decoder.position(), 1);
-    let expected = model.full_sequence(&[0, 0, 0, 0, 0]).unwrap();
-    assert_eq!(decoder.append(&[0, 0, 0, 0]).unwrap(), expected[1..]);
-}
-
-#[test]
 fn rejects_invalid_geometry_and_weights() {
     assert!(matches!(
         Model::new(

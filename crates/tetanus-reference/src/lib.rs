@@ -258,7 +258,7 @@ impl Model {
         let normalized = rms_norm(state, &layer.mlp_norm, self.config.rms_epsilon);
         let mut gated = matvec(&layer.gate, &normalized);
         for (gate, up) in gated.iter_mut().zip(matvec(&layer.up, &normalized)) {
-            *gate = (*gate / (1.0 + (-*gate).exp())) * up;
+            *gate = swiglu(*gate, up);
         }
         add_assign(state, matvec(&layer.down, &gated));
     }
@@ -344,15 +344,29 @@ fn matvec(matrix: &[f64], input: &[f64]) -> Vec<f64> {
         .collect()
 }
 
-fn rms_norm(input: &[f64], scale: &[f64], epsilon: f64) -> Vec<f64> {
-    let inverse_rms = (dot(input, input) / input.len() as f64 + epsilon)
-        .sqrt()
-        .recip();
+fn rms_norm(input: &[f64], weights: &[f64], epsilon: f64) -> Vec<f64> {
+    let root_epsilon = epsilon.sqrt();
+    let scale = input
+        .iter()
+        .fold(root_epsilon, |scale, value| scale.max(value.abs()));
+    let scaled_sum: f64 = input.iter().map(|value| (value / scale).powi(2)).sum();
+    let scaled_rms = (scaled_sum / input.len() as f64 + (root_epsilon / scale).powi(2)).sqrt();
     input
         .iter()
-        .zip(scale)
-        .map(|(value, scale)| value * inverse_rms * scale)
+        .zip(weights)
+        .map(|(value, weight)| (value / scale / scaled_rms) * weight)
         .collect()
+}
+
+fn swiglu(gate: f64, up: f64) -> f64 {
+    if gate >= 0.0 {
+        (gate / (1.0 + (-gate).exp())) * up
+    } else {
+        // Split the exponential across both factors so a large up value
+        // can preserve a product even when exp(gate) alone underflows.
+        let half_exp = (gate / 2.0).exp();
+        (gate * half_exp) * (up * half_exp) / (1.0 + half_exp * half_exp)
+    }
 }
 
 fn softmax(scores: &mut [f64]) {
@@ -371,3 +385,6 @@ fn add_assign(state: &mut [f64], residual: Vec<f64>) {
         *state += residual;
     }
 }
+
+#[cfg(test)]
+mod tests;
