@@ -54,9 +54,40 @@ comparisons even if a receipt has already been verified. Only a completed
 generation grid yields outcomes.json. Retain all local files on failure and
 notify the coordinator as soon as the worker exits.
 
+## 2027-01-01 physical preflight · stopped at post-load pressure guard
+
+The released no-decode preflight ran once from commit
+`7275e51559761abfa03ff9437381d44c03c75699` on Mac14,2, Apple M2,
+8 GiB RAM, macOS 27.3.1 (26C91). The registration SHA-256 was
+`6803b4e1ca74607c94211beb37ae53b5a657265c6d2ea1b1b702568436826b90`.
+The Metal shim SHA-256 was
+`abaa04336301d8d666ce322f42c769523c14f06e6abdd736868fe86cb3b2c482`.
+The build used Apple clang 21.0.0 (clang-2100.3.34.2) for arm64 with
+`-std=c11 -O2 -Wall -Wextra -Werror -dynamiclib`, llama.cpp 1.2.0 and
+ggml 1.4.0. The registered checkpoints and revisions are pinned in
+[candidates.lock](candidates.lock). The recorded launcher arguments were
+`experiments/002/launch.py preflight --models <trusted-model-directory>
+--released-commit 7275e51559761abfa03ff9437381d44c03c75699 --mac-slot-granted`.
+The local model path is elided.
+
+The process and first sweep opened at host pressure level 1. Instruct
+Q4_K_M loaded in 13,873,739,208 ns according to the worker load event.
+The first pre-cell sample recorded pressure level 2. The guard stopped the
+preflight before the first attempt. Pressure remained at 2 in both closing
+samples. All five boundary samples recorded 3,581,836 cumulative swap-out
+pages at 16,384 bytes per page, a delta of zero. The first sweep and
+supervised process windows closed after 13,937,412,125 ns and 13,948,043,875 ns
+respectively. These intervals describe the aborted preflight.
+
+The final ledger marked 0 attempted, 0 prepared and 324 unexecuted
+(108 per arm). Thinking did not load. No decode, approval or outcomes
+were produced. This establishes the observed stop on the registered
+host and leaves token fit, generation, throughput and model quality
+unassessed. Raw events and diagnostics remain local.
+
 ## Synthetic evidence
 
-Run `python3 -B experiments/002/test_dispatch.py` with no weights. Seventeen
+Run `python3 -B experiments/002/test_dispatch.py` with no weights. Eighteen
 tests passed using the checked-in manifest and all seven development exports.
 A fake two-phase launch wrote a private approval and a 324-row scored grid.
 The order fixture checked every arm, canonical index and seed. Injected
