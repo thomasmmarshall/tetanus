@@ -12,6 +12,7 @@ git config --local core.excludesFile /dev/null
 set -- scripts/tetanus scripts/test-launcher scripts/test-mask-doc scripts/test-pre-commit .github/workflows/codex-reviews.yml \
     experiments/001/citation.py experiments/001/test_citation.py \
     experiments/001/diagnostics.py experiments/001/diagnostics_report.py experiments/001/test_diagnostics.py \
+    experiments/001/citation_report.py experiments/001/test_citation_report.py \
     experiments/001/pilot.py experiments/001/report.py experiments/001/test_pilot.py \
     experiments/engine/e01/check_replay.py experiments/engine/e01/replay.json \
     experiments/engine/e01/test_replay.py \
