@@ -74,6 +74,10 @@ The [E01 replay contract](../experiments/engine/e01/protocol.md) fixes synthetic
 
 The [E07 operator protocol](../experiments/engine/e07-attention.md) describes the causal Metal baseline, the independent explicit-score control and fixed auxiliary scratch accounting. Model parity and performance measurements remain open.
 
+## 2027-01-01 · E05 and E07 validation
+
+[Metal operator contract](../experiments/engine/metal-validation.md) and [prior work](prior-art.md#metal-dispatch-and-numerical-screens--2027-01-01). An offline comparison helper separates calibration statistics from a numerical verdict. No GPU results or floating-point tolerances yet.
+
 ## 2027-01-01 · T02 packed ternary Metal correctness screen
 
 On the [physical M2 screen](../experiments/engine/ternary-metal.md), packed and expanded Metal kernels each matched all 147 expected outputs exactly. The Q4 and full-layer comparisons remain open. Training stays on hold.
