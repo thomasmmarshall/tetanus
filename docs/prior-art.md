@@ -625,6 +625,18 @@ Searched `site:arxiv.org numerical precision reproducibility LLM inference logit
 
 Searched `ggml Metal tensor buffer offset view arena alias lifetime layer cache per layer llama.cpp retrieval github neural network memory planning`, `TVM tensor alias storage planning lifetime buffer management static memory planner neural networks USMP arxiv`, `ggml metal ggml_metal_get_buffer_id tensor view offset ggml-metal-ops github` and `site:x.com llama.cpp Metal KV cache swapped layer buffer offset`. [GGML Metal's binding code](https://github.com/ggml-org/ggml/blob/master/src/ggml-metal/ggml-metal-ops.cpp) selects backing buffer and view offset. A [llama.cpp discussion](https://github.com/ggml-org/llama.cpp/issues/5623) illustrates why the backing buffer alone cannot identify a tensor. [TVM's unified static memory planning](https://github.com/apache/tvm-rfcs/blob/main/rfcs/0009_Unified_Static_Memory_Planning.md) addresses allocation and lifetimes. This control checks caller-assembled bindings against the existing fixed layout's layer and chunk after ordinary sequence validation. Indexed X returned no usable match. Native X was unavailable. Novelty remains open.
 
+## Study 002 tokenizer and termination parity · 2027-01-01
+
+Searched `site:github.com ggml llama.cpp test-tokenizer huggingface`,
+`site:github.com/ggml-org/llama.cpp/discussions tokenizer EOG tokens`,
+`site:x.com llama.cpp EOG tokenizer` and
+`arxiv tokenization multiple segmentations language models marginalization`.
+[Retokenization symmetry](https://arxiv.org/abs/2606.15521) motivates comparing
+IDs even when text agrees. [llama.cpp issue 21471](https://github.com/ggml-org/llama.cpp/issues/21471)
+discusses termination differences. Our fixture checks byte fidelity, exact
+segmentation and every synthetic EOG flag together before replay. No useful
+indexed X result or closer discussion surfaced. Novelty remains open.
+
 ## Study 002 native replay controls — 2027-01-01
 
 Searched `arxiv constrained decoding grammar language models`,

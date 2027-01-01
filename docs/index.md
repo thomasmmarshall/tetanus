@@ -470,6 +470,12 @@ The [offline context budget audit](../experiments/002/context-budget-audit.md) c
 
 [Single-output amendment](../experiments/002/output-reserve.md) limits reserved output rows to the one full-vocabulary row requested per batch. A C fixture checks all 512 possible chunk widths. The physical Instruct compute reservation fell from 324.76 to 172.01 MiB. The preflight stopped at pressure level 2 and +1,532 swap-out pages before any of the 324 cells.
 
+## 2027-01-01 · Study 002 tokenizer boundaries
+
+[Offline vocabulary controls](../experiments/002/live/token-parity.md) compare
+exact synthetic encodings, decoded bytes and the full termination mask.
+No real tokenizer or model acceptance.
+
 ## 2027-01-01 · Study 002 native replay
 
 [Offline controls](../experiments/002/live/replay.md) specify synthetic forced IDs, raw row choices, template boundaries and exact budget stops. No engine or model results.
