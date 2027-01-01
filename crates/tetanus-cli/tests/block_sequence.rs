@@ -2,8 +2,12 @@
 
 #[path = "support/synthetic_block.rs"]
 pub mod block;
+#[path = "support/block_cache.rs"]
+pub mod block_cache;
 #[path = "support/block_sequence.rs"]
 pub mod sequence;
+#[path = "support/block_sequence_key.rs"]
+pub mod sequence_key;
 
 use block::{H, KV};
 use sequence::{PARTITIONS, SequenceFixture, SequencePlan, TOKENS, validate};
@@ -111,6 +115,75 @@ fn rejects_multirow_overlap_short_cache_and_late_alignment_before_dispatch() {
     );
 }
 
+#[test]
+fn optional_key_tap_must_be_one_aligned_compact_disjoint_f32_span() {
+    let fixture = SequenceFixture::with_key_tap();
+    let full = SequencePlan::new(3, 0, 3).unwrap();
+    let suffix = SequencePlan::new(2, 1, 3).unwrap();
+    let find = |plan| fixture.bindings(plan).find(|b| b.name == "k_rope").unwrap();
+    assert_eq!(find(suffix).offset, find(full).offset + KV * 4);
+    assert_eq!(find(suffix).extent, 2 * KV * 4);
+    let good: Vec<_> = fixture.bindings(full).collect();
+    assert_eq!(validate(full, &good), Ok(()));
+    let tap = good.iter().position(|b| b.name == "k_rope").unwrap();
+
+    let mut invalid = good.clone();
+    invalid[tap].offset += 2;
+    assert_eq!(
+        validate(full, &invalid),
+        Err("k_rope: misaligned F32 tap offset".into())
+    );
+    let mut invalid = good.clone();
+    invalid[tap].extent -= 3 * size_of::<f32>();
+    assert_eq!(
+        validate(full, &invalid),
+        Err("k_rope: wrong compact F32 tap extent or kind".into())
+    );
+    let norm_offset = good.iter().find(|b| b.name == "k_norm").unwrap().offset;
+    let mut invalid = good.clone();
+    invalid[tap].offset = norm_offset;
+    assert_eq!(
+        validate(full, &invalid),
+        Err("k_norm overlaps k_rope across sequence spans".into())
+    );
+    let mut invalid = good;
+    let extra = block::block_bindings::Binding {
+        buffer: 1,
+        ..invalid[tap]
+    };
+    invalid.push(extra);
+    assert_eq!(
+        validate(full, &invalid),
+        Err("k_rope: duplicate binding".into())
+    );
+}
+
+#[test]
+fn scalar_rotation_and_same_source_cache_use_absolute_chunk_positions() {
+    let suffix = SequencePlan::new(1, 1, 3).unwrap();
+    let mut keys = [0.0; KV];
+    keys[0] = 1.0;
+    let rotated = sequence_key::reference_rotation(&keys, suffix);
+    assert_eq!(rotated[0], 1.0_f64.cos());
+    assert_eq!(rotated[block::D / 2], 1.0_f64.sin());
+    assert_ne!(
+        rotated,
+        sequence_key::reference_rotation(&keys, SequencePlan::new(1, 0, 3).unwrap())
+    );
+
+    let compact: Vec<_> = keys.into_iter().flat_map(f32::to_le_bytes).collect();
+    let mut cache = vec![0; 3 * KV * 2];
+    cache[KV * 2..KV * 2 + 2].copy_from_slice(&0x3c00_u16.to_le_bytes());
+    assert_eq!(
+        sequence_key::check_same_source(suffix, &compact, &cache),
+        Ok(())
+    );
+    let wrong_position = SequencePlan::new(1, 0, 3).unwrap();
+    assert!(sequence_key::check_same_source(wrong_position, &compact, &cache).is_err());
+    cache[KV * 2..KV * 2 + 2].copy_from_slice(&0x4000_u16.to_le_bytes());
+    assert!(sequence_key::check_same_source(suffix, &compact, &cache).is_err());
+}
+
 #[cfg(target_os = "macos")]
 mod gpu {
     use super::*;
@@ -210,6 +283,81 @@ mod gpu {
                 "exact full-versus-partitioned block checks: {:?}",
                 PARTITIONS
             );
+        });
+    }
+
+    fn tap<'a>(fixture: &SequenceFixture, data: &'a [u8], name: &str) -> &'a [u8] {
+        let full = SequencePlan::new(TOKENS.len(), 0, TOKENS.len()).unwrap();
+        let binding = fixture.bindings(full).find(|b| b.name == name).unwrap();
+        &data[binding.offset..binding.offset + binding.extent]
+    }
+
+    #[test]
+    #[ignore = "requires an exclusive physical Metal slot"]
+    fn optional_rotated_key_matches_partitions_and_cache_rounding() {
+        objc2::rc::autoreleasepool(|_| {
+            let device = MTLCreateSystemDefaultDevice().expect("physical Metal device");
+            let queue = device.newCommandQueue().expect("command queue");
+            let pipelines =
+                SequencePipelines::new_with_key_tap(&device).expect("traced sequence pipelines");
+            let fixture = SequenceFixture::with_key_tap();
+            let baseline = SequenceFixture::new();
+            let plain = run(&baseline, PARTITIONS[0], &device, &queue, &pipelines);
+            let traced = run(&fixture, PARTITIONS[0], &device, &queue, &pipelines);
+            let full = SequencePlan::new(TOKENS.len(), 0, TOKENS.len()).unwrap();
+            for binding in baseline.bindings(full) {
+                assert!(
+                    tap(&baseline, &plain, binding.name) == tap(&fixture, &traced, binding.name),
+                    "{} changed when K tracing was enabled",
+                    binding.name
+                );
+            }
+            for partition in &PARTITIONS[1..] {
+                let chunked = run(&fixture, partition, &device, &queue, &pipelines);
+                for binding in fixture.bindings(full) {
+                    assert!(
+                        tap(&fixture, &traced, binding.name)
+                            == tap(&fixture, &chunked, binding.name),
+                        "{} differs for traced partition {partition:?}",
+                        binding.name
+                    );
+                }
+            }
+
+            let stored = tap(&fixture, &traced, "k_cache_f16");
+            let rotated_bytes = tap(&fixture, &traced, "k_rope");
+            sequence_key::check_same_source(full, rotated_bytes, stored).unwrap();
+            let floats = |data: &[u8]| {
+                data.as_chunks::<4>()
+                    .0
+                    .iter()
+                    .copied()
+                    .map(f32::from_le_bytes)
+                    .collect::<Vec<_>>()
+            };
+            let normalized = floats(tap(&fixture, &traced, "k_norm"));
+            let rotated = floats(rotated_bytes);
+            let reference = sequence_key::reference_rotation(&normalized, full);
+            assert_eq!(
+                &normalized[..KV],
+                &rotated[..KV],
+                "position-zero K identity"
+            );
+            assert_ne!(&rotated[KV..2 * KV], &rotated[2 * KV..]);
+            for (position, (actual, expected)) in rotated
+                .as_chunks::<KV>()
+                .0
+                .iter()
+                .zip(reference.as_chunks::<KV>().0)
+                .enumerate()
+            {
+                let stats = sequence_key::metal_error::compare(actual, expected, None).unwrap();
+                assert_eq!(stats.verdict, sequence_key::metal_error::Verdict::Unchecked);
+                eprintln!(
+                    "F32 k_rope vs F64 position {position}: count={}, max_abs={:.9e}, rms={:.9e}, {:?}",
+                    stats.count, stats.max_abs, stats.rms, stats.verdict
+                );
+            }
         });
     }
 }

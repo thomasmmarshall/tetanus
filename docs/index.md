@@ -311,6 +311,8 @@ The [serial packed prefill control](../experiments/engine/e05/serial-prefill.md)
 
 The [synthetic three-token block sequence](../experiments/engine/forward/block-sequence.md) applies the same checked operators to [0,42,42] with explicit absolute positions and full-capacity cache bindings. On the physical M2, all three split schedules matched the full three-token dispatch bit-for-bit across all 30 named spans. This checks partition equivalence on the synthetic fixture.
 
+The [optional F32 rotated K sequence tap](../experiments/engine/forward/block-sequence-key-tap.md) adds partition and same-source cache checks while preserving the original path. The physical test is queued.
+
 ### Qwen3 FP32 Metal RMSNorm
 
 The [RMSNorm protocol](../experiments/engine/rms-norm.md) covers both token-wide rows and separate Q and K head rows before RoPE. The baseline uses one SIMD group per row with no global or threadgroup scratch. The physical M2 screen recorded 20,718 finite outputs. Maximum absolute error against FP64 was 2.54e-7. General acceptance remains open. [Prior work](prior-art.md#qwen3-metal-rmsnorm--2027-01-01)

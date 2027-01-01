@@ -8,7 +8,7 @@ use tetanus_cli::{
     metal_norm::{RmsNorm, RmsShape},
     metal_pointwise::{Operation, Pointwise},
     metal_prompt,
-    metal_rope::{MetalRope, RopeBuffers},
+    metal_rope::{MetalRope, MetalRopeKeyTap, RopeBuffers},
 };
 
 pub use super::super::block::metal::NamedBinding;
@@ -20,6 +20,7 @@ pub struct SequencePipelines {
     norm: RmsNorm,
     projection: PackedDecode,
     rope: MetalRope,
+    key_tap: Option<MetalRopeKeyTap>,
     attention: MetalAttention,
     pointwise: Pointwise,
 }
@@ -31,9 +32,16 @@ impl SequencePipelines {
             norm: RmsNorm::new(device)?,
             projection: PackedDecode::new(device).map_err(|e| e.to_string())?,
             rope: MetalRope::new(device)?,
+            key_tap: None,
             attention: MetalAttention::new(device)?,
             pointwise: Pointwise::new(device).map_err(|e| e.to_string())?,
         })
+    }
+
+    pub fn new_with_key_tap(device: &ProtocolObject<dyn MTLDevice>) -> Result<Self, String> {
+        let mut pipelines = Self::new(device)?;
+        pipelines.key_tap = Some(MetalRopeKeyTap::new(device)?);
+        Ok(pipelines)
     }
 
     /// Record a contiguous chunk of the named synthetic block.
@@ -82,6 +90,16 @@ impl SequencePipelines {
             buffer: by_name[name].buffer,
             byte_offset: by_name[name].offset,
         };
+        let key_tap = if by_name.contains_key("k_rope") {
+            Some((
+                self.key_tap
+                    .as_ref()
+                    .ok_or("k_rope requires traced RoPE pipeline")?,
+                cache("k_rope"),
+            ))
+        } else {
+            None
+        };
         let tokens = plan.positions().len();
         // SAFETY: the whole named layout, device, cache bounds and absolute
         // positions were checked. Caller provides ordered cache visibility.
@@ -112,18 +130,21 @@ impl SequencePipelines {
                             packed(y),
                         )
                         .map_err(|e| e.to_string())?,
-                    Rope => self.rope.encode(
-                        encoder,
-                        plan.rope(),
-                        RopeBuffers {
+                    Rope => {
+                        let buffers = RopeBuffers {
                             q_norm: cache("q_norm"),
                             k_norm: cache("k_norm"),
                             value: cache("v"),
                             q_rope: cache("q_rope"),
                             key_cache: cache("k_cache_f16"),
                             value_cache: cache("v_cache_f16"),
-                        },
-                    )?,
+                        };
+                        if let Some((pipeline, tap)) = key_tap {
+                            pipeline.encode(encoder, plan.rope(), buffers, tap)?;
+                        } else {
+                            self.rope.encode(encoder, plan.rope(), buffers)?;
+                        }
+                    }
                     Attention => self.attention.encode(
                         encoder,
                         plan.attention(),
