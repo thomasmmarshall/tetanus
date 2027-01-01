@@ -34,7 +34,7 @@ The [offline schedule and analysis](../experiments/engine/e00/protocol.md) check
 
 ## 2027-01-01 · Instruct physical microbatch diagnostic
 
-[Physical microbatch 64](../experiments/002/allocation.md) retains logical batch 512 and the eight allocation barriers. Synthetic checks enforce the unchanged matched runtime. The separate diagnostic requires a fresh physical grant.
+[Physical microbatch 64](../experiments/002/allocation.md) retains logical batch 512 and the eight allocation barriers. The diagnostic recorded 21.50 MiB of Instruct Metal compute reservation, down from 172.01 MiB at microbatch 512. Pressure reached level 2 at empty-context allocation, with zero swap-out growth. The guard stopped the run before token preparation.
 
 ## 2027-01-01 · Study 002 candidate models
 
