@@ -633,3 +633,5 @@ The [four-token prompt integration](../experiments/engine/cli-pair.md#four-token
 [SIMD-group prompt gate](../experiments/engine/cli-pair/ratchet.md#2-simd-group-prompt-multiplication)
 
 [Vocabulary head gate](../experiments/engine/cli-pair/ratchet.md#3-q6_k-vocabulary-head)
+
+[Gate and up fusion](../experiments/engine/cli-pair/ratchet.md#4-gate-and-up-fusion)
