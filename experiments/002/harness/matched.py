@@ -70,6 +70,7 @@ class ReasoningStop(Enum):
     NATURAL = "natural"
     CAPPED = "capped"
     INTERRUPTED = "interrupted"
+    CLOSURE_INTERRUPTED = "closure_interrupted"
 
 
 class FinalStop(Enum):
@@ -89,6 +90,7 @@ class Receipt:
     reasoning_stop: ReasoningStop
     final_stop: FinalStop
     answer: str | None
+    required_boundary_tokens: int | None = None
 
     @property
     def total_tokens(self) -> int:
@@ -172,6 +174,8 @@ def _validate_plan(cases: tuple[Case, ...], arms: tuple[Arm, ...], settings: Set
     for checkpoint in checkpoints:
         if len({arm.artifact_id for arm in arms if arm.checkpoint is checkpoint}) != 1:
             raise ValueError("use one verified artifact per checkpoint")
+    if len({arm.artifact_id for arm in arms}) != len(checkpoints):
+        raise ValueError("distinct checkpoints must use distinct verified artifacts")
 
 
 def _validate_receipt(request: Request, receipt: Receipt) -> None:
@@ -192,12 +196,26 @@ def _validate_receipt(request: Request, receipt: Receipt) -> None:
     final = receipt.final_stop
     if not isinstance(reason, ReasoningStop) or not isinstance(final, FinalStop):
         raise ValueError("unknown phase termination")
+    if reason is not ReasoningStop.CLOSURE_INTERRUPTED and receipt.required_boundary_tokens is not None:
+        raise ValueError("unexpected closure length evidence")
     if not request.arm.thinks:
         if reason is not ReasoningStop.DISABLED or receipt.boundary_tokens != 0:
             raise ValueError("unexpected reasoning phase in non-thinking arm")
     elif reason is ReasoningStop.INTERRUPTED:
         if final is not FinalStop.CONTEXT_LIMIT or receipt.boundary_tokens or receipt.final_tokens:
             raise ValueError("final phase reported after interrupted reasoning")
+    elif reason is ReasoningStop.CLOSURE_INTERRUPTED:
+        available = request.context_limit - receipt.prompt_tokens - receipt.reasoning_tokens
+        if (
+            final is not FinalStop.CONTEXT_LIMIT
+            or receipt.reasoning_tokens != request.arm.reasoning_limit
+            or not _positive(receipt.required_boundary_tokens)
+            or receipt.required_boundary_tokens <= available
+            or receipt.boundary_tokens not in (0, available)
+            or receipt.final_tokens
+            or receipt.answer is not None
+        ):
+            raise ValueError("invalid interrupted forced closure receipt")
     else:
         if reason is ReasoningStop.DISABLED or not receipt.boundary_tokens:
             raise ValueError("missing thinking boundary")
@@ -205,7 +223,10 @@ def _validate_receipt(request: Request, receipt: Receipt) -> None:
         if (reason is ReasoningStop.CAPPED) != at_cap:
             raise ValueError("inconsistent reason-cap receipt")
 
-    if final is FinalStop.CONTEXT_LIMIT and receipt.total_tokens != request.context_limit:
+    if (
+        final is FinalStop.CONTEXT_LIMIT and reason is not ReasoningStop.CLOSURE_INTERRUPTED
+        and receipt.total_tokens != request.context_limit
+    ):
         raise ValueError("context stop before context was full")
     if final is FinalStop.FINAL_LIMIT and receipt.final_tokens != request.final_limit:
         raise ValueError("final stop before final budget was spent")
