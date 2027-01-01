@@ -82,3 +82,38 @@ independently at each position. Start with token 0, feed back the first
 two selections and record the third without another forward pass. Compare
 logits only for identical prefixes. After a greedy disagreement, distinguish
 the selection difference from later differences on divergent inputs.
+
+## Paired projection audit protocol
+
+Hypothesis. Two fresh four-partition phase-v1 workers, run All then Last under
+one uninterrupted correctness monitor, can be reconciled against the shared
+system swap counter without comparing their private clock epochs. This offline
+control uses no trace payload, worker invocation, or numerical comparison.
+
+Require successful overall supervised completion including terminal host
+sampling, two externally pinned executable PIDs, common commit and page size,
+ordered selector and trace-arm labels, zero join statuses, and ordered launch
+and join timestamps on the supervisor's common clock. Each worker receipt
+must validate as complete phase-v1 with pool disabled. Registry IDs remain
+receipt-only. The worker-local timestamps only describe each worker.
+
+Reconcile six absolute counter edges: host start, All baseline, All final,
+Last baseline, Last final, and host end. Require monotonicity and exact sum
+of setup, All, gap, Last, and teardown deltas against the total. Stop on the
+first mismatch. Synthetic controls include distinct worker clock epochs,
+positive inter-worker swap, wrong selectors or trace arm, duplicate PID,
+overlap, failed join, malformed or wrong-kind receipt, and a reset at each
+counter handoff. The report makes no allocation, policy or causal inference.
+
+The pure Python entry point is `audit_pair` in `phase_report.py`. Its two
+`WorkerEvidence` values come from supervisor-side records. Pass the trace arm
+labels with the exact selector for each arm. Pass status `completed` only
+after terminal acceptance. Both phase receipts use the same supplied commit
+and page size. The function raises on any mismatch.
+
+The three synthetic pair tests pass on Python 3.9, which the repository also
+uses for the single-worker reducer. The positive fixture uses swap increments
+of 3, 4, 5, 8 and 1 pages across the five intervals, for 21 pages in total.
+The supervisor gap is five synthetic nanoseconds. The Last worker's local
+timestamps precede the All worker's, demonstrating that the audit uses only
+the supervisor clock for cross-worker order.

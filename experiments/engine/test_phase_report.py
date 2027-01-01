@@ -1,3 +1,4 @@
+from dataclasses import replace
 import contextlib
 import io
 import json
@@ -5,7 +6,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from phase_report import main, reduce_receipt
+from phase_report import WorkerEvidence, audit_pair, main, reduce_receipt
 from test_phase_v1 import encode, receipt, rollout
 
 
@@ -101,6 +102,82 @@ class PhaseReportTests(unittest.TestCase):
             rows[-1]["pressure_level"] = 4
             path.write_bytes(encode(header, rows))
             self.assertEqual(invoke(), (1, {"classification": "completion-mismatch"}))
+
+
+def paired_fixture():
+    all_header, all_rows = receipt()
+    last_header, last_rows = receipt()
+    last_header["pid"] = 43
+    for rows, start, end, epoch in (
+        (all_rows, 103, 107, 2000), (last_rows, 112, 120, 1000),
+    ):
+        for row in rows:
+            row.update(swapouts_pages=start, begin_ns=row["begin_ns"] + epoch,
+                       end_ns=row["end_ns"] + epoch)
+        rows[-1]["swapouts_pages"] = end
+    worker = "inspect::joined_zero::observed_projection_"
+    args = dict(
+        commit=all_header["commit"], page_bytes=16384, status="completed",
+        all_worker=WorkerEvidence(42, worker + "all", "all", 10, 20, 0),
+        last_worker=WorkerEvidence(43, worker + "last", "last", 25, 35, 0),
+        host_start_pages=100, host_end_pages=121,
+    )
+    return (all_header, all_rows), (last_header, last_rows), args
+
+
+class PairedPhaseReportTests(unittest.TestCase):
+    def test_reconciles_all_five_intervals_without_comparing_worker_clocks(self):
+        all_receipt, last_receipt, args = paired_fixture()
+        result = audit_pair(encode(*all_receipt), encode(*last_receipt), **args)
+        self.assertEqual(result["classification"], "complete")
+        self.assertEqual(result["supervisor_gap_ns"], 5)
+        self.assertEqual(result["host_swapouts_pages"], {"start": 100, "end": 121})
+        self.assertEqual(list(result["workers"]), ["all", "last"])
+        for worker in result["workers"].values():
+            self.assertEqual(worker["header"]["schema"], "phase-v1")
+            self.assertEqual(worker["identity"]["registry_id"], "receipt-only")
+        self.assertEqual(result["swap_bytes"], {
+            key: pages * 16384 for key, pages in (
+                ("setup", 3), ("all", 4), ("gap", 5), ("last", 8), ("teardown", 1), ("total", 21),
+            )
+        })
+
+    def test_stops_on_bad_external_evidence(self):
+        all_receipt, last_receipt, args = paired_fixture()
+        all_worker, last_worker = args["all_worker"], args["last_worker"]
+        for changes in (
+            {"status": "stopped"},
+            {"host_start_pages": True},
+            {"host_end_pages": -1},
+            {"page_bytes": 4096},
+            {"commit": "ab" * 20},
+            {"all_worker": replace(all_worker, pid=99)},
+            {"all_worker": replace(all_worker, exit_status=1)},
+            {"last_worker": replace(last_worker, exit_status=False)},
+            {"last_worker": replace(last_worker, exit_status=1)},
+            {"last_worker": replace(last_worker, pid=all_worker.pid)},
+            {"last_worker": replace(last_worker, launch_ns=all_worker.join_ns - 1)},
+            {"last_worker": replace(last_worker, join_ns=last_worker.launch_ns)},
+            {"all_worker": replace(all_worker, selector=last_worker.selector)},
+            {"all_worker": replace(all_worker, trace_arm="last")},
+            {"last_worker": replace(last_worker, trace_arm="all")},
+        ):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                audit_pair(encode(*all_receipt), encode(*last_receipt), **{**args, **changes})
+
+    def test_stops_on_resets_at_each_handoff_and_incomplete_or_wrong_receipts(self):
+        all_receipt, last_receipt, args = paired_fixture()
+        all_raw, last_raw = encode(*all_receipt), encode(*last_receipt)
+        for changes in ({"host_start_pages": 104}, {"host_end_pages": 119}):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                audit_pair(all_raw, last_raw, **{**args, **changes})
+        middle_reset = [(dict(row, swapouts_pages=row["swapouts_pages"] - 6))
+                        for row in last_receipt[1]]
+        pooled = encode(*receipt(pool=True))
+        rollout = last_raw.replace(b'"phase-v1"', b'"phase-rollout-v1"', 1)
+        for bad in (encode(last_receipt[0], middle_reset), last_raw[:-1], pooled, rollout):
+            with self.assertRaises(ValueError):
+                audit_pair(all_raw, bad, **args)
 
 
 if __name__ == "__main__":

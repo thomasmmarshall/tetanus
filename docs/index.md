@@ -78,6 +78,8 @@ The [offline comparison helper](../experiments/qwen3-reference/layer-compare.md)
 
 The [phase-v1 report](../experiments/engine/phase-report.md) preserves validated absolute samples and reconciles swap changes across and outside schedule boundaries. Synthetic controls cover both pool modes, independent identity pins, rejected stops, and inconsistent completion. No runtime samples were used.
 
+The paired projection audit reconciles two complete All then Last worker receipts with one supervisor clock and the shared swap counter. Synthetic controls include a positive gap, reversed local clock epochs and custody failures. The offline audit does not launch either worker.
+
 ## 2027-01-01 · Pre-commit index lookups
 
 Hypothesis. Listing required entries once keeps Git process count independent of the number of required files. In the [synthetic hook fixture](../scripts/test-pre-commit), compare a clean alternate index and an ignored staged deletion of a late required input on the parent and candidate. Count Git ls-files processes, including the separate untracked scan. Require two on success and one on missing input. Stop on a changed diagnostic, acceptance mismatch or excess count. Preserve the per-file cases. No timing, model, seed or hardware measurement.
