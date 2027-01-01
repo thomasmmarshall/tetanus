@@ -121,3 +121,73 @@ kernel void embedding_q6k(
         output[block_index * 256 + i] = q6k_weight(block, i, d);
     }
 }
+
+struct PromptDispatchShape {
+    ulong row_stride_bytes;
+    uint blocks_per_row;
+    uint rows;
+    uint tokens;
+    uint reserved;
+};
+
+template<bool Q4K>
+static void packed_prompt_tile(
+    device const uchar *weights,
+    device const float *input,
+    device float *output,
+    constant PromptDispatchShape &shape,
+    uint2 group,
+    uint lane,
+    uint width
+) {
+    constexpr uint tile_tokens = 4;
+    const uint token_start = group.y * tile_tokens;
+    const uint live_tokens = min(tile_tokens, shape.tokens - token_start);
+    const uint columns = shape.blocks_per_row * 256;
+    device const uchar *row_bytes = weights + ulong(group.x) * shape.row_stride_bytes;
+    device const float *tile_input = input + ulong(token_start) * columns;
+
+    float sums[tile_tokens] = {};
+    for (uint b = 0; b < shape.blocks_per_row; ++b) {
+        device const uchar *block = row_bytes + ulong(b) * (Q4K ? 144 : 210);
+        const float d = load_f16(block + (Q4K ? 0 : 208));
+        const float dmin = Q4K ? load_f16(block + 2) : 0.0f;
+        for (uint i = lane; i < 256; i += width) {
+            const float weight = Q4K ? q4k_weight(block, i, d, dmin) : q6k_weight(block, i, d);
+            for (uint token = 0; token < live_tokens; ++token) {
+                sums[token] += weight * tile_input[ulong(token) * columns + b * 256 + i];
+            }
+        }
+    }
+
+    for (uint token = 0; token < live_tokens; ++token) {
+        const float total = simd_sum(sums[token]);
+        if (lane == 0) {
+            output[ulong(token_start + token) * shape.rows + group.x] = total;
+        }
+    }
+}
+
+kernel void packed_prompt_q4k_tile(
+    device const uchar *weights [[buffer(0)]],
+    device const float *input [[buffer(1)]],
+    device float *output [[buffer(2)]],
+    constant PromptDispatchShape &shape [[buffer(3)]],
+    uint2 group [[threadgroup_position_in_grid]],
+    uint lane [[thread_index_in_simdgroup]],
+    uint width [[threads_per_simdgroup]]
+) {
+    packed_prompt_tile<true>(weights, input, output, shape, group, lane, width);
+}
+
+kernel void packed_prompt_q6k_tile(
+    device const uchar *weights [[buffer(0)]],
+    device const float *input [[buffer(1)]],
+    device float *output [[buffer(2)]],
+    constant PromptDispatchShape &shape [[buffer(3)]],
+    uint2 group [[threadgroup_position_in_grid]],
+    uint lane [[thread_index_in_simdgroup]],
+    uint width [[threads_per_simdgroup]]
+) {
+    packed_prompt_tile<false>(weights, input, output, shape, group, lane, width);
+}
