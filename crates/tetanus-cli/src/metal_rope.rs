@@ -5,7 +5,7 @@ use std::ops::Range;
 #[cfg(target_os = "macos")]
 mod dispatch;
 #[cfg(target_os = "macos")]
-pub use dispatch::{MetalRope, RopeBuffers};
+pub use dispatch::{MetalRope, MetalRopeKeyTap, RopeBuffers};
 
 pub const QUERY_HEADS: usize = 16;
 pub const KV_HEADS: usize = 8;
