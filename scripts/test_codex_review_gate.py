@@ -8,10 +8,12 @@ from unittest.mock import patch
 
 from codex_review_gate import (
     AWAITING_ATTESTATION,
+    AWAITING_BASE_REVIEW,
     BOT_ID,
     BOT_LOGIN,
     discover,
     evaluate,
+    github_timestamp,
     main,
     pull_head,
 )
@@ -33,6 +35,9 @@ FINDING = ("failure", "Codex reported unresolved findings on this commit")
 ATTESTATION = ("pending", AWAITING_ATTESTATION)
 ATTESTED = ("success", "Codex confirmed the completed security review was clean")
 UNCHECKED = ("pending", "Unable to refresh the Codex review summary")
+UNVERIFIED_BASE = ("pending", "Unable to verify the current PR base history")
+OLD_BASE = {"event": "base_ref_changed", "created_at": "2027-01-01T14:19:40Z"}
+BASE_CHANGED = {"event": "base_ref_changed", "created_at": "2027-01-01T14:19:44Z"}
 
 
 def review(sha=HEAD, status="completed", unresolved=False):
@@ -56,9 +61,25 @@ def reaction():
     }
 
 
-def status(context, result):
+def completed_row(name, sha, timestamp):
+    return (
+        f'| **{name}** | ✅ **Completed** <relative-time datetime="{timestamp}">'
+        f"{timestamp}</relative-time> | `{sha[:7]}` | Manual request |"
+    )
+
+
+def retargeted_comment(code_time, security_time, *, code_sha=HEAD, security_sha=HEAD):
+    summary = comment(review(), review())
+    summary["body"] += (
+        f"\n{completed_row('Code Review', code_sha, code_time)}"
+        f"\n{completed_row('Security Review', security_sha, security_time)}"
+    )
+    return summary
+
+
+def status(context, result, created_at="2027-01-01T14:19:41Z"):
     state, description = result
-    return {"context": context, "state": state, "description": description}
+    return {"context": context, "state": state, "description": description, "created_at": created_at}
 
 
 class ReviewGateTest(unittest.TestCase):
@@ -142,29 +163,72 @@ class ReviewGateTest(unittest.TestCase):
             results = evaluate(summaries, HEAD, [reaction()])
             self.assertEqual([result[0] for result in results.values()], ["failure", "failure"])
 
-    def run_gate(self, summary, *, scheduled=False, previous=(), latest=LIVE_PULL, reactions=()):
+    def test_retarget_requires_a_fresh_completion_for_each_review(self):
+        retarget = github_timestamp(BASE_CHANGED["created_at"])
+        old = "2027-01-01T14:19:42.999999Z"
+        ambiguous = "2027-01-01T14:19:44.999999Z"
+        fresh = "2027-01-01T14:19:46.123456Z"
+        awaiting = ("pending", AWAITING_BASE_REVIEW)
+        for summary, expected in (
+            (comment(review(), review()), {CODE: awaiting, SECURITY: awaiting}),
+            (retargeted_comment(old, old), {CODE: awaiting, SECURITY: awaiting}),
+            (retargeted_comment(old, fresh), {CODE: awaiting, SECURITY: SUCCESS}),
+            (retargeted_comment(fresh, ambiguous), {CODE: SUCCESS, SECURITY: awaiting}),
+            (retargeted_comment(fresh, fresh, security_sha=OTHER_HEAD), {CODE: SUCCESS, SECURITY: awaiting}),
+            (retargeted_comment("malformed", fresh), {CODE: awaiting, SECURITY: SUCCESS}),
+            (retargeted_comment(fresh, fresh), {CODE: SUCCESS, SECURITY: SUCCESS}),
+        ):
+            with self.subTest(summary=summary):
+                self.assertEqual(evaluate([summary], HEAD, base_changed_at=retarget), expected)
+
+    def test_post_retarget_attestation_cannot_substitute_for_fresh_completion(self):
+        fresh = "2027-01-01T14:19:46.123456Z"
+        old = "2027-01-01T14:19:42.999999Z"
+        security = {**review(unresolved=None), "has_any_findings": None}
+        for code_time, security_time, expected in (
+            (old, fresh, ("pending", "Waiting for a clean code review and Codex approval")),
+            (fresh, old, ("pending", AWAITING_BASE_REVIEW)),
+            (fresh, fresh, ATTESTED),
+        ):
+            summary = comment(review(), security)
+            summary["body"] += (
+                f"\n{completed_row('Code Review', HEAD, code_time)}"
+                f"\n{completed_row('Security Review', HEAD, security_time)}"
+            )
+            result = evaluate(
+                [summary], HEAD, [reaction()], base_changed_at=github_timestamp(BASE_CHANGED["created_at"])
+            )
+            self.assertEqual(result[SECURITY], expected)
+
+    def run_gate(
+        self, summary, *, scheduled=False, previous=(), latest=LIVE_PULL, reactions=(),
+        timeline=(), newest_timeline=None,
+    ):
         writes = []
         heads = iter((LIVE_PULL, latest))
         reaction_reads = []
+        timelines = iter((timeline, timeline if newest_timeline is None else newest_timeline))
 
         def api(url, *args):
             if url == f"repos/{REPO}/pulls/42":
                 return next(heads, latest)
             if url == COMMIT_STATUS_URL:
                 return {"statuses": previous}
+            if url == f"repos/{REPO}/issues/42/timeline?per_page=100":
+                return [list(next(timelines, timeline))]
             if url == f"repos/{REPO}/issues/42/comments?per_page=100":
                 if isinstance(summary, Exception):
                     raise summary
                 return [[summary]]
             if url == f"repos/{REPO}/issues/42/reactions?per_page=100":
                 reaction_reads.append(len(writes))
-                return [reactions]
+                return [list(reactions)]
             self.assertEqual(url, WRITE_STATUS_URL)
             self.assertEqual(args[:2], ("--method", "POST"))
             fields = dict(arg.split("=", 1) for arg in args[3::2])
             self.assertEqual(fields.pop("target_url"), "https://github.example/owner/repo/actions/runs/123")
             writes.append((fields["context"], (fields["state"], fields["description"])))
-            return {}
+            return {**fields, "created_at": "2027-01-01T14:19:50Z"}
 
         with TemporaryDirectory() as temp:
             event_path = Path(temp, "event.json")
@@ -204,10 +268,38 @@ class ReviewGateTest(unittest.TestCase):
                     ([], []),
                 )
 
+    def test_gate_rechecks_base_history_before_publishing_a_success(self):
+        self.assertEqual(
+            self.run_gate(comment(review(), review()), newest_timeline=[BASE_CHANGED]),
+            ([(CODE, UNVERIFIED_BASE), (SECURITY, UNVERIFIED_BASE)], []),
+        )
+
+    def test_gate_recovers_terminal_statuses_after_retargeting(self):
+        previous = [status(CODE, SUCCESS), status(SECURITY, SUCCESS)]
+        fresh = "2027-01-01T14:19:46Z"
+        stale = ("pending", AWAITING_BASE_REVIEW)
+        for timeline, summary, expected in (
+            ([BASE_CHANGED, OLD_BASE], comment(review(), review()), [(CODE, stale), (SECURITY, stale)]),
+            ([BASE_CHANGED, OLD_BASE], retargeted_comment(fresh, fresh), [(CODE, SUCCESS), (SECURITY, SUCCESS)]),
+            ([{**BASE_CHANGED, "created_at": "malformed"}], comment(review(), review()),
+             [(CODE, UNVERIFIED_BASE), (SECURITY, UNVERIFIED_BASE)]),
+        ):
+            with self.subTest(timeline=timeline, summary=summary):
+                self.assertEqual(
+                    self.run_gate(summary, scheduled=True, previous=previous, timeline=timeline),
+                    (expected, []),
+                )
+
     def test_dispatch_invalidates_results_if_the_summary_cannot_be_fetched(self):
         previous = [status(CODE, SUCCESS), status(SECURITY, SUCCESS)]
         self.assertEqual(
             self.run_gate(subprocess.CalledProcessError(1, "gh"), previous=previous),
+            ([(CODE, UNCHECKED), (SECURITY, UNCHECKED)], []),
+        )
+        self.assertEqual(
+            self.run_gate(
+                subprocess.CalledProcessError(1, "gh"), scheduled=True, previous=previous, timeline=[BASE_CHANGED]
+            ),
             ([(CODE, UNCHECKED), (SECURITY, UNCHECKED)], []),
         )
 
@@ -268,7 +360,7 @@ class ReviewGateTest(unittest.TestCase):
 
     def test_schedule_discovers_prs_with_either_status_missing_or_pending(self):
         pulls = [{**LIVE_PULL, "number": number, "head": {"sha": letter * 40}}
-                 for number, letter in enumerate("abcde", 42)]
+                 for number, letter in enumerate("abcdef", 42)]
         responses = [
             [pulls],
             {"statuses": [status(CODE, SUCCESS), status(SECURITY, ATTESTATION)]},
@@ -276,9 +368,12 @@ class ReviewGateTest(unittest.TestCase):
             {"statuses": [status(CODE, SUCCESS)]},
             {"statuses": []},
             {"statuses": [status(CODE, SUCCESS), status(SECURITY, FINDING)]},
+            [[]],
+            {"statuses": [status(CODE, SUCCESS), status(SECURITY, SUCCESS)]},
+            [[BASE_CHANGED, OLD_BASE]],
         ]
         with patch("codex_review_gate.github_api", side_effect=responses):
-            self.assertEqual(discover(REPO), [42, 43, 44, 45])
+            self.assertEqual(discover(REPO), [42, 43, 44, 45, 47])
 
     def test_gate_only_targets_open_pull_requests_to_main(self):
         self.assertEqual(pull_head(LIVE_PULL), HEAD)
