@@ -56,4 +56,4 @@ The physical Apple M2 passed the existing doctor and the dedicated GPU test on `
 | Tiled, whole | 8 | 28,172 | 0 |
 | Tiled, chunked | 8 | 28,172 | 0 |
 
-All checked outputs were finite. All padding sentinels survived, and all three invalid bindings were rejected before dispatch. No throughput or power series was collected.
+The later Clippy-only divisibility change preserved all 16 operand buffers byte for byte and matched the input hashes above. All checked outputs were finite. All padding sentinels survived, and all three invalid bindings were rejected before dispatch. No throughput or power series was collected.

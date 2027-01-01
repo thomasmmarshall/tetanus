@@ -16,6 +16,7 @@ set -- .github/workflows/codex-reviews.yml .githooks/pre-commit .githooks/pre-pu
     experiments/baseline-models.lock experiments/baseline/report.py experiments/baseline/throughput.svg \
     experiments/engine/e01/check_replay.py experiments/engine/e01/replay.json \
     experiments/engine/e01/test_replay.py \
+    experiments/engine/e17_cost.rs experiments/engine/e17-cost.tsv \
     experiments/phase2b/example.sh experiments/phase2b/mask_plan.rs experiments/phase2b/protocol.md \
     experiments/qwen3-reference/gguf_oracle.py experiments/qwen3-reference/logits.csv \
     experiments/qwen3-reference/runtime/control.py experiments/qwen3-reference/runtime/test_control.py \
@@ -27,7 +28,8 @@ for input do
         exit 1
     fi
 done
-set -- "$@" .gitignore .githooks crates scripts experiments/001 experiments/phase2b experiments/baseline/m2
+set -- "$@" .gitignore .githooks crates scripts experiments/001 experiments/phase2b experiments/baseline/m2 \
+    experiments/engine/e17_cost.rs experiments/engine/e17-cost.tsv
 untracked=$(git ls-files --others --exclude-standard -- "$@")
 # A staged deletion can leave an ignored file on disk. Check deletions separately.
 retained=$(

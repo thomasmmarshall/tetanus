@@ -76,7 +76,11 @@ The [dense FP32 projection](../experiments/engine/e07/protocol.md) matched all 8
 
 ## 2027-01-01 · E07 bounded causal attention
 
-The [E07 operator protocol](../experiments/engine/e07-attention.md) describes the causal Metal baseline, the independent explicit-score control and fixed auxiliary scratch accounting. Model parity and performance measurements remain open.
+The [E07 operator protocol](../experiments/engine/e07-attention.md) describes the causal Metal baseline, the independent explicit-score control and fixed auxiliary scratch accounting. The chunk regression uses position-sensitive K/V so resetting a chunk’s absolute position changes its output. Model parity and performance measurements remain open.
+
+## 2027-01-01 · E05 and E07 validation
+
+[Metal operator contract](../experiments/engine/metal-validation.md) and [prior work](prior-art.md#metal-dispatch-and-numerical-screens--2027-01-01). An offline comparison helper separates calibration statistics from a numerical verdict. No GPU results or floating-point tolerances yet.
 
 ## 2027-01-01 · T02 packed ternary Metal correctness screen
 
@@ -93,6 +97,14 @@ A dependency-free Rust CPU reference using invented weights matched the independ
 ### Pinned Qwen3-1.7B GGUF
 
 On the physical 8 GiB M2, the layerwise Rust reference matched an independent GGML/PyTorch graph across all 28 layers on both registered sequences. Held-out maximum errors were `2.36e-11` for activations and `1.16e-13` for logits. Rust peak RSS was 413.8 MiB with zero system swap-outs. The separate llama.cpp CPU control matched Rust's top choice in all seven positions. [GGUF parity protocol](../experiments/qwen3-reference/protocol.md#pinned-qwen3-17b-gguf-parity--2027-01-01) · [Results](../experiments/qwen3-reference/results.md#pinned-qwen3-17b-gguf--2027-01-01) · [llama.cpp control](../experiments/qwen3-reference/runtime/results.md)
+
+## 2027-01-01 · E04 offline parity controls
+
+The trace comparator detected transposed Q weights, shifted RoPE positions and
+incorrect KV grouping at the expected stages on both synthetic token fixtures.
+The [protocol](../experiments/qwen3-reference/protocol.md#e04-offline-parity-controls)
+and [results](../experiments/qwen3-reference/results.md#e04-offline-parity-controls)
+record the numerical bounds and the limits of the synthetic coverage.
 
 ## 2027-01-01 · Apple bindings build time
 
@@ -155,6 +167,10 @@ Planning only. Start with Qwen3 1.7B and distinguish runtime gains, physical wei
 
 **[Ternary reasoning core](../experiments/engine/ternary.md).** T01–T04 test whether the retained MLP can be trained for packed ternary execution. Screen the hardware first, then compare matched students, mixed precision and whole decisions per joule. [Ternary references](prior-art.md#ternary-core-on-apple-silicon--2027-01-01)
 
+### E05 · Packed GGUF decode correctness
+
+On the [physical M2 screen](../experiments/engine/e05/protocol.md#physical-metal-results--2027-01-01), the Q4_K and Q6_K Metal kernels each matched all 126 synthetic scalar outputs exactly. The separate materialized FP32 control matched the same outputs. Calibration, real-model parity and timing remain open.
+
 ### E08 · Scratch memory across GPU completion boundaries
 
 The [synthetic protocol](../experiments/engine/e08/protocol.md) compares dedicated offsets with reuse after the last scheduled and pending GPU accesses. The planner charges conversion copies and KV capacity before allocating scratch. Six host correctness tests passed. Reuse reduced simulated scratch by 96.53% and increased median planning time from 995 to 4,543 ns per call. Physical memory use remains unmeasured.
@@ -180,3 +196,7 @@ Compare free and grammar-constrained decoding, independently add policy-neutral 
 ## 2027-01-01 · Citation aggregate checks
 
 [Study 001 citation protocol](../experiments/001/citation.md) defines the 56-episode schedule and paired contrasts. The [offline report](../experiments/001/citation_report.py) validates saved episode rows, regrades raw replies with the Rust scorer and emits aggregate JSON. Synthetic tests cover forced stops, schema failures, receipt-present requests for missing information, row integrity and physical episode accounting. No model run.
+
+## 2027-01-01 · E17 synthetic representation costs
+
+The [offline ledger](../experiments/engine/e17.md) compares matched masked, compact and 128-aligned compact SwiGLU shapes using invented coordinates. At G64 the 65-channel compact down projection uses 3,456 packed bytes with or without channel alignment. The extra slots move from group tails into channel padding. In the same fixture alignment expands the gate and up projections and raises the total from 8,136 to 12,672 bytes. One compact down group spans different parent scale groups. That group needs a compatibility check before a lossless copy. No runtime or quality evidence.

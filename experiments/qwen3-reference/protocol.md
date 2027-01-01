@@ -51,3 +51,20 @@ cargo build --release --locked -p tetanus-reference --example qwen3_gguf
 ```
 
 The output directory must be new. Review the per-matrix aggregate results before publication and keep full local outputs and diagnostics under `runs/`. The [native llama.cpp comparison](runtime/protocol.md) applies separate arithmetic and reports descriptive logit metrics.
+
+### E04 offline parity controls
+
+The trace comparator should accept the clean synthetic fixture and reject each
+of three shape-preserving faults at its registered stage. Use the same two
+ordered token fixtures as the pinned probe, with invented activations and no
+model weights. Keep the reference rows independent of candidate construction.
+The transpose must first fail at Q normalization, an absolute RoPE position
+shift must first fail after rotation, and modulo KV grouping must first fail
+at attention. Stop at the first unexplained disagreement. No sealed inputs,
+timing or random seed is involved.
+
+Test the coordinate rule `|candidate - reference| ≤ atol + rtol × |reference|`.
+Freeze synthetic test bounds before running the fixtures. Use `(1e-8, 1e-8)`
+for F64 and `(1e-5, 1e-5)` for F32 in these controls. Keep the historical GGUF
+F64 absolute-only gate. Future F32 or mixed-precision GGUF candidates require
+their own calibration runs before evaluating development rows.

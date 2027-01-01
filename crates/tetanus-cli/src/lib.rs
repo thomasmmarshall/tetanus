@@ -1,4 +1,5 @@
-//! Building blocks for the Tetanus runtime.
+//! Primitives for the experimental inference engine.
 
 pub mod metal_attention;
+pub mod metal_decode;
 pub mod metal_prompt;

@@ -8,7 +8,7 @@ For a score $s$ and value vector $v$, update the running maximum $m' = \max(m,s)
 
 ## Synthetic correctness and calibration
 
-Start with the exact analytic control. Use a single nonzero Q channel per head, zero K and a representable constant V per head. Require elementwise equality for lengths 1, 127, 128, 129 and 512, full and in 128-token chunks with the final partial chunk. Require bit-identical early outputs after changing future K and V, and a change in every subsequent output. Check GQA, nonzero buffer offsets and query starts, and size and alias rejection.
+Start with the exact analytic control. Use a single nonzero Q channel per head, zero K and a representable constant V per head. Require elementwise equality for full prompts of lengths 1, 127, 128, 129 and 512. Change both K and V starting at token min(floor(length/2), 128) for lengths above one. Require bit-identical early outputs and a change in every subsequent output. Compare the changed whole prompt and 128-token chunks, including the final partial chunk, bit for bit. The changed values make the output sensitive to each nonzero chunk start. Check GQA, nonzero buffer offsets and query starts, and size and alias rejection.
 
 Use a separate floating-point calibration fixture with fixed integer sequences, mixed magnitudes including near-zero inputs, large logits and dimensions 1, 31, 32, 33, 128 and 256. Include both ordinary multi-head attention and grouped query heads. Require finite outputs and report maximum absolute and RMS errors against the F64 control as unchecked, without a numerical tolerance. E04 owns model acceptance and future disjoint development comparisons. Both synthetic generators are in the Rust test source and use no external seed or model revision.
 
