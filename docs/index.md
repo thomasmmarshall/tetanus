@@ -16,7 +16,7 @@ The [conditional retention ledger](../experiments/engine/forward/sequence-reside
 
 ## 2027-01-01 · E10 independent greedy calibration
 
-The [three-draw protocol](../experiments/qwen3-reference/greedy-oracle.md) starts at token zero and recomputes the full prefix with the independent F64 CPU oracle. A separate rollout must pin the receipt digest before reading the saved rows. Synthetic tests only. Physical capture awaits admission.
+The [independent CPU oracle](../experiments/qwen3-reference/greedy-oracle.md#calibration-result--2027-01-01) selected IDs 74592, 25 and 576 from three fresh prefixes beginning at token zero. Offline replay verified the frozen receipt and reconstructed all three draws. All 17 host samples showed normal pressure and unchanged swap counters. Candidate agreement remains untested here.
 
 ## 2027-01-01 · E10 host greedy draws
 

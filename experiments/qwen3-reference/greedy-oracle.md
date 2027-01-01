@@ -52,3 +52,33 @@ recomputes the prefix chain and returns three dictionaries with last-position
 residuals 000, 013, 027, final norm and logits. No oracle launch during replay.
 Run `python3 -B experiments/qwen3-reference/test_greedy_oracle.py` for
 synthetic checks. No speed or quality inference follows from this fixture.
+
+## Calibration result · 2027-01-01
+
+The coordinator ran the registered command once at
+`4baed7bf016d8c28627f5d7d39594fc03ef09827` on Apple M2, macOS 27.3.1
+arm64. All three CPU workers exited zero with empty stderr. The frozen
+receipt SHA-256 is
+`d3b5925e845816ce7c2bc78ca21853099fa7889a573d513f9b2421bf883f0f89`.
+Offline replay verified the model identity, verification files, resource
+record and trace digests, reconstructed all three prefixes and recovered
+160,128 F64 values per selected position across the five retained outputs.
+
+| Position | Input IDs | Winner | Runner-up | Logit margin | Swap increase (bytes) |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 0 | [0] | 74592 | 25 | 3.751591363835683 | 0 |
+| 1 | [0, 74592] | 25 | 198 | 0.6022289837281463 | 0 |
+| 2 | [0, 74592, 25] | 576 | 1096 | 0.04338142865776007 | 0 |
+
+Rank the last raw vocabulary row by descending logit, breaking ties by
+ascending ID. The margin is the first logit minus the second. The smallest
+margin occurred on the third draw. These values describe the independent
+reference only. They set no tolerance and establish no candidate agreement.
+
+All 17 raw host observations, including six forced worker boundaries,
+reported normal pressure (1) and 3,597,052 cumulative swap-out pages of
+16,384 bytes each. The longest probe lasted 12,610,667 ns and the largest
+gap between completions was 1,082,700,000 ns. Terminal telemetry recorded
+no error or swap flag. The archive lacks the absolute deadline origin, so
+offline replay cannot independently verify that deadline. Raw traces,
+machine logs and the receipt remain private.
