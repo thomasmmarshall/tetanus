@@ -5,13 +5,13 @@ import sys
 import tempfile
 import unittest
 
-from check_replay import MANIFEST, canonical, expected, read_json, summary
+from check_replay import MANIFEST, canonical, control_settings, expected, read_json, summary
 
 
 class ReplayTest(unittest.TestCase):
     def setUp(self):
         self.spec = read_json(MANIFEST)
-        self.record = expected(self.spec)
+        self.record = {**expected(self.spec), "control": control_settings(self.spec)}
 
     def test_frozen_work(self):
         self.assertEqual(summary(self.record), {
@@ -43,7 +43,7 @@ class ReplayTest(unittest.TestCase):
             )
 
     def test_matching_controls_and_one_token_negative_control(self):
-        other = expected(read_json(MANIFEST))
+        other = copy.deepcopy(self.record)
         result = self.compare(self.record, other)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), canonical(summary(self.record)))
@@ -56,6 +56,12 @@ class ReplayTest(unittest.TestCase):
 
     def test_other_mismatches(self):
         cases = [
+            (("control", "engine"), "different engine"),
+            (("control", "build"), 13369),
+            (("control", "revision"), "different revision"),
+            (("control", "workloads", "pp512", "n_threads_batch"), 1),
+            (("control", "workloads", "tg128", "n_threads"), 1),
+            (("control", "workloads", "tg128", "n_batch"), 256),
             (("effective", "transformer_devices", 12), "cpu"),
             (("workloads", "tg128", "termination"), "eos"),
             (("workloads", "tg128", "batches", 0, "depth_before"), 1),
@@ -73,6 +79,21 @@ class ReplayTest(unittest.TestCase):
                 result = self.compare(self.record, other)
                 self.assertEqual(result.returncode, 1)
                 self.assertIn(str(keys[-1]), result.stderr)
+
+    def test_control_microbatch_split_fails_at_same_work_counts(self):
+        other = copy.deepcopy(self.record)
+        other["control"]["workloads"]["pp512"]["n_ubatch"] = 256
+        result = self.compare(self.record, other)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("control.workloads.pp512.n_ubatch", result.stderr)
+        self.assertEqual(result.stdout, "")
+
+    def test_missing_control_settings(self):
+        other = copy.deepcopy(self.record)
+        del other["control"]
+        result = self.compare(self.record, other)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("missing control settings", result.stderr)
 
 
 if __name__ == "__main__":
