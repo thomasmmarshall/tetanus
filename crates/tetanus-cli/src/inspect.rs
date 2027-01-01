@@ -1,3 +1,6 @@
+#[cfg(test)]
+mod first_token;
+
 mod execution;
 mod layout;
 pub(crate) mod qwen3;

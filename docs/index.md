@@ -137,6 +137,12 @@ metadata and reports stable tensor indices in layer and role order. Synthetic
 coverage includes tied and untied outputs, reordered tensors, and rejection
 of malformed metadata, orientation and role tables.
 
+## 2027-01-01 · First-token F32 operators
+
+Synthetic checks cover independently normalized Q/K heads, identity RoPE at
+position zero, ties-to-even binary16 cache encoding, contiguous GQA sharing,
+and F32 residual overflow rejection. The operators are test-gated pending integration.
+
 ## 2027-01-01 · Apple bindings build time
 
 Enabling only the Foundation and Metal APIs used by the CLI should shorten a clean build. Compare default features at e45d5b7 with restricted features on the same Mac. Run one offline `cargo check --locked --workspace --all-targets` per configuration with a fresh target directory and a populated crate cache. Keep the change only if elapsed time falls and all checks and the Metal doctor pass.
