@@ -454,6 +454,10 @@ The [offline context budget audit](../experiments/002/context-budget-audit.md) c
 
 [Single-output amendment](../experiments/002/output-reserve.md) limits reserved output rows to the one full-vocabulary row requested per batch. A C fixture checks all 512 possible chunk widths. The physical Instruct compute reservation fell from 324.76 to 172.01 MiB. The preflight stopped at pressure level 2 and +1,532 swap-out pages before any of the 324 cells.
 
+## 2027-01-01 · Study 002 native replay
+
+[Offline controls](../experiments/002/live/replay.md) specify synthetic forced IDs, raw row choices, template boundaries and exact budget stops. No engine or model results.
+
 ## 2027-01-01 · Study 002 matched Qwen3 harness
 
 The [offline harness protocol](../experiments/002/harness/protocol.md) pairs development prompts, answer constraints and final budgets across checkpoint-appropriate templates. The synthetic fixtures cover cap transitions, context exhaustion during forced closure, incomplete answers, artifact identity and fail-closed receipts. No model execution or model-quality results. [Prior work](prior-art.md#matched-qwen3-reasoning-budget-harness--2027-01-01)

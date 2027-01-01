@@ -1,0 +1,53 @@
+{
+  "pieces": {
+    "<|im_start|>": 151644, "<|im_end|>": 151645,
+    "<think>": 151667, "</think>": 151668,
+    "user": 10, "\n": 11, "Q": 12, "assistant": 13, "A": 5, "B": 7, "C": 8
+  },
+  "eog": [151643, 151645],
+  "labels": {"A": [5], "AB": [5, 7], "C": [8]},
+  "prompts": {
+    "instruct": [151644, 10, 11, 12, 151645, 11, 151644, 13, 11],
+    "thinking": [151644, 10, 11, 12, 151645, 11, 151644, 13, 11, 151667, 11]
+  },
+  "cases": [
+    {
+      "name": "prefix tie and exact final cap", "mode": "instruct",
+      "tail": [5, 7],
+      "rows": [
+        [8, [5, 8], {"8": 2, "5": 2, "9": 8}, 5],
+        [9, [7, 151645], {"151645": 1, "7": 1}, 7],
+        [10, [151645], {"151643": 8}, 151645]
+      ],
+      "result": [0, 0, 3, "disabled", "complete", "AB"]
+    },
+    {
+      "name": "natural close on last draw", "mode": "thinking",
+      "tail": [42, 151668, 5],
+      "rows": [
+        [10, null, {"151645": 8, "151643": 9, "43": 1, "42": 1}, 42],
+        [11, null, {"151668": 1}, 151668],
+        [12, [5, 8], {"5": 1}, 5],
+        [13, [7, 151645], {"151645": 3}, 151645]
+      ],
+      "result": [1, 1, 2, "natural", "complete", "A"]
+    },
+    {
+      "name": "forced close after repeated ID", "mode": "thinking",
+      "tail": [42, 42, 151668, 8],
+      "rows": [
+        [10, null, {"42": 1}, 42],
+        [11, null, {"42": 1}, 42],
+        [13, [5, 8], {"8": 1}, 8],
+        [14, [151645], {}, 151645]
+      ],
+      "result": [2, 1, 2, "capped", "complete", "C"]
+    },
+    {
+      "name": "unterminated prefix", "mode": "instruct", "final_limit": 1,
+      "tail": [],
+      "rows": [[8, [5, 8], {"5": 1}, 5]],
+      "result": [0, 0, 1, "disabled", "final_limit", null]
+    }
+  ]
+}
