@@ -11,10 +11,13 @@ scripts/test-download
 scripts/test-launcher
 scripts/test-report
 scripts/test-pre-commit
+python3 -B experiments/engine/e00/test_collect.py
 python3 -B experiments/engine/e00/test_calibrate.py
+python3 -B experiments/engine/e05/test_float_calibration.py
 python3 -B experiments/001/test_pilot.py
 python3 -B experiments/001/test_citation_telemetry.py
 python3 -B experiments/001/test_diagnostics.py
+python3 -B experiments/engine/e02/test_reconcile.py
 python3 -B experiments/qwen3-reference/test_gguf_oracle.py
 python3 -B experiments/qwen3-reference/test_run_gguf.py
 python3 -B experiments/qwen3-reference/runtime/test_control.py

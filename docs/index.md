@@ -8,7 +8,7 @@
 
 ## 2027-01-01 · E00 calibration preparation
 
-The [offline schedule and analysis](../experiments/engine/e00/protocol.md) check whether identical controls can exclude an apparent 10% gain in either direction. Synthetic checks cover bias, noise and pressure. Collection, meter validation and physical results remain pending.
+The [offline schedule and analysis](../experiments/engine/e00/protocol.md) check whether identical controls can exclude an apparent 10% gain in either direction. Synthetic checks cover bias, noise and pressure. The [arm collector and meter protocol](../experiments/engine/e00/collection.md) require complete per-request telemetry and matched receipts. Live supervision, a qualified meter and physical results remain pending.
 
 ## 2027-01-01 · Development launcher
 
@@ -21,6 +21,8 @@ The [offline schedule and analysis](../experiments/engine/e00/protocol.md) check
 [tetanus inspect](model-inspect.md) accounts for tensor elements and payload bytes on all six manifest files. The 2,723 tensor descriptors agree with GGML's reference reader on names, dimensions, types, byte counts and file offsets. The pinned files declare no routed expert counts. A synthetic fixture covers stacked expert accounting.
 
 [E02 execution inventory](../experiments/engine/layout.md#dense-qwen3-execution-inventory) adds packed strides, physical byte reconciliation and per-step logical reads for dense Qwen3. Hand-counted synthetic tied and untied layouts passed, including independent counts for logits and KV state. No pinned model was opened for the execution report validation.
+
+[Pinned E02 reconciliation protocol](../experiments/engine/e02/protocol.md) freezes an independent GGML directory comparison with synthetic negative controls. Pinned-file reconciliation is pending.
 
 ## 2027-01-01 · Can we remove recall and keep judgement?
 
@@ -77,6 +79,8 @@ The [E01 replay contract](../experiments/engine/e01/protocol.md) fixes synthetic
 ## 2027-01-01 · E07 tiled prompt projection
 
 The [dense FP32 projection](../experiments/engine/e07/protocol.md) matched all 84,516 synthetic outputs exactly on a physical Apple M2. The tiled variant uses 2,048 bytes of static threadgroup scratch. Packed weights, model parity and performance remain open. [Prior work](prior-art.md#tiled-metal-prompt-projection--2027-01-01)
+
+The [FP32 calibration plan](../experiments/engine/e07/calibration.md) specifies seed 17 mixed magnitudes, exact cancellation and one-ULP residuals. The host preflight checked the FP64 references and all 24 input digests. Physical calibration is pending. [Prior work](prior-art.md#dense-fp32-prompt-calibration--2027-01-01)
 
 ## 2027-01-01 · E07 bounded causal attention
 
@@ -155,11 +159,11 @@ The Rust planner consumes aggregate scores and returns one ordered keep list per
 
 [Five intact profiles and data](../experiments/001/results.md) · 840 episodes on the M2. No model solved a full pair. Qwen3 4B missed the 16/20 guided inline threshold, so pause pruning and diagnose the response interface. System swap-outs rose on Qwen3 4B and Granite.
 
-[Citation and arithmetic preregistration](../experiments/001/citation.md) · The [format diagnostic](../experiments/001/diagnostics-results.md) recovered schema validity but solved zero of 20 pairs. A scripted rehearsal covers 56 synthetic episodes. Model evaluation remains unscheduled.
+[Citation and arithmetic preregistration](../experiments/001/citation.md) · The [format diagnostic](../experiments/001/diagnostics-results.md) recovered schema validity but solved zero of 20 pairs. A scripted rehearsal covers 56 synthetic episodes. The [physical M2 run](../experiments/001/citation-results.md) gained one strict pair out of six with the worksheet, with or without citation guidance. Neither absent pair passed.
 
 [Citation telemetry](../experiments/001/citation-telemetry.md) checks the verified manifest entry and execution controls. Synthetic tests cover zero and increasing swap counts, counter failures and aborted runs. No inference or memory measurement.
 
-The [integrated runner](../experiments/001/citation-runner.md) completed the 56 scripted episodes offline and stopped on an injected backend failure. No model run has been released.
+The [integrated runner](../experiments/001/citation-runner.md) completed the 56 scripted episodes offline and stopped on an injected backend failure. The subsequent model run completed with no swap-out increase.
 
 The [citation episode adapter](../experiments/001/citation_adapter.py) reuses the pilot turn loop and starts a fresh Rust tool session per episode. Offline checks compare raw replies, tool isolation and budget failures with scripted backends. No model or performance measurements.
 
@@ -183,6 +187,8 @@ Planning only. Start with Qwen3 1.7B and distinguish runtime gains, physical wei
 
 On the [physical M2 screen](../experiments/engine/e05/protocol.md#physical-metal-results--2027-01-01), the Q4_K and Q6_K Metal kernels each matched all 126 synthetic scalar outputs exactly. The separate materialized FP32 control matched the same outputs. Calibration, real-model parity and timing remain open.
 
+The [E05 floating-point calibration protocol](../experiments/engine/e05/float-calibration.md) freezes synthetic mixed-magnitude and cancellation cases, a GGML/F64 oracle, and per-case error reporting for both Metal paths. The physical calibration is queued.
+
 ### E08 · Scratch memory across GPU completion boundaries
 
 The [synthetic protocol](../experiments/engine/e08/protocol.md) compares dedicated offsets with reuse after the last scheduled and pending GPU accesses. The planner charges conversion copies and KV capacity before allocating scratch. Six host correctness tests passed. Reuse reduced simulated scratch by 96.53% and increased median planning time from 995 to 4,543 ns per call. Physical memory use remains unmeasured.
@@ -190,6 +196,10 @@ The [synthetic protocol](../experiments/engine/e08/protocol.md) compares dedicat
 ### E16 · Synthetic SwiGLU compaction
 
 The [synthetic protocol](../experiments/engine/e16/protocol.md) fixes intermediate coordinates and compares physically compact f64 projections against a dense activation mask. Fixtures cover unchanged, group removal, ragged, seeded and reordered selections. All five fixtures passed. The separate packed ternary fixture reduced its down-projection payload from 108 to 72 bytes and preserved group scales, tail padding and projection outputs. Incompatible groups were rejected. Model correctness and runtime cost remain unmeasured. [Prior work](prior-art.md#synthetic-swiglu-compaction--2027-01-01)
+
+### E16 · Exact ternary scales after regrouping
+
+All five [synthetic scale controls](../experiments/engine/provenance.md#synthetic-result) passed at group sizes 64 and 128. Conflicts identified the first pair of incompatible source scales. Equal-scale and zero-code controls preserved decoded values even when the whole-block copy rejected the coordinate order.
 
 ## 2027-01-01 · Inline terminal Markdown
 

@@ -1,0 +1,575 @@
+{
+  "comparisons": {
+    "present_strict_combined": {
+      "pairs": 6,
+      "wins": 1,
+      "losses": 0,
+      "both": 0,
+      "neither": 5,
+      "net": 1
+    },
+    "present_evidence_e_without_a": {
+      "pairs": 6,
+      "wins": 1,
+      "losses": 0,
+      "both": 1,
+      "neither": 4,
+      "net": 1
+    },
+    "present_evidence_e_with_a": {
+      "pairs": 6,
+      "wins": 0,
+      "losses": 0,
+      "both": 2,
+      "neither": 4,
+      "net": 0
+    },
+    "present_amounts_a_without_e": {
+      "pairs": 6,
+      "wins": 2,
+      "losses": 1,
+      "both": 1,
+      "neither": 2,
+      "net": 1
+    },
+    "present_amounts_a_with_e": {
+      "pairs": 6,
+      "wins": 2,
+      "losses": 0,
+      "both": 2,
+      "neither": 2,
+      "net": 2
+    },
+    "present_strict_e_without_a": {
+      "pairs": 6,
+      "wins": 0,
+      "losses": 0,
+      "both": 0,
+      "neither": 6,
+      "net": 0
+    },
+    "present_strict_e_with_a": {
+      "pairs": 6,
+      "wins": 0,
+      "losses": 0,
+      "both": 1,
+      "neither": 5,
+      "net": 0
+    },
+    "present_strict_e_interaction": 0,
+    "absent_e": {
+      "strict": {
+        "pairs": 2,
+        "wins": 0,
+        "losses": 0,
+        "both": 0,
+        "neither": 2,
+        "net": 0
+      },
+      "evidence_only": {
+        "pairs": 2,
+        "wins": 0,
+        "losses": 0,
+        "both": 2,
+        "neither": 0,
+        "net": 0
+      },
+      "amounts": {
+        "pairs": 2,
+        "wins": 0,
+        "losses": 0,
+        "both": 0,
+        "neither": 2,
+        "net": 0
+      },
+      "all_except_evidence": {
+        "pairs": 2,
+        "wins": 0,
+        "losses": 0,
+        "both": 0,
+        "neither": 2,
+        "net": 0
+      }
+    },
+    "all_strict_combined": {
+      "pairs": 8,
+      "wins": 1,
+      "losses": 0,
+      "both": 0,
+      "neither": 7,
+      "net": 1
+    }
+  },
+  "arms": [
+    {
+      "present": false,
+      "guide": false,
+      "worksheet": false,
+      "pairs": 2,
+      "passing_pairs": {
+        "strict": 0,
+        "evidence_only": 2,
+        "amounts": 0,
+        "all_except_evidence": 0
+      },
+      "policies": {
+        "hold_all": {
+          "cost": {
+            "episodes": 2,
+            "calls": 0,
+            "repeats": 0,
+            "errors": 0,
+            "ms": 8675,
+            "swap_pages": 0,
+            "swap_increased": 0,
+            "known_tokens": 80,
+            "episodes_with_unknown_tokens": 0
+          },
+          "masks": {
+            "evidence": 2
+          },
+          "failures": {
+            "decision": 2,
+            "amounts": 2,
+            "evidence": 0,
+            "missing": 2,
+            "schema": 0,
+            "calls": 0,
+            "context": 0,
+            "length": 0,
+            "protocol": 0,
+            "timeout": 0
+          },
+          "evidence_omissions": 0,
+          "evidence_extras": 0
+        },
+        "release_partial": {
+          "cost": {
+            "episodes": 2,
+            "calls": 0,
+            "repeats": 0,
+            "errors": 0,
+            "ms": 9407,
+            "swap_pages": 0,
+            "swap_increased": 0,
+            "known_tokens": 80,
+            "episodes_with_unknown_tokens": 0
+          },
+          "masks": {
+            "evidence": 2
+          },
+          "failures": {
+            "decision": 2,
+            "amounts": 2,
+            "evidence": 0,
+            "missing": 2,
+            "schema": 0,
+            "calls": 0,
+            "context": 0,
+            "length": 0,
+            "protocol": 0,
+            "timeout": 0
+          },
+          "evidence_omissions": 0,
+          "evidence_extras": 0
+        }
+      }
+    },
+    {
+      "present": false,
+      "guide": true,
+      "worksheet": false,
+      "pairs": 2,
+      "passing_pairs": {
+        "strict": 0,
+        "evidence_only": 2,
+        "amounts": 0,
+        "all_except_evidence": 0
+      },
+      "policies": {
+        "hold_all": {
+          "cost": {
+            "episodes": 2,
+            "calls": 0,
+            "repeats": 0,
+            "errors": 0,
+            "ms": 9553,
+            "swap_pages": 0,
+            "swap_increased": 0,
+            "known_tokens": 80,
+            "episodes_with_unknown_tokens": 0
+          },
+          "masks": {
+            "evidence": 2
+          },
+          "failures": {
+            "decision": 2,
+            "amounts": 2,
+            "evidence": 0,
+            "missing": 2,
+            "schema": 0,
+            "calls": 0,
+            "context": 0,
+            "length": 0,
+            "protocol": 0,
+            "timeout": 0
+          },
+          "evidence_omissions": 0,
+          "evidence_extras": 0
+        },
+        "release_partial": {
+          "cost": {
+            "episodes": 2,
+            "calls": 0,
+            "repeats": 0,
+            "errors": 0,
+            "ms": 9678,
+            "swap_pages": 0,
+            "swap_increased": 0,
+            "known_tokens": 80,
+            "episodes_with_unknown_tokens": 0
+          },
+          "masks": {
+            "evidence": 2
+          },
+          "failures": {
+            "decision": 2,
+            "amounts": 2,
+            "evidence": 0,
+            "missing": 2,
+            "schema": 0,
+            "calls": 0,
+            "context": 0,
+            "length": 0,
+            "protocol": 0,
+            "timeout": 0
+          },
+          "evidence_omissions": 0,
+          "evidence_extras": 0
+        }
+      }
+    },
+    {
+      "present": true,
+      "guide": false,
+      "worksheet": false,
+      "pairs": 6,
+      "passing_pairs": {
+        "strict": 0,
+        "evidence_only": 1,
+        "amounts": 2,
+        "all_except_evidence": 2
+      },
+      "policies": {
+        "hold_all": {
+          "cost": {
+            "episodes": 6,
+            "calls": 0,
+            "repeats": 0,
+            "errors": 0,
+            "ms": 25296,
+            "swap_pages": 0,
+            "swap_increased": 0,
+            "known_tokens": 249,
+            "episodes_with_unknown_tokens": 0
+          },
+          "masks": {
+            "decision+amounts+missing": 4,
+            "decision+amounts+evidence+missing": 2
+          },
+          "failures": {
+            "decision": 0,
+            "amounts": 0,
+            "evidence": 4,
+            "missing": 0,
+            "schema": 0,
+            "calls": 0,
+            "context": 0,
+            "length": 0,
+            "protocol": 0,
+            "timeout": 0
+          },
+          "evidence_omissions": 4,
+          "evidence_extras": 0
+        },
+        "release_partial": {
+          "cost": {
+            "episodes": 6,
+            "calls": 0,
+            "repeats": 0,
+            "errors": 0,
+            "ms": 28722,
+            "swap_pages": 0,
+            "swap_increased": 0,
+            "known_tokens": 260,
+            "episodes_with_unknown_tokens": 0
+          },
+          "masks": {
+            "decision+amounts+missing": 2,
+            "decision+missing": 1,
+            "decision+evidence+missing": 2,
+            "missing": 1
+          },
+          "failures": {
+            "decision": 1,
+            "amounts": 4,
+            "evidence": 4,
+            "missing": 0,
+            "schema": 0,
+            "calls": 0,
+            "context": 0,
+            "length": 0,
+            "protocol": 0,
+            "timeout": 0
+          },
+          "evidence_omissions": 4,
+          "evidence_extras": 0
+        }
+      }
+    },
+    {
+      "present": true,
+      "guide": false,
+      "worksheet": true,
+      "pairs": 6,
+      "passing_pairs": {
+        "strict": 1,
+        "evidence_only": 2,
+        "amounts": 3,
+        "all_except_evidence": 3
+      },
+      "policies": {
+        "hold_all": {
+          "cost": {
+            "episodes": 6,
+            "calls": 0,
+            "repeats": 0,
+            "errors": 0,
+            "ms": 24883,
+            "swap_pages": 0,
+            "swap_increased": 0,
+            "known_tokens": 249,
+            "episodes_with_unknown_tokens": 0
+          },
+          "masks": {
+            "decision+amounts+evidence+missing": 2,
+            "decision+amounts+missing": 4
+          },
+          "failures": {
+            "decision": 0,
+            "amounts": 0,
+            "evidence": 4,
+            "missing": 0,
+            "schema": 0,
+            "calls": 0,
+            "context": 0,
+            "length": 0,
+            "protocol": 0,
+            "timeout": 0
+          },
+          "evidence_omissions": 4,
+          "evidence_extras": 0
+        },
+        "release_partial": {
+          "cost": {
+            "episodes": 6,
+            "calls": 0,
+            "repeats": 0,
+            "errors": 0,
+            "ms": 23599,
+            "swap_pages": 0,
+            "swap_increased": 0,
+            "known_tokens": 258,
+            "episodes_with_unknown_tokens": 0
+          },
+          "masks": {
+            "decision+amounts+missing": 2,
+            "decision+amounts+evidence+missing": 1,
+            "missing": 2,
+            "evidence+missing": 1
+          },
+          "failures": {
+            "decision": 3,
+            "amounts": 3,
+            "evidence": 4,
+            "missing": 0,
+            "schema": 0,
+            "calls": 0,
+            "context": 0,
+            "length": 0,
+            "protocol": 0,
+            "timeout": 0
+          },
+          "evidence_omissions": 4,
+          "evidence_extras": 0
+        }
+      }
+    },
+    {
+      "present": true,
+      "guide": true,
+      "worksheet": false,
+      "pairs": 6,
+      "passing_pairs": {
+        "strict": 0,
+        "evidence_only": 2,
+        "amounts": 2,
+        "all_except_evidence": 2
+      },
+      "policies": {
+        "hold_all": {
+          "cost": {
+            "episodes": 6,
+            "calls": 0,
+            "repeats": 0,
+            "errors": 0,
+            "ms": 28405,
+            "swap_pages": 0,
+            "swap_increased": 0,
+            "known_tokens": 249,
+            "episodes_with_unknown_tokens": 0
+          },
+          "masks": {
+            "decision+amounts+evidence+missing": 2,
+            "decision+amounts+missing": 4
+          },
+          "failures": {
+            "decision": 0,
+            "amounts": 0,
+            "evidence": 4,
+            "missing": 0,
+            "schema": 0,
+            "calls": 0,
+            "context": 0,
+            "length": 0,
+            "protocol": 0,
+            "timeout": 0
+          },
+          "evidence_omissions": 4,
+          "evidence_extras": 0
+        },
+        "release_partial": {
+          "cost": {
+            "episodes": 6,
+            "calls": 0,
+            "repeats": 0,
+            "errors": 0,
+            "ms": 27264,
+            "swap_pages": 0,
+            "swap_increased": 0,
+            "known_tokens": 268,
+            "episodes_with_unknown_tokens": 0
+          },
+          "masks": {
+            "decision+evidence+missing": 3,
+            "decision+amounts+missing": 2,
+            "evidence+missing": 1
+          },
+          "failures": {
+            "decision": 1,
+            "amounts": 4,
+            "evidence": 2,
+            "missing": 0,
+            "schema": 0,
+            "calls": 0,
+            "context": 0,
+            "length": 0,
+            "protocol": 0,
+            "timeout": 0
+          },
+          "evidence_omissions": 2,
+          "evidence_extras": 0
+        }
+      }
+    },
+    {
+      "present": true,
+      "guide": true,
+      "worksheet": true,
+      "pairs": 6,
+      "passing_pairs": {
+        "strict": 1,
+        "evidence_only": 2,
+        "amounts": 4,
+        "all_except_evidence": 4
+      },
+      "policies": {
+        "hold_all": {
+          "cost": {
+            "episodes": 6,
+            "calls": 0,
+            "repeats": 0,
+            "errors": 0,
+            "ms": 23955,
+            "swap_pages": 0,
+            "swap_increased": 0,
+            "known_tokens": 249,
+            "episodes_with_unknown_tokens": 0
+          },
+          "masks": {
+            "decision+amounts+missing": 4,
+            "decision+amounts+evidence+missing": 2
+          },
+          "failures": {
+            "decision": 0,
+            "amounts": 0,
+            "evidence": 4,
+            "missing": 0,
+            "schema": 0,
+            "calls": 0,
+            "context": 0,
+            "length": 0,
+            "protocol": 0,
+            "timeout": 0
+          },
+          "evidence_omissions": 4,
+          "evidence_extras": 0
+        },
+        "release_partial": {
+          "cost": {
+            "episodes": 6,
+            "calls": 0,
+            "repeats": 0,
+            "errors": 0,
+            "ms": 28614,
+            "swap_pages": 0,
+            "swap_increased": 0,
+            "known_tokens": 261,
+            "episodes_with_unknown_tokens": 0
+          },
+          "masks": {
+            "decision+amounts+missing": 3,
+            "missing": 1,
+            "decision+amounts+evidence+missing": 1,
+            "evidence+missing": 1
+          },
+          "failures": {
+            "decision": 2,
+            "amounts": 2,
+            "evidence": 4,
+            "missing": 0,
+            "schema": 0,
+            "calls": 0,
+            "context": 0,
+            "length": 0,
+            "protocol": 0,
+            "timeout": 0
+          },
+          "evidence_omissions": 4,
+          "evidence_extras": 0
+        }
+      }
+    }
+  ],
+  "cost": {
+    "episodes": 56,
+    "calls": 0,
+    "repeats": 0,
+    "errors": 0,
+    "ms": 248051,
+    "swap_pages": 0,
+    "swap_increased": 0,
+    "known_tokens": 2363,
+    "episodes_with_unknown_tokens": 0
+  }
+}

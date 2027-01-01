@@ -1,5 +1,8 @@
 #![cfg(target_os = "macos")]
 
+#[path = "metal_prompt/calibration.rs"]
+mod calibration;
+
 use objc2::{rc::Retained, runtime::ProtocolObject};
 use objc2_metal::*;
 use tetanus_cli::metal_prompt::{BufferBinding, PromptMatmul, PromptShape, PromptVariant};
@@ -38,7 +41,7 @@ fn fixture(
     rows: usize,
     width: usize,
     stride: usize,
-    value: impl Fn(usize, usize) -> f32,
+    mut value: impl FnMut(usize, usize) -> f32,
 ) -> Vec<f32> {
     let mut data = vec![PADDING; PREFIX + (rows - 1) * stride + width];
     for (row, columns) in data[PREFIX..].chunks_mut(stride).enumerate() {
@@ -104,47 +107,67 @@ fn check_shape(
         (PromptVariant::Tiled, shape.tokens),
         (PromptVariant::Tiled, tile_chunk),
     ] {
-        let output = upload(device, &vec![SENTINEL; output_len]);
-        let command = queue.commandBuffer().expect("command buffer");
-        let encoder = command.computeCommandEncoder().expect("encoder");
-        for start in (0..shape.tokens).step_by(chunk) {
-            let piece = PromptShape {
-                tokens: chunk.min(shape.tokens - start),
-                ..shape
-            };
-            // SAFETY: all bindings use separate shared buffers with no host access
-            // until the command finishes. Each dispatch writes disjoint rows.
-            unsafe {
-                matmul.encode(
-                    &encoder,
-                    variant,
-                    piece,
-                    binding(&activations, PREFIX + start * shape.activation_stride),
-                    binding(&weights, PREFIX),
-                    binding(&output, PREFIX + start * shape.output_stride),
-                )
-            }
-            .expect("encode prompt");
-        }
-        encoder.endEncoding();
-        command.commit();
-        command.waitUntilCompleted();
-        assert_eq!(
-            command.status(),
-            MTLCommandBufferStatus::Completed,
-            "{:?}",
-            command.error()
-        );
-        // SAFETY: after completion the shared output is initialized and idle.
-        let actual = unsafe {
-            std::slice::from_raw_parts(output.contents().cast::<f32>().as_ptr(), output_len)
-        };
+        let actual = project(queue, matmul, shape, &activations, &weights, variant, chunk);
         for (index, (actual, expected)) in actual.iter().zip(&expected).enumerate() {
             assert!(
                 actual.is_finite() && actual == expected,
                 "{shape:?} {variant:?} chunk={chunk} index={index}: {actual} != {expected}",
             );
         }
+    }
+}
+
+fn project(
+    queue: &ProtocolObject<dyn MTLCommandQueue>,
+    matmul: &PromptMatmul,
+    shape: PromptShape,
+    activations: &Buffer,
+    weights: &Buffer,
+    variant: PromptVariant,
+    chunk: usize,
+) -> Vec<f32> {
+    let output_len = PREFIX + shape.tokens * shape.output_stride + 1;
+    let mut initial = vec![SENTINEL; output_len];
+    for row in initial[PREFIX..]
+        .chunks_mut(shape.output_stride)
+        .take(shape.tokens)
+    {
+        row[..shape.rows].fill(PADDING);
+    }
+    let output = upload(&queue.device(), &initial);
+    let command = queue.commandBuffer().expect("command buffer");
+    let encoder = command.computeCommandEncoder().expect("encoder");
+    for start in (0..shape.tokens).step_by(chunk) {
+        let piece = PromptShape {
+            tokens: chunk.min(shape.tokens - start),
+            ..shape
+        };
+        // SAFETY: all bindings use separate shared buffers with no host access
+        // until the command finishes. Each dispatch writes disjoint rows.
+        unsafe {
+            matmul.encode(
+                &encoder,
+                variant,
+                piece,
+                binding(activations, PREFIX + start * shape.activation_stride),
+                binding(weights, PREFIX),
+                binding(&output, PREFIX + start * shape.output_stride),
+            )
+        }
+        .expect("encode prompt");
+    }
+    encoder.endEncoding();
+    command.commit();
+    command.waitUntilCompleted();
+    assert_eq!(
+        command.status(),
+        MTLCommandBufferStatus::Completed,
+        "{:?}",
+        command.error()
+    );
+    // SAFETY: after completion the shared output is initialized and idle.
+    unsafe {
+        std::slice::from_raw_parts(output.contents().cast::<f32>().as_ptr(), output_len).to_vec()
     }
 }
 
