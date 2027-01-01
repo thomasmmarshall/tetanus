@@ -39,3 +39,16 @@ MTL_DEBUG_LAYER=1 cargo test --locked -p tetanus-cli --test block_screen -- --ig
 ```
 
 Require one executed test. Stop on command failure, incomplete writes, nonfinite values, changed immutable bytes or guards, failed rotation, cache or routing checks, missing reports or the first different placement byte. Check V rounding including signed zero and K against rounded normalized K at zero allowing either zero sign. Retain the nine independent tap reports per placement, including the first difference, worst coordinate, maximum absolute difference and RMS. From the same readbacks record post_swiglu count, nonfinite count, sum of absolute values accumulated in F64 and maximum absolute error against the analytical F64 oracle. Keep cross-backend comparisons Unchecked. Record the exact commit, environment and aggregate rows after execution. No timing or real-model conclusion follows from this control.
+
+### Physical placement results · 2027-01-01
+
+The registered command at `45db910c747024a83286add00c216666cd333187` passed one test with Metal API validation on Apple M2, 8 GB unified memory, macOS 27.3.1 (26C91), Rust 1.101.0. All 30 logical spans were byte-identical between the arena and independent buffers. Guards, immutable bytes, finite writes, rotation, routing and same-source cache rounding passed.
+
+The [18 aggregate rows](block-placement.csv) use zero-based coordinates. Empty first-difference coordinates mean numerical equality. The analytical FP64 reference is rounded to F32 for tap comparison, with binary16 cache rounding before widening. Both placements gave the same results. The first and largest K cache difference was 0.0009765625 at head 1, channel 121. K rounding from the actual GPU normalization passed. The independent normalized K values already differed before storage. V cache and attention matched the reference exactly. The residual maximum absolute error was 3.5762786865234375e−7. All independent comparisons remain Unchecked.
+
+| Placement | Post-SwiGLU count | Nonfinite | Sum of absolute values (F64) | Max absolute error vs FP64 |
+|---|---:|---:|---:|---:|
+| Arena | 6144 | 0 | 817.9694204575161 | 4.247590719153038e−7 |
+| Separate | 6144 | 0 | 817.9694204575161 | 4.247590719153038e−7 |
+
+This single-position synthetic control does not establish model parity, multi-token accuracy or performance.
