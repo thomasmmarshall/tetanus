@@ -76,7 +76,7 @@ The [E01 replay contract](../experiments/engine/e01/protocol.md) fixes synthetic
 
 ## 2027-01-01 · E07 bounded causal attention
 
-The [E07 operator protocol](../experiments/engine/e07-attention.md) describes the causal Metal baseline, the independent explicit-score control and fixed auxiliary scratch accounting. The chunk regression uses position-sensitive K/V so resetting a chunk’s absolute position changes its output. Model parity and performance measurements remain open.
+On the [physical M2 exact screen](../experiments/engine/e07-attention.md#physical-exact-screen-result--2027-01-01), all 459,264 analytic outputs matched. The position-sensitive whole-prompt and chunked outputs agreed bit for bit. Floating-point calibration, model parity and performance remain open.
 
 ## 2027-01-01 · E05 and E07 validation
 
