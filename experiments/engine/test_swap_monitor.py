@@ -9,8 +9,8 @@ PAGE = 16384
 INITIAL = 5_000_000
 
 
-def monitor(mode="correctness", *, deadline=100 * S):
-    result = Monitor(mode, deadline)
+def monitor(mode="correctness", *, deadline=100 * S, policy="v1"):
+    result = Monitor(mode, deadline, policy=policy)
     result.observe(0, PAGE, INITIAL, 1)
     return result
 
@@ -20,6 +20,49 @@ def sample(result, seconds, mib=0, *, pressure=1):
 
 
 class PolicyTests(unittest.TestCase):
+    def test_v2_all_modes_flag_swap_and_stop_at_exact_job_cap(self):
+        cap = 1024 * MIB
+        for mode in ("correctness", "research", "performance", "memory", "production"):
+            with self.subTest(mode=mode):
+                result = monitor(mode, policy="v2")
+                self.assertEqual(result.observe(1, PAGE, INITIAL + 1, 1), PAGE)
+                self.assertEqual(result.observe(2, PAGE, INITIAL + cap // PAGE - 1, 1), cap - PAGE)
+                with self.assertRaisesRegex(ValueError, f"v2 cumulative swap limit reached: {cap} bytes"):
+                    result.observe(3, PAGE, INITIAL + cap // PAGE, 1)
+                with self.assertRaisesRegex(ValueError, "v2 cumulative"):
+                    result.check_time(4)
+
+    def test_v2_retains_baseline_across_long_jobs(self):
+        result = monitor("performance", policy="v2")
+        for seconds in range(1, 21):
+            self.assertEqual(sample(result, seconds, 50 * seconds), 50 * seconds * MIB)
+        with self.assertRaisesRegex(ValueError, "v2 cumulative"):
+            sample(result, 21, 1024)
+
+    def test_policy_default_remains_v1_and_unknown_policy_is_rejected(self):
+        result = Monitor("performance", 10 * S)
+        sample(result, 0)
+        with self.assertRaisesRegex(ValueError, "zero additional swap"):
+            sample(result, 1, 1)
+        for policy in ("v3", None, True, []):
+            with self.subTest(policy=policy):
+                with self.assertRaisesRegex(ValueError, "unknown swap policy version"):
+                    Monitor("memory", S, policy=policy)
+
+    def test_v2_keeps_pressure_clock_and_counter_stops(self):
+        with self.assertRaisesRegex(ValueError, "critical memory pressure"):
+            sample(monitor(policy="v2"), 1, 512, pressure=4)
+        result = monitor(policy="v2")
+        sample(result, 1, 256, pressure=2)
+        with self.assertRaisesRegex(ValueError, "warning memory pressure"):
+            sample(result, 4, 256, pressure=2)
+        with self.assertRaisesRegex(ValueError, "counter decreased"):
+            monitor(policy="v2").observe(1, PAGE, INITIAL - 1, 1)
+        with self.assertRaisesRegex(ValueError, "sample gap"):
+            monitor(policy="v2").check_time(3 * S + 1)
+        with self.assertRaisesRegex(ValueError, "job deadline"):
+            monitor(policy="v2", deadline=S).check_time(S)
+
     def test_existing_swap_outs_do_not_count_against_job(self):
         for mode in ("correctness", "research", "performance", "memory", "production"):
             with self.subTest(mode=mode):
