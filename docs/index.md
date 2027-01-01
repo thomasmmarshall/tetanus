@@ -305,6 +305,13 @@ The [synthetic protocol](../experiments/engine/e16/protocol.md) fixes intermedia
 
 All five [synthetic scale controls](../experiments/engine/provenance.md#synthetic-result) passed at group sizes 64 and 128. Conflicts identified the first pair of incompatible source scales. Equal-scale and zero-code controls preserved decoded values even when the whole-block copy rejected the coordinate order.
 
+## 2027-01-01 · Study 002 matched 4B development run registration
+
+The [registration](../experiments/002/registration.md) fixes the 324-cell development
+plan, caps, sweep order, scorer denominators and abort criteria. The associated
+[JSON](../experiments/002/registration.json) pins raw split exports and the candidate
+manifest. The token preflight and model run remain pending.
+
 ## 2027-01-01 · Study 002 integrated rehearsal
 
 [Development assembly](../experiments/002/integration.md) joins 24 logic and 84 word prompts with independent keys. A scripted two-arm rehearsal preserved the registered pair denominators and caught an inverted control. No checkpoint generation.

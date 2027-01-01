@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "study": "002",
+  "split": "development",
+  "arms": [
+    {"id": "instruct", "model_id": "qwen3-4b", "reasoning_limit": 0},
+    {"id": "thinking-128", "model_id": "qwen3-4b-thinking-2507", "reasoning_limit": 128},
+    {"id": "thinking-512", "model_id": "qwen3-4b-thinking-2507", "reasoning_limit": 512}
+  ],
+  "settings": {
+    "context_limit": 2048,
+    "batch_size": 512,
+    "threads": 4,
+    "metal": true,
+    "final_limit": 16,
+    "seed": 20270101,
+    "sampler": "greedy"
+  },
+  "schedule": {
+    "case_order": "development.roster",
+    "block_key": "canonical_index_mod_6",
+    "cases_per_block": 18,
+    "arm_orders": [
+      ["instruct", "thinking-128", "thinking-512"],
+      ["instruct", "thinking-512", "thinking-128"],
+      ["thinking-128", "instruct", "thinking-512"],
+      ["thinking-128", "thinking-512", "instruct"],
+      ["thinking-512", "instruct", "thinking-128"],
+      ["thinking-512", "thinking-128", "instruct"]
+    ]
+  },
+  "roster": {
+    "case_count": 108,
+    "family_counts": {
+      "single-step": 4,
+      "directed-chain": 4,
+      "shared-witness": 4,
+      "branch-join": 4,
+      "local-conflict": 4,
+      "absent-premise": 4,
+      "national-capital": 28,
+      "planet-position": 28,
+      "element-name": 28
+    },
+    "exports_sha256": {
+      "deduction-prompts.tsv": "f621a7c0a305cd070c5a131473ab82dab490a47948f29b13514c0ac2ec3bb55f",
+      "deduction-keys.tsv": "c6e31ad8c5a90e7e2a3c3d67a0c55fb3486316844a8aee9f8dd34eaf9f556660",
+      "proof-depths.tsv": "d10675016a53400e1f514d5596f472b2d6afa0ebaf897902f3ab9889e18ed38c",
+      "recall-prompts.tsv": "4f007a2e83cc961df865be2b926942ac75d917c8f41efe3b72a12247320def05",
+      "recall-keys.tsv": "8c9583a757b8d75a1476e8ef48c5f768ba569e1419e0f5ec56e9e25a165fa989",
+      "recall/choices.tsv": "12c5ca4ef8d03b21eed9e284f436328de4c9c494ef579861833f7ec2dfffdd35",
+      "deduction/baselines.tsv": "9a34d7feb2fe0b812e0cf99c99f81379ea0e4edf29cd3302756043d64c0f9614"
+    }
+  },
+  "artifact_manifest": {
+    "path": "candidates.lock",
+    "sha256": "a1606750c23df0c36a5005fea4fcaeadc994221ab1df68653c7959454d6f462d"
+  },
+  "limits": {
+    "run_seconds": 14400,
+    "cell_seconds": 120,
+    "positive_swap_abort": true
+  }
+}

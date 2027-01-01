@@ -8,6 +8,7 @@ set -- .github/workflows/codex-reviews.yml .githooks/pre-commit .githooks/pre-pu
     scripts/test-report scripts/test_codex_review_gate.py \
     experiments/001/citation_adapter.py experiments/001/test_citation_adapter.py \
     experiments/002/development.py experiments/002/test_development.py \
+    experiments/002/registration.json experiments/002/registration.md \
     experiments/001/citation_runner.py experiments/001/test_citation_runner.py \
     experiments/001/citation.py experiments/001/test_citation.py \
     experiments/001/diagnostics.py experiments/001/diagnostics_report.py experiments/001/test_diagnostics.py \
