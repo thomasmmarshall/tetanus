@@ -5,3 +5,4 @@
 - Write down the hypothesis, controls, metric and stop condition before measuring. Keep calibration, development and sealed evaluation data separate.
 - Update docs/index.md in the same change as each experiment. Include negative results. Keep equations, raw aggregate data, plot source, hardware details, model revision, build flags, commit and seeds together.
 - Use small, single-purpose commits. Keep weights, private data, credentials and local traces out of Git. Use synthetic examples. Review public artefacts before publication.
+- Shift left. When a bug or preventable issue appears, add the earliest practical regression test, hook, CI check or agent rule in the same change. Run scripts/check before handoff and cargo run --locked -- doctor for Metal changes on a physical Mac. Enable .githooks on new clones after reviewing them. Never substitute hosted VM results for physical GPU measurements.

@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+git diff --cached --check
+if ! git diff --quiet -- Cargo.toml Cargo.lock crates scripts/check; then
+    echo "Unstaged build inputs could mask errors. Stage or stash those changes first." >&2
+    exit 1
+fi
+scripts/check
+if [ "$(uname -s)" = Darwin ] && ! git diff --cached --quiet -- crates Cargo.lock Cargo.toml; then
+    cargo run --locked --quiet --bin tetanus -- doctor
+fi
