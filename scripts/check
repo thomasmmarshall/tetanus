@@ -9,12 +9,19 @@ fi
 scripts/check-models
 scripts/test-download
 scripts/test-report
+scripts/test-pre-commit
 python3 -B experiments/001/test_pilot.py
 
 python3 -B scripts/test_codex_review_gate.py
 cargo fmt --all -- --check
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace --all-targets
+mask_test=$(mktemp)
+trap 'rm -f "$mask_test"' EXIT
+rustfmt --edition 2024 --check experiments/phase2b/mask_plan.rs
+rustc --edition 2024 -D warnings --test experiments/phase2b/mask_plan.rs -o "$mask_test"
+"$mask_test"
+scripts/test-mask-doc
 python3 experiments/baseline/report.py | diff -u experiments/baseline/throughput.svg -
 printf 'refs/heads/demo a refs/heads/demo b\n' | .githooks/pre-push
 if printf 'refs/heads/demo a refs/heads/main b\n' | .githooks/pre-push 2>/dev/null; then

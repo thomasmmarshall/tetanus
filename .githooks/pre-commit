@@ -1,9 +1,34 @@
 #!/bin/sh
 set -eu
 git diff --cached --check
-if ! git diff --quiet -- .gitignore .githooks Cargo.toml Cargo.lock crates scripts \
-    experiments/baseline-models.lock experiments/baseline/report.py \
-    experiments/baseline/m2 experiments/baseline/throughput.svg; then
+set -- .github/workflows/codex-reviews.yml .githooks/pre-commit .githooks/pre-push \
+    Cargo.lock Cargo.toml scripts/check scripts/check-models scripts/codex_review_gate.py \
+    scripts/models scripts/test-download scripts/test-mask-doc scripts/test-pre-commit \
+    scripts/test-report scripts/test_codex_review_gate.py \
+    experiments/001/pilot.py experiments/001/report.py experiments/001/test_pilot.py \
+    experiments/baseline-models.lock experiments/baseline/report.py experiments/baseline/throughput.svg \
+    experiments/phase2b/mask_plan.rs experiments/phase2b/protocol.md experiments/qwen3-reference/logits.csv
+for input do
+    if ! git ls-files --error-unmatch -- "$input" > /dev/null 2>&1; then
+        printf 'Required check input is missing from the index: %s\n' "$input" >&2
+        exit 1
+    fi
+done
+set -- "$@" .gitignore .githooks crates scripts experiments/001 experiments/phase2b experiments/baseline/m2
+untracked=$(git ls-files --others --exclude-standard -- "$@")
+# A staged deletion can leave an ignored file on disk. Check deletions separately.
+retained=$(
+    git diff --cached --no-renames --name-only --diff-filter=D -z -- "$@" |
+        xargs -0 sh -c '
+            for input do
+                if [ -e "$input" ] || [ -L "$input" ]; then
+                    printf "retained\n"
+                    break
+                fi
+            done
+        ' sh
+)
+if [ -n "$untracked" ] || [ -n "$retained" ] || ! git diff --quiet -- "$@"; then
     echo "Unstaged check inputs could mask errors. Stage or stash those changes first." >&2
     exit 1
 fi

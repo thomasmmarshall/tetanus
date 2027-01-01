@@ -77,6 +77,12 @@ Test whether disabling debug information and incremental compilation for the Lin
 
 Both runs passed on hosted `ubuntu-latest` runners. The single ordered comparison does not isolate Cargo profile effects from runner variance. The Apple target step took a second longer in the trial.
 
+## 2027-01-01 · Phase 2B structured masks
+
+The [Phase 2B protocol](../experiments/phase2b/protocol.md) specifies matched-width random, magnitude, activation and differential SwiGLU masks at 5%, 10%, 20%, 25% and 40%. Use Qwen3.5-0.8B for instrumentation and gate the Qwen3-4B comparison on the intact parent's Study 001 pilot. Keep calibration, development and sealed test families separate.
+
+The Rust planner consumes aggregate scores and returns one ordered keep list per layer. Synthetic checks cover width rounding, seeded random masks, score direction and matching rows and columns across the three SwiGLU projections. Physical compaction, model accuracy and model timing remain unmeasured. [Prior work](prior-art.md#phase-2b-structured-swiglu-masks--2027-01-01)
+
 ## 2027-01-01 · US model extension
 
 [Protocol](../experiments/baseline/us-protocol.md) · [Pinned files](../experiments/baseline-models.lock). Test IBM Granite and Google Gemma with the original warm Metal workloads. Meta Muse Glimmer exceeds physical memory even at IQ2_XXS, so use a separate bounded CPU mapping test.
