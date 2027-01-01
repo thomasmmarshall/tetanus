@@ -172,6 +172,10 @@ Searched `GitHub REST API base_ref_changed pull request issue events pagination`
 
 The search did not establish novelty or independently replicate model results.
 
+### Synthetic activation and magnitude controls · 2027-01-01
+
+Searched `site:arxiv.org Wanda activation magnitude pruning FLAP structured channel activation held out`, `site:github.com Wanda FLAP activation channel pruning magnitude comparisons`, and `site:x.com Wanda activation magnitude pruning FLAP`. [Wanda](https://arxiv.org/abs/2306.11695) combines input activation norms with individual weight magnitudes. [FLAP](https://arxiv.org/abs/2312.11983) scores structured features and compensates their removal. A [TorchAO discussion](https://github.com/pytorch/ao/issues/2517) describes variants of Wanda's scoring rule. No relevant indexed X result surfaced. Here two single-signal rankings use the Phase 2B planner and compare same-width masks on constructed same-pattern and shifted activations in one fixed layer. Novelty remains open.
+
 ## Clean Cargo profiles in hosted CI · 2027-01-01
 
 Searched `Cargo CI disable incremental debug build time github Rust cargo profile CARGO_INCREMENTAL CI`, `site:x.com CARGO_INCREMENTAL CI Cargo debug build time Rust` and `site:arxiv.org Rust Cargo incremental compilation CI build time profile`. The [Cargo Book](https://doc.rust-lang.org/cargo/reference/config.html#buildincremental) documents the environment override and the CI default in current Cargo documentation. [objc2 CI](https://github.com/madsmtm/objc2/blob/main/.github/workflows/ci.yml) reduces debug information. This trial applies the flags to the repository's Linux job and measures hosted workflow durations. No directly relevant paper or indexed X thread surfaced. Native X coverage was unavailable. No novelty claim.
