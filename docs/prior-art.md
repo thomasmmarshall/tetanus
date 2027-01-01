@@ -716,6 +716,20 @@ Here one device supplies allocation samples on both sides of the Rust upload
 owners' scope. No direct indexed X result was available and native X was
 inaccessible. Novelty remains open.
 
+## E10 per-chunk failure ordering · 2027-01-01
+
+Searched `Metal command buffer error waitUntilCompleted autoreleasepool GPU
+resource lifetime Metal validation test github`, `site:arxiv.org fault
+injection resource lifetime GPU asynchronous error propagation`, and
+`site:x.com Metal waitUntilCompleted autoreleasepool error GPU memory
+lifetime`. [Apple's wait documentation](https://developer.apple.com/documentation/metal/mtlcommandbuffer/waituntilcompleted%28%29)
+defines the completion boundary. [MNN's Metal backend](https://github.com/alibaba/MNN/blob/master/source/backend/metal/MetalBackend.mm)
+joins completion handlers before accessing live state and reports command
+errors. This fixture injects submit, sample and validation failures into
+the same control flow used by the all-layer executor. No directly
+matching paper or indexed X discussion surfaced. Native X search was
+unavailable. Novelty remains open.
+
 ## E10 all-layer sequence adapter · 2027-01-01
 
 Searched `llama.cpp Metal chunked prefill llama_batch token positions KV cache split GitHub test`, `site:arxiv.org chunked prefill KV cache split prompts inference Sarathi`, `llama.cpp chunked prompt logits rows llama_get_logits_ith batch github all tokens` and `site:x.com llama.cpp chunked prefill Metal KV cache position batch`. [llama.cpp's KV implementation](https://github.com/ggml-org/llama.cpp/blob/master/src/llama-kv-cache.cpp) places microbatches using cache positions, and its [public API](https://github.com/ggml-org/llama.cpp/blob/master/include/llama.h) exposes selected output rows in batch order. [SARATHI](https://arxiv.org/abs/2308.16369) splits prefill for inference scheduling. This fixed calibration reuses one arena across serial chunks and validates retained bytes at each completion before returning all three raw output rows. The compact embedding table contains only the two distinct token rows. Indexed X returned no direct match. Native X was unavailable. Novelty remains open.

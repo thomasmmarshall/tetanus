@@ -276,8 +276,7 @@ fn execute(
         .newCommandQueue()
         .ok_or_else(|| io::Error::other("no Metal queue"))?;
     sample("uploaded", None)?;
-    for (plan, layout) in plans {
-        let plan = *plan;
+    let submit = |layout: &LayerLayout, plan: SequencePlan| {
         let input = span(layout, 0, "input")?;
         let outputs = [
             activation("residual", &arena, span(layout, LAYERS - 1, "residual")?),
@@ -372,16 +371,34 @@ fn execute(
             )));
         }
 
-        // The completed command and current prefix snapshot still have owners.
-        sample("completed", Some(plan.positions().end))?;
+        // Keep these owners until after sampling and validation. This field
+        // order preserves their original reverse declaration drop order.
+        Ok((encoder, command, groups, sizes))
+    };
+    execute_chunks(plans, sample, submit, |layout, plan| {
         // SAFETY: this chunk completed successfully. No subsequent command
         // starts until the callback returns and the shared view is dropped.
         let data = unsafe {
             std::slice::from_raw_parts(arena.contents().as_ptr().cast::<u8>(), arena.length())
         };
-        on_complete(layout, plan, data)?;
-    }
+        on_complete(layout, plan, data)
+    })?;
     Ok(arena)
+}
+
+fn execute_chunks<T>(
+    plans: &[(SequencePlan, LayerLayout)],
+    sample: Sample<'_>,
+    mut submit: impl FnMut(&LayerLayout, SequencePlan) -> io::Result<T>,
+    mut validate: impl FnMut(&LayerLayout, SequencePlan) -> io::Result<()>,
+) -> io::Result<()> {
+    for (plan, layout) in plans {
+        let completed = submit(layout, *plan)?;
+        sample("completed", Some(plan.positions().end))?;
+        validate(layout, *plan)?;
+        drop(completed);
+    }
+    Ok(())
 }
 
 /// Caller verifies the manifest against these same bytes and parses the header.
@@ -540,6 +557,92 @@ fn release_observes_live_arena_only_and_propagates_errors() {
         Err(io::Error::other("dispatch failed"))
     });
     assert!(failure.is_err());
+}
+
+#[test]
+fn chunk_failures_stop_sampling_validation_and_later_submissions() {
+    use std::cell::RefCell;
+
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    enum Event {
+        Submit(usize),
+        Sample(usize),
+        Validate(usize),
+        Retired(usize),
+        Released,
+    }
+    use Event::*;
+
+    struct Completed<'a>(&'a RefCell<Vec<Event>>, usize);
+    impl Drop for Completed<'_> {
+        fn drop(&mut self) {
+            self.0.borrow_mut().push(Retired(self.1));
+        }
+    }
+
+    let plans = [(1, 0), (2, 1)].map(|(tokens, start)| {
+        let plan = SequencePlan::new(tokens, start, 3).unwrap();
+        (plan, LayerLayout::new(plan, true).unwrap())
+    });
+    for (fail_at, expected) in [
+        (Some(Submit(1)), &[Submit(1)][..]),
+        (Some(Sample(1)), &[Submit(1), Sample(1), Retired(1)]),
+        (
+            Some(Validate(1)),
+            &[Submit(1), Sample(1), Validate(1), Retired(1)],
+        ),
+        (
+            None,
+            &[
+                Submit(1),
+                Sample(1),
+                Validate(1),
+                Retired(1),
+                Submit(3),
+                Sample(3),
+                Validate(3),
+                Retired(3),
+                Released,
+            ],
+        ),
+    ] {
+        let events = RefCell::new(Vec::new());
+        let record = |event| {
+            events.borrow_mut().push(event);
+            if fail_at == Some(event) {
+                return Err(io::Error::other(format!("injected {event:?}")));
+            }
+            Ok(())
+        };
+        let result = with_release(
+            &mut |phase, end| match (phase, end) {
+                ("completed", Some(end)) => record(Sample(end)),
+                ("released", None) => record(Released),
+                _ => panic!("unexpected phase {phase} at {end:?}"),
+            },
+            |sample| {
+                execute_chunks(
+                    &plans,
+                    sample,
+                    |_, plan| {
+                        let end = plan.positions().end;
+                        record(Submit(end))?;
+                        Ok(Completed(&events, end))
+                    },
+                    |_, plan| record(Validate(plan.positions().end)),
+                )
+            },
+        );
+        if let Some(event) = fail_at {
+            assert_eq!(
+                result.unwrap_err().to_string(),
+                format!("injected {event:?}")
+            );
+        } else {
+            result.unwrap();
+        }
+        assert_eq!(events.into_inner(), expected);
+    }
 }
 
 #[test]
