@@ -782,6 +782,20 @@ Here one device supplies allocation samples on both sides of the Rust upload
 owners' scope. No direct indexed X result was available and native X was
 inaccessible. Novelty remains open.
 
+## E10 last-row write integrity · 2027-01-01
+
+Searched `site:github.com ggml llama.cpp logits mask only last output row
+tests poison sentinel`, `arxiv LLM inference last token logits memory
+optimization prefill output projection`, and `site:x.com llama.cpp only
+last token logits prefill mask`. [llama.cpp's batch interface](https://github.com/ggml-org/llama.cpp/blob/master/include/llama.h)
+returns logits for requested tokens. The [Scaling Book](https://github.com/jax-ml/scaling-book/blob/main/inference.md)
+describes forwarding the last prompt row alongside the populated KV cache.
+Our fixed diagnostic keeps three physical logit slots and asserts that
+the omitted rows retain their exact poison bytes, while still examining
+active normalization, cache and retained trace data. No directly
+matching paper or indexed X result surfaced. Native X search was
+unavailable. Novelty remains open.
+
 ## E10 three-position token feedback · 2027-01-01
 
 Searched `site:arxiv.org autoregressive next token feedback greedy

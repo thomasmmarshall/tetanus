@@ -23,6 +23,26 @@ const RESIDUAL_LAYERS: [usize; 3] = [0, 13, 27];
 /// chunk. Check committed cache rows through the end of this chunk. Prior
 /// retained rows are compared against their previous snapshot separately.
 pub fn check_chunk(layout: &LayerLayout, plan: SequencePlan, data: &[u8]) -> Result<(), String> {
+    check_chunk_with_logits(layout, plan, data, false)
+}
+
+/// Only the final absolute position may contain logits. Earlier positions
+/// remain poisoned even after their other retained outputs become active.
+#[allow(dead_code)] // The last-row executor is wired separately.
+pub fn check_last_chunk(
+    layout: &LayerLayout,
+    plan: SequencePlan,
+    data: &[u8],
+) -> Result<(), String> {
+    check_chunk_with_logits(layout, plan, data, true)
+}
+
+fn check_chunk_with_logits(
+    layout: &LayerLayout,
+    plan: SequencePlan,
+    data: &[u8],
+    last_only: bool,
+) -> Result<(), String> {
     require_arena(layout, data)?;
     let positions = plan.positions();
     if plan.rope().cache_bytes() != CAPACITY * CACHE_ROW {
@@ -70,7 +90,19 @@ pub fn check_chunk(layout: &LayerLayout, plan: SequencePlan, data: &[u8]) -> Res
     check_float_tail(data, layout.final_norm(), &positions, &|| {
         "final_norm".into()
     })?;
-    check_float_tail(data, layout.logits(), &positions, &|| "logits".into())?;
+    if last_only {
+        let last = CAPACITY - 1..CAPACITY;
+        let last_start = full_logits.start + last.start * logit_row;
+        require_fill(data, full_logits.start..last_start, POISON, "logits prefix")?;
+        let last_row = last_start..full_logits.end;
+        if positions.end == CAPACITY {
+            check_float_tail(data, last_row, &last, &|| "last logits".into())?;
+        } else {
+            require_fill(data, last_row, POISON, "last logits")?;
+        }
+    } else {
+        check_float_tail(data, layout.logits(), &positions, &|| "logits".into())?;
+    }
     check_layer_zero_rounding(layout, positions, data)
 }
 
