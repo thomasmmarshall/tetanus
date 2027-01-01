@@ -1,6 +1,9 @@
 import hashlib
 import json
+import os
 from pathlib import Path
+import select
+import signal
 import subprocess
 import sys
 import tempfile
@@ -86,7 +89,7 @@ class FirstTokenCaptureTests(unittest.TestCase):
             output = Path(local)
             with patch.object(first_token, "swap_snapshot", side_effect=[(16384, 1), (16384, 2)]) as swap:
                 with patch.object(first_token, "pressure_snapshot", side_effect=[30, 9]) as pressure:
-                    with patch.object(first_token.subprocess, "run",
+                    with patch.object(first_token, "launch",
                                       side_effect=subprocess.CalledProcessError(1, "worker")):
                         with self.assertRaisesRegex(ValueError, "swap-outs increased"):
                             first_token.observed_run(["worker"], output, {})
@@ -95,6 +98,66 @@ class FirstTokenCaptureTests(unittest.TestCase):
             metrics = json.loads((output / "resources.json").read_text())
             self.assertEqual(metrics["swapout_delta_pages"], 1)
             self.assertEqual(metrics["memory_free_after"], 9)
+            self.assertEqual(metrics["worker_exit_status"], 1)
+            self.assertIn("worker", metrics["worker_error"])
+            self.assertEqual(len(metrics["errors"]), 2)
+
+    def test_timed_out_worker_keeps_post_run_telemetry(self):
+        with tempfile.TemporaryDirectory() as local:
+            output = Path(local)
+            with (patch.object(first_token, "swap_snapshot", side_effect=[(16384, 1)] * 2),
+                  patch.object(first_token, "pressure_snapshot", return_value=50),
+                  patch.object(first_token, "launch", side_effect=first_token.ProcessStopped(
+                      "deadline exceeded", -signal.SIGKILL))):
+                with self.assertRaisesRegex(first_token.ProcessStopped, "deadline exceeded"):
+                    first_token.observed_run(["worker"], output, {})
+            metrics = json.loads((output / "resources.json").read_text())
+            self.assertEqual(metrics["worker_exit_status"], -signal.SIGKILL)
+            self.assertEqual(metrics["worker_error"], "deadline exceeded")
+            self.assertEqual(metrics["swapout_delta_pages"], 0)
+            self.assertEqual(metrics["memory_free_after"], 50)
+
+    def test_timeout_and_signal_during_creation_kill_the_entire_group(self):
+        script = "import subprocess, sys, time; " \
+                 "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)']); " \
+                 "print('ready', flush=True); time.sleep(30)"
+        real_popen = subprocess.Popen
+        for signum in (None, signal.SIGTERM, signal.SIGINT):
+            with self.subTest(signum=signum):
+                child = None
+
+                # The descendant inherits the pipe. EOF proves both processes
+                # closed their writers, even if an orphan is briefly a zombie.
+                read_fd, write_fd = os.pipe()
+                with os.fdopen(read_fd, "rb", buffering=0) as reader, os.fdopen(write_fd, "wb") as writer:
+                    def start_ready(*args, **kwargs):
+                        nonlocal child
+                        child = real_popen(*args, **kwargs)
+                        writer.close()
+                        if not select.select([reader], [], [], 5)[0] or reader.readline() != b"ready\n":
+                            raise AssertionError("synthetic child did not start")
+                        if signum is not None:
+                            os.kill(os.getpid(), signum)
+                        return child
+
+                    try:
+                        with (first_token.termination_guard() as check_stop,
+                              patch.object(first_token.subprocess, "Popen", side_effect=start_ready)):
+                            with self.assertRaisesRegex(first_token.ProcessStopped,
+                                                        signum.name if signum else "timed out") as raised:
+                                first_token.launch([sys.executable, "-c", script],
+                                                   0 if signum is None else 5, check_stop, stdout=writer)
+                        self.assertEqual(raised.exception.returncode, -signal.SIGKILL)
+                        self.assertTrue(select.select([reader], [], [], 5)[0], "descendant held pipe open")
+                        self.assertEqual(reader.read(1), b"")
+                    finally:
+                        if child is not None:
+                            try:
+                                os.killpg(child.pid, signal.SIGKILL)
+                            except ProcessLookupError:
+                                pass
+                            child.wait()
+
 
 
 if __name__ == "__main__":
