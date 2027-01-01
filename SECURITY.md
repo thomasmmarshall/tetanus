@@ -16,6 +16,8 @@ The [Study 002 live adapter](experiments/002/live/protocol.md) compiles a local 
 
 Use verified checkpoints from a trusted model directory. The adapter loads the verified open model descriptor, checks the loaded template against the pinned fingerprint and maps the model for the session. Keep the file stable through verification, mapping and execution. Keep raw diagnostics and traces in ignored local storage.
 
+The vocabulary-only inspection loads the same trusted native library into Python and parses the verified GGUF metadata and vocabulary. It selects no device and skips model tensors and context allocation. Keep the same checkout, toolchain, dependency and file trust boundaries for this inspection.
+
 ## Model provenance and local execution
 
 The optional `scripts/tetanus` development symlink builds and runs the local checkout with your privileges on each invocation. Trust the working tree, including uncommitted changes, its parent directories, build configuration, dependencies, toolchain and environment. Review updates before launching. Avoid using this checkout for untrusted pull requests.

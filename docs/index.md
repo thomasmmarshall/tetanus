@@ -44,6 +44,10 @@ The [offline schedule and analysis](../experiments/engine/e00/protocol.md) check
 
 The [live adapter](../experiments/002/live/protocol.md) separates sampled thought, closure and exact-label generation in one fresh context per case. Scripted tests exercise the transitions and receipt accounting. The native bridge compiled and linked on the physical Mac without reading model files. Model execution remains pending.
 
+## 2027-01-01 · Study 002 native vocabulary inspection
+
+The [vocabulary-only path](../experiments/002/live/protocol.md#vocabulary-only-inspection) provides the checkpoint's native tokenizer for exact context-length inspection. Scripted checks verify the descriptor handoff and distinguish it from context allocation. The pinned bridge compiled and linked with no checkpoint reads.
+
 ## 2027-01-01 · Static GGUF inventory
 
 [E02 layout projections](../experiments/engine/layout.md) reuse this directory to count retained rows, down-projection columns, tail padding and scales at both ternary group widths. All 1,584 matrix and group rows reconciled across three verified models and three widths each. Groups of 128 used fewer projected bytes in all nine comparisons.

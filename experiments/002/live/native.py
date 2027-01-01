@@ -70,6 +70,9 @@ def _bind(path):
         "backend_free": (None,),
         "model_open": (_HANDLE, c.c_int, _BOOL),
         "model_free": (None, _HANDLE),
+        "vocabulary_open": (_HANDLE, c.c_int),
+        "vocabulary_context_train": (_ID, _HANDLE),
+        "vocabulary_free": (None, _HANDLE),
         "template": (c.c_char_p, _HANDLE),
         "context_train": (_ID, _HANDLE),
         "is_eog": (_ID, _HANDLE, _ID),
@@ -124,16 +127,14 @@ class _Context:
         return _id(token)
 
 
-class _Session:
-    def __init__(self, lib, model, verified, settings):
+class _Vocabulary:
+    def __init__(self, lib, model, verified, settings, training_context):
         self.lib = lib
         self.model = model
         self.verified = verified
         self.settings = settings
         self.template_bytes = lib.study_template(model)
-        self.context_size = min(settings.context_limit, lib.study_context_train(model))
-        self.capacity = None
-        self.context_live = False
+        self.context_size = min(settings.context_limit, training_context)
         if (not self.template_bytes
                 or sha256(self.template_bytes).hexdigest() != verified.template_sha256):
             raise RuntimeError("loaded chat template does not match the verified checkpoint")
@@ -171,6 +172,13 @@ class _Session:
 
     def is_eog(self, token):
         return bool(self.lib.study_is_eog(self._live(), _id(token)))
+
+
+class _Session(_Vocabulary):
+    def __init__(self, lib, model, verified, settings):
+        super().__init__(lib, model, verified, settings, lib.study_context_train(model))
+        self.capacity = None
+        self.context_live = False
 
     @contextmanager
     def open_context(self, context_limit, seed):
@@ -250,5 +258,30 @@ def open_model(library_path, verified, settings, *, after_backend=None):
                 lib.study_model_free(model)
         finally:
             lib.study_backend_free()
+    finally:
+        _BACKEND.release()
+
+
+@contextmanager
+def open_vocabulary(library_path, verified, settings):
+    """Open the verified artifact's native vocabulary without backend initialization."""
+    if not _BACKEND.acquire(blocking=False):
+        raise RuntimeError("only one native model session per process")
+    try:
+        lib = _bind(library_path)
+        stream = verified.model_file
+        stream.seek(0)
+        model = lib.study_vocabulary_open(stream.fileno())
+        if not model:
+            raise RuntimeError("could not load verified 4B checkpoint vocabulary")
+        try:
+            vocabulary = _Vocabulary(
+                lib, model, verified, settings, lib.study_vocabulary_context_train(model))
+            try:
+                yield vocabulary
+            finally:
+                vocabulary.model = None
+        finally:
+            lib.study_vocabulary_free(model)
     finally:
         _BACKEND.release()
