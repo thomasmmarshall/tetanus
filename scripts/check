@@ -21,6 +21,8 @@ python3 -B scripts/test_codex_review_gate.py
 cargo fmt --all -- --check
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace --all-targets
+cargo build --locked --bin tetanus
+python3 -B experiments/001/test_citation.py
 mask_test=$(mktemp)
 trap 'rm -f "$mask_test"' EXIT
 rustfmt --edition 2024 --check experiments/phase2b/mask_plan.rs

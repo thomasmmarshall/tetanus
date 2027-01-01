@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 const DEVELOPMENT_SEED: u64 = 0x6823_9199_46ef_2e17;
 const DIAGNOSTIC_SEED: u64 = 0xd2a6_94c7_fa30_b185;
 const GATE_SEED: u64 = 0x86da_15a0_be74_c923;
+const CITATION_SEED: u64 = 0x43cb_6921_ea57_0d8f;
 const PAIRS: usize = 20;
 const MAX_ANSWER_BYTES: usize = 2048;
 const MAX_CALLS: usize = 24;
@@ -388,13 +389,16 @@ fn read_answer(byte_limit: usize) -> Result<String, String> {
 
 pub fn run(args: &[String]) -> Result<(), String> {
     let usage = "usage: evaluate self-check | evaluate case <1-20> <a|b> <inline|tools> <minimal|checklist> | evaluate tools <1-20> <a|b> | evaluate score <1-20> <a|b> | evaluate score-pair <1-20>";
+    let citation =
+        matches!(args, [group, name, ..] if group == "diagnostics" && name == "citation");
     let (pairs, args) = match args {
         [diagnostics, group, rest @ ..] if diagnostics == "diagnostics" => {
             let pairs = match group.as_str() {
+                "citation" => fixture_pairs(CITATION_SEED, 8),
                 "probe" => fixture_pairs(DIAGNOSTIC_SEED, 8),
                 "gate" => fixture_pairs(GATE_SEED, PAIRS),
                 _ => return Err(
-                    "usage: evaluate diagnostics <probe|gate> <case|tools|score|score-pair> ..."
+                    "usage: evaluate diagnostics <probe|gate|citation> <case|tools|score|score-pair> ..."
                         .to_owned(),
                 ),
             };
@@ -454,8 +458,17 @@ pub fn run(args: &[String]) -> Result<(), String> {
             {
                 Ok(candidate) => {
                     let expected = &case.expected;
+                    let detail = if citation {
+                        format!(
+                            " omitted={} extra={}",
+                            expected.evidence.difference(&candidate.evidence).count(),
+                            candidate.evidence.difference(&expected.evidence).count(),
+                        )
+                    } else {
+                        String::new()
+                    };
                     println!(
-                        "correct={} decision={} amounts={} evidence={} missing={}",
+                        "correct={} decision={} amounts={} evidence={} missing={}{detail}",
                         candidate == *expected,
                         candidate.decision == expected.decision,
                         candidate.release == expected.release && candidate.hold == expected.hold,
@@ -520,6 +533,7 @@ mod tests {
             development_pairs(),
             fixture_pairs(DIAGNOSTIC_SEED, 8),
             fixture_pairs(GATE_SEED, PAIRS),
+            fixture_pairs(CITATION_SEED, 8),
         ];
         let mut fingerprints = BTreeSet::new();
         for pairs in sets {
@@ -540,7 +554,15 @@ mod tests {
                 };
                 assert_eq!(a.invoice, b.invoice);
                 assert_eq!(common_records(&a), common_records(&b));
-                assert!(fingerprints.insert(common_records(&a)));
+                let mut fingerprint = common_records(&a);
+                fingerprint.sort();
+                assert!(fingerprints.insert(fingerprint));
+                assert_eq!(a.files.len(), b.files.len());
+                assert_eq!(
+                    a.files.iter().zip(&b.files).filter(|(x, y)| x != y).count(),
+                    1
+                );
+                assert!(a.files.iter().zip(&b.files).all(|(x, y)| x.0 == y.0));
                 assert_eq!(a.expected.missing, b.expected.missing);
                 if a.expected.missing.is_some() {
                     assert_eq!(a.expected, b.expected);
@@ -549,7 +571,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!(fingerprints.len(), 48);
+        assert_eq!(fingerprints.len(), 56);
     }
 
     #[test]
