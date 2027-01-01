@@ -27,6 +27,7 @@ python3 -B experiments/002/recall/test_fixtures.py
 python3 -B experiments/001/test_pilot.py
 python3 -B experiments/001/test_citation_telemetry.py
 python3 -B experiments/001/test_diagnostics.py
+python3 -B experiments/002/test_context_budget_audit.py
 python3 -B experiments/002/test_outcomes.py
 python3 -B experiments/002/test_dispatch.py
 python3 -B experiments/002/test_diagnose.py
