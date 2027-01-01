@@ -14,6 +14,10 @@ The [synthetic byte ledger](../experiments/engine/forward/activation-bytes.md) c
 
 The [pinned weight adapter](../crates/tetanus-cli/src/inspect/metal_zero/layers.rs) borrows one embedding row, 28 ordered layer groups, final gain and explicit output projection under the [Qwen3 protocol](../experiments/qwen3-reference/protocol.md). Synthetic tests check role order and reject tied output and invalid gains. No inference or transfer measurement.
 
+## 2027-01-01 · E10 first-position Metal adapter
+
+The [host adapter](../crates/tetanus-cli/src/inspect/metal_zero/all_layers.rs) uses one tracked serial encoder and the [three-position layout](../experiments/engine/forward/layer-layout.md) for token zero. A synthetic host fixture checks guard and cache integrity, finite rows and 640,512 copied bytes across three residuals, final normalization and raw logits. No model execution or parity decision.
+
 ## 2027-01-01 · First-position archive replay
 
 The [offline comparison helper](../experiments/qwen3-reference/layer-compare.md) checks two archived controls before comparing three residuals, final normalization and full logits. Synthetic checks only. No model run or parity decision.

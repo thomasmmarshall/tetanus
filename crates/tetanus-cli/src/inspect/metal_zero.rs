@@ -21,6 +21,7 @@ use schedule as block;
 #[path = "../../tests/support/block_sequence.rs"]
 mod chunks;
 use chunks::{SequencePlan, metal::SequencePipelines};
+pub(in crate::inspect) mod all_layers;
 pub(in crate::inspect) mod layers;
 mod streamed;
 use schedule::metal::{BlockPipelines, NamedBinding};
