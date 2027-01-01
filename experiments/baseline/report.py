@@ -24,6 +24,9 @@ for line in (ROOT.parent / 'baseline-models.lock').read_text().splitlines():
         raise ValueError(f'{name} requires prompt and generation runs')
     means = []
     for item, workload in zip(samples, [(512, 0), (0, 128)]):
+        if (item['n_gpu_layers'] != -1 or 'MTL' not in item['backends'].split(',')
+                or item['gpu_info'] != 'Apple M2' or item['devices'] != 'auto'):
+            raise ValueError(f'expected full Metal offload settings for {name}')
         if (item['n_prompt'], item['n_gen']) != workload:
             raise ValueError(f'wrong workload for {name}')
         times = item['samples_ns']

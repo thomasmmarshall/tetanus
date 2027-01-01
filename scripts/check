@@ -8,6 +8,7 @@ if [ -n "$blocked" ]; then
 fi
 scripts/check-models
 scripts/test-download
+scripts/test-report
 cargo fmt --all -- --check
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace --all-targets

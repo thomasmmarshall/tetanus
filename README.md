@@ -45,7 +45,7 @@ export TETANUS_MODELS_DIR="$(pwd)/models"
 tetanus
 ```
 
-Put Cargo's binary directory (usually `$HOME/.cargo/bin`) on your `PATH` if needed. Keep the absolute `TETANUS_MODELS_DIR` in your shell configuration to run chat from other directories. Chat, model inventory and benchmarks share this setting. Run the download and verification scripts in the checkout. Without the environment variable, chat looks in `models/` under the current directory.
+Put Cargo's binary directory (usually `$HOME/.cargo/bin`) on your `PATH` if needed. Keep the absolute `TETANUS_MODELS_DIR` in your shell configuration to run chat from other directories. Chat, inventory, benchmarks and the download and verification scripts share this setting. Without the environment variable, chat looks in `models/` under the current directory.
 
 Use ↑/↓ and Enter to choose llama.cpp, then select a downloaded model. The custom Tetanus engine is planned. Press Esc or q to exit either picker. Inside chat, use llama.cpp's `/exit` command. The launcher uses the model's chat template in offline mode with a 4,096-token context and dedicated reasoning mode disabled for direct replies. For pinned models of 8 GB or more, it asks before starting CPU-only chat with memory-mapped weights. The picker checks file sizes against the manifest. Run `scripts/models verify` to check the file hashes.
 

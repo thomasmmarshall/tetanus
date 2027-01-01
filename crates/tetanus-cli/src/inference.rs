@@ -9,7 +9,7 @@ const MODEL_LOCK: &str = include_str!("../../../experiments/baseline-models.lock
 
 pub(super) struct Model {
     pub(super) id: &'static str,
-    pub(super) path: String,
+    pub(super) path: PathBuf,
     pub(super) expected_size: u64,
 }
 
@@ -35,6 +35,7 @@ impl Model {
 
 fn models_dir() -> PathBuf {
     std::env::var_os("TETANUS_MODELS_DIR")
+        .filter(|value| !value.is_empty())
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("models"))
 }
@@ -51,11 +52,7 @@ pub(super) fn locked_models() -> impl Iterator<Item = Result<Model, String>> {
             .ok_or_else(invalid_row)?;
         Ok(Model {
             id,
-            path: models_dir()
-                .join(format!("{id}.gguf"))
-                .into_os_string()
-                .into_string()
-                .map_err(|_| "model directory must be UTF-8")?,
+            path: models_dir().join(format!("{id}.gguf")),
             expected_size,
         })
     })
@@ -77,7 +74,7 @@ fn list_models() -> Result<(), String> {
             Ok(()) => "present".into(),
             Err(error) => error,
         };
-        writeln!(output, "{}\t{}\t{}", model.id, model.path, status)
+        writeln!(output, "{}\t{}\t{}", model.id, model.path.display(), status)
             .map_err(|error| format!("writing model list: {error}"))?;
     }
     Ok(())
@@ -95,11 +92,10 @@ fn find_model(id: &str) -> Result<Model, String> {
 
 fn benchmark_command(model: &Model) -> Command {
     let mut command = Command::new("llama-bench");
+    command.arg("--model").arg(&model.path);
     if model.id == "muse-glimmer-30b" {
         // The 10.75 GB IQ2 model exceeds 8 GB physical RAM. Never request full offload.
         command.args([
-            "--model",
-            &model.path,
             "--offline",
             "--n-prompt",
             "0",
@@ -129,8 +125,6 @@ fn benchmark_command(model: &Model) -> Command {
         return command;
     }
     command.args([
-        "--model",
-        &model.path,
         "--offline",
         "--n-prompt",
         "512",
@@ -162,9 +156,12 @@ fn benchmark_command(model: &Model) -> Command {
 }
 
 fn benchmark(model: Model) -> Result<(), String> {
-    model
-        .check_file()
-        .map_err(|error| format!("{}: {error}; provision the pinned GGUF", model.path))?;
+    model.check_file().map_err(|error| {
+        format!(
+            "{}: {error}; provision the pinned GGUF",
+            model.path.display()
+        )
+    })?;
 
     #[cfg(target_os = "macos")]
     {
@@ -172,6 +169,9 @@ fn benchmark(model: Model) -> Result<(), String> {
     }
     #[cfg(not(target_os = "macos"))]
     {
+        if model.id == "muse-glimmer-30b" {
+            return Err("Muse capacity probe requires macOS memory monitoring".into());
+        }
         let status = benchmark_command(&model)
             .status()
             .map_err(|e| e.to_string())?;
@@ -219,18 +219,7 @@ fn run_monitored(model: &Model) -> Result<(), String> {
     let mut child = benchmark_command(model)
         .spawn()
         .map_err(|e| format!("cannot start llama-bench: {e}"))?;
-    let outcome = loop {
-        match child.try_wait() {
-            Ok(Some(status)) if status.success() => break Ok(()),
-            Ok(Some(status)) => break Err(format!("llama-bench failed with {status}")),
-            Ok(None) => (),
-            Err(e) => break Err(e.to_string()),
-        }
-        if let Err(reason) = check() {
-            break Err(reason);
-        }
-        std::thread::sleep(Duration::from_millis(500));
-    };
+    let outcome = wait_for_benchmark(&mut child, check);
     if outcome.is_err() {
         let _ = child.kill();
         let _ = child.wait();
@@ -243,15 +232,54 @@ fn run_monitored(model: &Model) -> Result<(), String> {
     outcome
 }
 
+#[cfg(any(target_os = "macos", test))]
+fn wait_for_benchmark(
+    child: &mut std::process::Child,
+    check: impl Fn() -> Result<(), String>,
+) -> Result<(), String> {
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) if status.success() => return check(),
+            Ok(Some(status)) => return Err(format!("llama-bench failed with {status}")),
+            Ok(None) => (),
+            Err(e) => return Err(e.to_string()),
+        }
+        check()?;
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
+    fn final_resource_check_can_reject_a_successful_process() {
+        let mut child = Command::new("true").spawn().unwrap();
+        assert!(child.wait().unwrap().success());
+        let result = wait_for_benchmark(&mut child, || Err("late pressure".into()));
+        assert_eq!(result, Err("late pressure".into()));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn forwards_non_utf8_paths_without_conversion() {
+        use std::os::unix::ffi::OsStringExt;
+        let mut model = find_model("granite-4.1-3b").unwrap();
+        model.path = std::ffi::OsString::from_vec(vec![b'/', 0xff]).into();
+        let command = benchmark_command(&model);
+        assert_eq!(command.get_args().nth(1), Some(model.path.as_os_str()));
+    }
+
+    #[test]
     fn muse_uses_a_separate_out_of_core_probe() {
         let model = find_model("muse-glimmer-30b").unwrap();
         let command = benchmark_command(&model);
-        let args: Vec<_> = command.get_args().map(|s| s.to_str().unwrap()).collect();
+        let args: Vec<_> = command
+            .get_args()
+            .skip(2)
+            .map(|s| s.to_str().unwrap())
+            .collect();
         for pair in [
             ["--device", "none"],
             ["--load-mode", "mmap"],
@@ -268,15 +296,15 @@ mod tests {
     fn resolves_only_known_model_ids() {
         assert_eq!(
             find_model("qwen3-4b").unwrap().path,
-            models_dir().join("qwen3-4b.gguf").to_string_lossy()
+            models_dir().join("qwen3-4b.gguf")
         );
         assert_eq!(
             find_model("qwen3-1.7b").unwrap().path,
-            models_dir().join("qwen3-1.7b.gguf").to_string_lossy()
+            models_dir().join("qwen3-1.7b.gguf")
         );
         assert_eq!(
             find_model("qwen3.5-0.8b").unwrap().path,
-            models_dir().join("qwen3.5-0.8b.gguf").to_string_lossy()
+            models_dir().join("qwen3.5-0.8b.gguf")
         );
         assert!(find_model("../qwen3-4b.gguf").is_err());
     }
@@ -293,7 +321,7 @@ mod tests {
         ));
         fs::write(&path, b"GGUF").unwrap();
         let mut model = find_model("qwen3-4b").unwrap();
-        model.path = path.display().to_string();
+        model.path = path.clone();
         let expected_size = model.expected_size;
         let error = benchmark(model).unwrap_err();
         fs::remove_file(path).unwrap();

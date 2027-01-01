@@ -50,4 +50,4 @@ See the dated [prior-art search log](prior-art.md#study-001-model-and-export-sea
 | [Google Gemma 4 E2B](https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF) | Q4_K_M | 3.107 GB | Resident comparison |
 | [Meta Muse Glimmer 30B](https://huggingface.co/unsloth/Muse-Glimmer-30B-GGUF) | UD-IQ2_XXS | 10.746 GB | Out-of-core CPU feasibility |
 
-The download script populates the repository's ignored models directory. The CLI reads the same filenames under TETANUS_MODELS_DIR when set. Chat and benchmarks use different context and workload settings. See the [extension protocol](../experiments/baseline/us-protocol.md).
+By default the download script populates the repository's ignored models directory. Set TETANUS_MODELS_DIR to override the directory for downloads, verification and CLI use. Chat and benchmarks use different context and workload settings. See the [extension protocol](../experiments/baseline/us-protocol.md).

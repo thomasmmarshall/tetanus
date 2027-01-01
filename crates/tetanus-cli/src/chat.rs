@@ -55,7 +55,7 @@ fn choose_model(fd: RawFd, output: &mut impl Write) -> Result<Option<ChatModel>,
         if model.check_file().is_ok() {
             models.push(ChatModel {
                 id: model.id,
-                path: model.path.into(),
+                path: model.path,
                 cpu_only: model.expected_size >= TARGET_MEMORY_BYTES,
             });
         }
