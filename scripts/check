@@ -12,3 +12,8 @@ cargo fmt --all -- --check
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace --all-targets
 python3 experiments/baseline/report.py | diff -u experiments/baseline/throughput.svg -
+printf 'refs/heads/demo a refs/heads/demo b\n' | .githooks/pre-push
+if printf 'refs/heads/demo a refs/heads/main b\n' | .githooks/pre-push 2>/dev/null; then
+    echo 'pre-push accepted a direct main update' >&2
+    exit 1
+fi
