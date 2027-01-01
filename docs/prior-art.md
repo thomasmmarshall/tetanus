@@ -736,6 +736,22 @@ Here one device supplies allocation samples on both sides of the Rust upload
 owners' scope. No direct indexed X result was available and native X was
 inaccessible. Novelty remains open.
 
+## E10 three-position token feedback · 2027-01-01
+
+Searched `site:arxiv.org autoregressive next token feedback greedy
+decoding selected token previous step`, `site:github.com ggml-org
+llama.cpp simple.cpp llama_sampler_sample llama_batch_get_one next token
+discussion`, and `site:x.com llama.cpp greedy autoregressive next token
+feed back token`. [llama.cpp's simple chat example](https://github.com/ggml-org/llama.cpp/blob/master/examples/simple-chat/simple-chat.cpp)
+feeds each sampled token into the next batch, and
+[issue 6475](https://github.com/ggml-org/llama.cpp/issues/6475) discusses
+selecting the correct logits row. [CADENCE](https://arxiv.org/abs/2610.22788)
+uses single-token autoregressive decoding as a fallback. The portable
+control checks position and vocabulary bounds independently of the
+decoder, and validates the last selection without exposing another input.
+No directly relevant indexed X result surfaced. Native X search was
+unavailable. Novelty remains open.
+
 ## E10 per-chunk failure ordering · 2027-01-01
 
 Searched `Metal command buffer error waitUntilCompleted autoreleasepool GPU
