@@ -2,6 +2,10 @@
 
 [Prior work](prior-art.md) · [Study 001](../experiments/001/protocol.md) · [Engine plan](engine.md) · [Ternary core](../experiments/engine/ternary.md)
 
+## 2027-01-01 · Synthetic low-bit reconstruction
+
+[Protocol and results](../experiments/engine/lowbit/protocol.md). An independent decoder verified 72 payloads and error records across ternary mean, fitted ternary, mixed and uniform four-bit layouts. Fitting improved all 18 matched ternary comparisons at the same byte count. The mixed bitmap added eight bytes without reducing error on exact ternary fixtures. At width 129, group width 64 reduced the fitted payload by 112 bytes versus group width 128 by avoiding 64 padding slots per row. The study used invented weights and assessed reconstruction and payload size.
+
 ## 2027-01-01 · E00 calibration preparation
 
 The [offline schedule and analysis](../experiments/engine/e00/protocol.md) check whether identical controls can exclude an apparent 10% gain in either direction. Synthetic checks cover bias, noise and pressure. Collection, meter validation and physical results remain pending.
