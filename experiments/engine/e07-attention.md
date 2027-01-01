@@ -41,4 +41,21 @@ The exact Metal test passed on commit `09ed1ad77017e76f68f0655087aad329d0032bff`
 
 All 459,264 analytic control outputs were exact. For the changed fixtures, all 163,328 outputs before the perturbation were bit-identical to their analytic outputs. Each of the 295,424 outputs at or after the perturbation changed in the expected direction, and all 458,752 outputs matched their whole-prompt counterparts bit for bit when run in chunks. The screen also rejected misaligned, short, overflowing and aliased output ranges. The 129-token case included a final chunk of one token.
 
-The floating-point calibration screen remains pending, including its other head dimensions, the paired near-zero fixture and the independent F64 score comparison. No model, performance or energy runs were made.
+The exact screen used no model and collected no performance or energy evidence.
+
+
+## Physical floating-point calibration · 2027-01-01
+
+The predeclared Metal calibration test ran on commit `330bdf716838ceed6dae45fbacb2ad9c66afa7b9` and completed all seven cases. The device was an Apple M2 with 8 GPU cores and 8 GB unified memory on macOS 27.3.1 (`26C91`). The locked default test profile used Rust 1.101.0 and Cargo 1.101.0. The shader was compiled at runtime with the MSL options specified above. All 7,828 outputs were finite. The maximum-error index is zero-based in token/head/channel order.
+
+| Case | D | Input fingerprint | Count | Max absolute error | First max index | RMS error | Verdict |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | --- |
+| mixed | 1 | `ae6bcbeb5f4432d8` | 16 | 1.156199425e-08 | 10 | 3.683526792e-09 | Unchecked |
+| mixed | 31 | `fd1655c5e53d543c` | 496 | 3.438751783e-09 | 475 | 1.485293385e-09 | Unchecked |
+| mixed | 32 | `9624644041e01ca1` | 512 | 2.292536452e-09 | 199 | 8.888890656e-10 | Unchecked |
+| mixed | 33 | `c359f93d90bc79b7` | 528 | 1.110223025e-15 | 169 | 4.168274747e-16 | Unchecked |
+| mixed | 128 | `1bf432273b8e8403` | 2048 | 5.542225559e-08 | 1155 | 9.984095982e-09 | Unchecked |
+| mixed | 256 | `8e1cb1bedf062810` | 4096 | 5.735267206e-08 | 1539 | 1.505549185e-08 | Unchecked |
+| near-zero | 33 | `8c7f15760befa22d` | 132 | 1.776092817e-08 | 99 | 6.436134940e-09 | Unchecked |
+
+The near-zero F64 fixture guard succeeded on all 132 outputs. E04 retains ownership of any tolerance and disjoint development check. This calibration used no model and reports no timing, peak footprint or energy evidence.

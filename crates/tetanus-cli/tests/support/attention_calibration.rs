@@ -226,6 +226,8 @@ fn paired_fixture_preserves_a_nonzero_residual_in_stored_halves() {
     check_near_zero(&case.reference());
     assert_eq!(
         input_fingerprint(case.shape, &case.q, &case.k, &case.v),
-        0x8c7f15760befa22d
+        0x8c7f15760befa22d,
+        "{} fixture changed",
+        case.label,
     );
 }

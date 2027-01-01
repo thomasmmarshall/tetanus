@@ -76,7 +76,7 @@ The [E01 replay contract](../experiments/engine/e01/protocol.md) fixes synthetic
 
 ## 2027-01-01 · E07 bounded causal attention
 
-On the [physical M2 exact screen](../experiments/engine/e07-attention.md#physical-exact-screen-result--2027-01-01), all 459,264 analytic outputs matched. The position-sensitive whole-prompt and chunked outputs agreed bit for bit. The floating-point calibration protocol freezes mixed-magnitude cases and a seeded near-zero control. Calibration, model parity and performance remain open.
+On the [physical M2 exact screen](../experiments/engine/e07-attention.md#physical-exact-screen-result--2027-01-01), all 459,264 analytic outputs matched. The position-sensitive whole-prompt and chunked outputs agreed bit for bit. The [physical floating-point calibration](../experiments/engine/e07-attention.md#physical-floating-point-calibration--2027-01-01) recorded unchecked errors for 7,828 finite outputs across seven cases. Model parity and performance remain open.
 
 ## 2027-01-01 · E05 and E07 validation
 
