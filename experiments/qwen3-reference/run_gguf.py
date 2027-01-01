@@ -7,10 +7,22 @@ import re
 import subprocess
 import sys
 
+from gguf_oracle import compare as compare_traces
+
 
 EXPERIMENT = Path(__file__).resolve().parent
-FIXTURES = (("calibration", "0,42,42"), ("held-out", "151935,271,0,271"))
-LAYERS = "0,13,27"
+FIXTURES = {"calibration": (0, 42, 42), "held-out": (151935, 271, 0, 271)}
+LAYERS = (0, 13, 27)
+VOCAB = 151_936
+ACTIVATION_WIDTHS = {
+    f"{layer:03d}.{stage}": width
+    for layer in LAYERS
+    for stage, width in [
+        ("q_norm", 2048), ("k_norm", 1024), ("q_rope", 2048), ("k_rope", 1024),
+        ("attention", 2048), ("residual", 2048),
+    ]
+}
+ACTIVATION_WIDTHS["final_norm"] = 2048
 CEILING = 1e-8
 FLOOR = 1e-10
 CALIBRATION_MULTIPLIER = 20.0
@@ -57,16 +69,37 @@ def observed_run(command, output, stage, stdout_path):
         raise ValueError(f"{stage}: absent peak RSS or peak RSS above {MAX_RSS_BYTES} bytes")
 
 
+def registered_trace(path, fixture):
+    tokens = FIXTURES[fixture]
+    trace = json.loads(path.read_text())
+    ids = trace.get("tokens") if isinstance(trace, dict) else None
+    if not isinstance(ids, list) or any(type(token) is not int for token in ids) or tuple(ids) != tokens:
+        raise ValueError(f"{path.name}: expected registered {fixture} token IDs")
+    activations = trace.get("activations")
+    if not isinstance(activations, dict) or activations.keys() != ACTIVATION_WIDTHS.keys():
+        raise ValueError(f"{path.name}: expected all registered activation matrices")
+
+    def require_shape(name, rows, width):
+        if not (isinstance(rows, list) and len(rows) == len(tokens)
+                and all(isinstance(row, list) and len(row) == width for row in rows)):
+            raise ValueError(f"{path.name}: expected {name} shape {len(tokens)} × {width}")
+
+    for name, width in ACTIVATION_WIDTHS.items():
+        require_shape(name, activations[name], width)
+    require_shape("logits", trace.get("logits"), VOCAB)
+    return trace
+
+
 def compare(output, fixture, oracle_json, rust_json, activation_limit, logit_limit):
-    comparison = output / f"{fixture}.comparison.json"
-    with comparison.open("x") as stream:
-        subprocess.run(
-            [sys.executable, "-B", str(EXPERIMENT / "gguf_oracle.py"), "compare", str(oracle_json),
-             str(rust_json), "--activation-atol", str(activation_limit),
-             "--logit-atol", str(logit_limit), "--top-k", "10", "--min-top-k-overlap", "1.0"],
-            stdout=stream, check=True,
-        )
-    return json.loads(comparison.read_text())
+    oracle = registered_trace(oracle_json, fixture)
+    rust = registered_trace(rust_json, fixture)
+    report = compare_traces(oracle, rust, activation_limit, logit_limit, 10, 1.0)
+    with (output / f"{fixture}.comparison.json").open("x") as stream:
+        json.dump(report, stream, allow_nan=False, indent=2)
+        stream.write("\n")
+    if not report["passed"]:
+        raise ValueError(f"{fixture}: registered numeric parity conditions failed")
+    return report
 
 
 def calibrated_limit(error):
@@ -86,11 +119,14 @@ def main():
     try:
         output.mkdir(parents=True)
         limits = (CEILING, CEILING)
-        for fixture, tokens in FIXTURES:
+        for fixture, tokens in FIXTURES.items():
             rust_stage, oracle_stage = f"rust-{fixture}", f"oracle-{fixture}"
             rust_json = output / f"{rust_stage}.json"
             oracle_json = output / f"{oracle_stage}.json"
-            model_args = [str(args.model), "--tokens", tokens, "--layers", LAYERS]
+            model_args = [
+                str(args.model), "--tokens", ",".join(map(str, tokens)),
+                "--layers", ",".join(map(str, LAYERS)),
+            ]
             observed_run(
                 [str(args.rust_exe.resolve()), *model_args], output, rust_stage, rust_json
             )
