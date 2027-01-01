@@ -42,3 +42,18 @@ awk '/^format,mode,/ || /^(12|14),[0-3],/' /tmp/e05-float-seed17.log \
 ```
 
 The test hashes the bounded bytes it reads through macOS `/usr/bin/shasum` before any GPU upload. Require the archive SHA-256 `af4a880c6d995f5a869e13308730f6f04ec138f9e2c0a5637156c04f67a5bd3e` (4,992,612 bytes) and one executed GPU test. Use default locked Cargo test flags and runtime MSL 2.4 with fast math and FMA contraction disabled. Record source SHA, hardware, macOS runtime, Rust version, the library digest and SIMD width. No physical calibration run is reported here.
+
+## Host packing fault controls
+
+**Hypothesis.** Fixed probe lanes expose an individual high-bit or sign fault in the Python fixture writer before the archive reaches a GPU. The existing Rust reference tests validate decoding of complete valid blocks. The host writer's original portable checks covered scale extremes and pair validation. These probes add late Q4_K scale and minimum bits and the Q6_K high plane and signed scale.
+
+Use literal word streams and exact binary fractions, with one unchanged probe in the same block. Require the clean value, the changed value after one XOR, and the untouched value to match their hand-calculated results exactly. Stop on the first incorrect value or once all four faults have been exercised. The streams are separate from calibration and development and require no model or RNG.
+
+| Format | Fault | Byte and XOR mask | Target lane | Clean | Planted |
+|---|---|---|---:|---:|---:|
+| Q4_K | Clear high scale bit, Δs = −32 | 4, 0x80 | 128 | 560 | 144 |
+| Q4_K | Clear high minimum bit, Δm = −32 | 8, 0x80 | 128 | 560 | 576 |
+| Q6_K | Clear bit 5 of the six-bit code | 160, 0x80 | 224 | −1,079 | 1,577 |
+| Q6_K | Flip the sign bit of the signed scale | 206, 0x80 | 224 | −1,079 | 585 |
+
+The [host tests](test_float_calibration.py) use production fixture-writer output and extract only the listed and adjacent probe lanes using their fixed wire locations. All six portable calibration fixture tests passed with Python 3.9 on the M2, including both new packing tests. These checks leave the frozen seed 17 archive and the development split unchanged.
