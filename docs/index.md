@@ -22,7 +22,7 @@ The [offline schedule and analysis](../experiments/engine/e00/protocol.md) check
 
 [E02 execution inventory](../experiments/engine/layout.md#dense-qwen3-execution-inventory) adds packed strides, physical byte reconciliation and per-step logical reads for dense Qwen3. Hand-counted synthetic tied and untied layouts passed, including independent counts for logits and KV state. No pinned model was opened for the execution report validation.
 
-[Pinned E02 reconciliation protocol](../experiments/engine/e02/protocol.md) freezes an independent GGML directory comparison with synthetic negative controls. Pinned-file reconciliation is pending.
+[Pinned E02 reconciliation protocol](../experiments/engine/e02/protocol.md) freezes an independent GGML directory comparison with synthetic negative controls. [The pinned Qwen3 1.7B comparison](../experiments/engine/e02/results.md) matched all 311 tensors and reconciled logical reads of 846,197,888 bytes without logits and 1,101,458,560 bytes with logits. No inference or timing was performed.
 
 ## 2027-01-01 · Can we remove recall and keep judgement?
 
