@@ -124,8 +124,7 @@ def rule(row, history, mode, deadline):
         warning = history[last_normal + 1]["completed_ns"] if last_normal + 1 < len(history) else now
         if now - warning >= 3 * SECOND:
             return "sustained-warning"
-    anchor = next((r for r in reversed(history) if r["completed_ns"] <= now - 10 * SECOND), history[0])
-    if (row["swapouts_pages"] - anchor["swapouts_pages"]) * row["page_bytes"] >= 128 * MIB:
+    if window_bytes(row, history) >= 128 * MIB:
         return "window-swap"
     total = row["swap_bytes"]
     if total >= 256 * MIB:
@@ -135,6 +134,12 @@ def rule(row, history, mode, deadline):
     if mode == "performance" and total:
         return "performance-swap"
     return None
+
+
+def window_bytes(row, history):
+    cutoff = row["completed_ns"] - 10 * SECOND
+    anchor = next((r for r in reversed(history) if r["completed_ns"] <= cutoff), history[0])
+    return (row["swapouts_pages"] - anchor["swapouts_pages"]) * row["page_bytes"]
 
 
 def recorded_rule(reason):
@@ -250,15 +255,26 @@ def replay(directory, mode, job_status, deadline):
             first = stop_evidence(None, first_text, None, independent_deadline=deadline is not None)
         require(first is None or edge == "finish", "activity-after-stop")
         inferred = rule(row, history, mode, deadline) if ACCEPTANCE <= row.keys() else None
+        recorded = recorded_rule(explicit)
+        if recorded not in (None, "probe-deadline"):
+            require(ACCEPTANCE <= row.keys(), "monitor-error-without-observation")
         if inferred == "probe-deadline":
             require(explicit is not None, "unrecorded-probe-deadline")
-            require(recorded_rule(explicit) in (None, inferred), "recorded-stop-contradiction")
+            require(recorded in (None, inferred), "recorded-stop-contradiction")
+        elif recorded == "probe-deadline" and ACCEPTANCE <= row.keys():
+            raise Invalid("recorded-stop-contradiction")
+        if first is not None:
+            require(recorded in (None, "probe-deadline"), "monitor-error-after-stop")
         if first is None:
             require(inferred is None or explicit is not None, "unrecorded-observed-stop")
             if explicit is not None:
                 first = stop_evidence(index, explicit, inferred, independent_deadline=deadline is not None)
                 if ACCEPTANCE <= row.keys() and first["recorded_rule"] and not first["deadline_unverified"]:
                     require(first["recorded_rule"] == inferred, "recorded-stop-contradiction")
+                    if inferred in ("window-swap", "cumulative-swap", "research-swap", "performance-swap"):
+                        expected_bytes = window_bytes(row, history) if inferred == "window-swap" else maximum
+                        reported_bytes = int(re.search(r"[0-9]+", explicit)[0])
+                        require(reported_bytes == expected_bytes, "recorded-stop-byte-mismatch")
                 first_text = explicit
             else:
                 history.append(row)

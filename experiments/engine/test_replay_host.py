@@ -160,6 +160,39 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(checked["first_host_stop"]["recorded_rule"], "critical-pressure")
         self.assertEqual(checked["terminal"]["observed_rule"], "probe-deadline")
 
+    def test_impossible_terminal_error_after_latch(self):
+        self.pair("start", 0)
+        self.pair("forced", S, pressure=4, error="critical memory pressure")
+        self.pair("finish", 2 * S, error="host probe deadline reached")
+        self.status(first="critical memory pressure", final="host probe deadline reached")
+        self.assertEqual(self.run_replay(worker="stopped")["reason"], "recorded-stop-contradiction")
+        terminal = dict(self.rows[-1], error="system page size changed")
+        self.write("000003-finish.json", json.dumps(terminal))
+        self.status(first="critical memory pressure", final="system page size changed")
+        self.assertEqual(self.run_replay(worker="stopped")["reason"], "monitor-error-after-stop")
+
+    def test_known_swap_stop_validates_exact_byte_count(self):
+        self.pair("start", 0)
+        self.pair("finish", S, 1, error="performance requires zero additional swap: 9 bytes")
+        reason = self.rows[-1]["error"]
+        self.status(first=reason, final=reason)
+        self.assertEqual(self.run_replay(mode="performance")["reason"], "recorded-stop-byte-mismatch")
+        reason = f"performance requires zero additional swap: {PAGE} bytes"
+        self.write("000002-finish.json", json.dumps(dict(self.rows[-1], error=reason)))
+        self.status(first=reason, final=reason)
+        checked = self.run_replay(mode="performance")
+        self.assertEqual(checked["first_host_stop"]["rule"], "performance-swap")
+
+    def test_sampled_monitor_stop_requires_completed_pair(self):
+        self.pair("start", 0)
+        self.pair("finish", S, error="critical memory pressure")
+        row = self.rows[-1].copy()
+        row.pop("completed_ns")
+        row.pop("pressure_level")
+        self.write("000002-finish.json", json.dumps(row))
+        self.status(first="critical memory pressure", final="critical memory pressure")
+        self.assertEqual(self.run_replay()["reason"], "monitor-error-without-observation")
+
     def test_early_poll_and_incomplete_success_claim(self):
         self.pair("start", 0)
         self.status()
