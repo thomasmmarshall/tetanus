@@ -1,15 +1,20 @@
 #!/bin/sh
 set -eu
+case "${TETANUS_MODELS_DIR:-}" in
+    /*) directory=$TETANUS_MODELS_DIR ;;
+    "") directory=models ;;
+    *) directory="$PWD/$TETANUS_MODELS_DIR" ;;
+esac
 cd "$(dirname "$0")/.."
 scripts/check-models
 case "${1:-}" in fetch|verify) ;; *) echo 'usage: scripts/models fetch|verify' >&2; exit 2;; esac
-mkdir -p models
+mkdir -p "$directory"
 verify() {
     [ "$(wc -c < "$1" | tr -d ' ')" = "$size" ] &&
     [ "$(shasum -a 256 "$1" | cut -d ' ' -f1)" = "$digest" ]
 }
 while read -r name repo revision filename size digest; do
-    file="models/$name.gguf"
+    file="$directory/$name.gguf"
     if [ "$1" = fetch ] && [ ! -e "$file" ]; then
         for attempt in 1 2 3; do
             curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 -C - \

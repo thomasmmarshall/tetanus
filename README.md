@@ -47,7 +47,7 @@ export TETANUS_MODELS_DIR="$(pwd)/models"
 tetanus
 ```
 
-Put Cargo's binary directory (usually `$HOME/.cargo/bin`) on your `PATH` if needed. Keep the absolute `TETANUS_MODELS_DIR` in your shell configuration to run chat from other directories. Without it, chat looks in `models/` under the current directory.
+Put Cargo's binary directory (usually `$HOME/.cargo/bin`) on your `PATH` if needed. Keep the absolute `TETANUS_MODELS_DIR` in your shell configuration to run chat from other directories. Chat, inventory, benchmarks and the download and verification scripts share this setting. Without the environment variable, chat looks in `models/` under the current directory.
 
 Use ↑/↓ and Enter to choose llama.cpp, then select a downloaded model. The custom Tetanus engine is planned. Press Esc or q to exit either picker. Inside chat, use llama.cpp's `/exit` command. The launcher uses the model's chat template in offline mode with a 4,096-token context and dedicated reasoning mode disabled for direct replies. For pinned models of 8 GB or more, it asks before starting CPU-only chat with memory-mapped weights. The picker checks file sizes against the manifest. Run `scripts/models verify` to check the file hashes.
 
@@ -56,7 +56,7 @@ Use ↑/↓ and Enter to choose llama.cpp, then select a downloaded model. The c
 From the repository root, use the release profile for timing. Run the hardware and inference measurements sequentially on AC power with other compute workloads idle.
 
 ```sh
-scripts/models fetch  # downloads 4.31 GB once
+scripts/models fetch  # all six text models, 20.26 GB including Muse
 scripts/models verify
 cargo build --release --locked
 target/release/tetanus models list
@@ -65,6 +65,9 @@ target/release/tetanus hardware
 target/release/tetanus benchmark qwen3.5-0.8b
 target/release/tetanus benchmark qwen3-1.7b
 target/release/tetanus benchmark qwen3-4b
+target/release/tetanus benchmark granite-4.1-3b
+target/release/tetanus benchmark gemma-4-e2b
+target/release/tetanus benchmark muse-glimmer-30b  # separate CPU capacity probe
 target/release/tetanus evaluate self-check
 target/release/tetanus evaluate case 1 a inline checklist
 ```

@@ -1,6 +1,7 @@
 #!/bin/sh
 # Offline regression: simulate a truncated response followed by a successful resume.
 set -eu
+unset TETANUS_MODELS_DIR
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 mkdir -p "$root/scripts" "$root/experiments" "$root/bin"
@@ -26,6 +27,12 @@ echo "demo org/repo revision demo.gguf 4 $digest" > experiments/baseline-models.
 scripts/models fetch > log 2>&1 || { cat log; exit 1; }
 test ! -e models/demo.gguf.partial
 scripts/models verify > /dev/null
+mkdir "other path"
+printf FAKE > "other path/demo.gguf"
+if TETANUS_MODELS_DIR="other path" scripts/models verify > /dev/null 2>&1; then
+    echo 'An alternate directory was ignored in favor of the checkout' >&2
+    exit 1
+fi
 printf FAKE > models/demo.gguf
 if scripts/models verify > /dev/null 2>&1; then
     echo 'Same-length corrupt model passed verification' >&2

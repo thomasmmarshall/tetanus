@@ -12,6 +12,7 @@ Maintainers will triage reports privately and coordinate disclosure with the rep
 
 ## Model provenance and local execution
 
-- Use [the model lock](experiments/baseline-models.lock) for pinned source revisions, filenames, sizes and SHA-256 hashes. Run `scripts/models fetch` or `scripts/models verify` from the repository root before use. The chat picker checks file sizes only. A matching hash confirms the file matches the manifest. Use model publishers you trust.
+- Use [the model lock](experiments/baseline-models.lock) for pinned source revisions, filenames, sizes and SHA-256 hashes. Run `scripts/models fetch` or `scripts/models verify` from the repository root before use. Keep the same absolute `TETANUS_MODELS_DIR` for verification, chat and benchmarking if you override the default. The picker and benchmark launcher check file sizes only. A matching hash confirms the file matches the manifest. Use model publishers you trust.
 - Chat and inference benchmarks launch `llama-cli` and `llama-bench` from your `PATH` with `--offline`. Use trusted executables and a trusted model directory, including when setting `TETANUS_MODELS_DIR`. The subprocesses run with your account's permissions. Offline mode provides no OS sandbox. Model fetching accesses the network separately.
+- The macOS benchmark monitor samples system conditions and can stop its own child process. It cannot enforce a hard memory cap. The interactive chat process has no benchmark monitor. Avoid oversized models when the machine is under load.
 - Treat model output as untrusted text. Use synthetic inputs and keep transcripts, raw diagnostics and local traces out of Git. Review aggregate results and any other artifacts before publication.
