@@ -36,6 +36,8 @@ The [offline schedule and analysis](../experiments/engine/e00/protocol.md) check
 
 We will start with invented purchase records. Changing a single clause should flip a decision without changing the arithmetic. Supplying all relevant facts directly isolates rule application. Hiding them behind tools adds retrieval and planning. Separately, real factual probes measure recall that the parent model demonstrably had.
 
+[Study 002 factual recall and evidence recovery](../experiments/002/recall/protocol.md) separates closed-book paraphrases from single-row archive lookup. Development includes reordered and replaced evidence, missing records and shortcut baselines. Capability floors are proposals. Model results are pending.
+
 ### How much external work can we afford?
 
 For an illustrative system, normalise the original cost per attempt to 1. Let a candidate cost 0.01 for local inference and spend an additional fraction t on tools. At equal success rates its speedup is S(t) = 1 / (0.01 + t). With different success rates multiply by candidate accuracy divided by baseline accuracy. Use elapsed time for speed or energy for efficiency, consistently.

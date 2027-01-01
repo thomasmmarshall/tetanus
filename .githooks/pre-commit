@@ -15,6 +15,7 @@ set -- .github/workflows/codex-reviews.yml .githooks/pre-commit .githooks/pre-pu
     experiments/engine/e00/calibrate.py experiments/engine/e00/protocol.md experiments/engine/e00/test_calibrate.py \
     experiments/engine/e05/float_calibration.py experiments/engine/e05/test_float_calibration.py \
     experiments/001/citation_report.py experiments/001/test_citation_report.py \
+    experiments/002/recall/fixtures.py experiments/002/recall/test_fixtures.py experiments/002/recall/choices.tsv \
     experiments/001/pilot.py experiments/001/report.py experiments/001/test_pilot.py \
     experiments/001/citation_telemetry.py experiments/001/test_citation_telemetry.py \
     experiments/baseline-models.lock experiments/baseline/report.py experiments/baseline/throughput.svg \
