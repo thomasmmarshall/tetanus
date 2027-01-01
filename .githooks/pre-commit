@@ -38,6 +38,7 @@ set -- .github/workflows/codex-reviews.yml .githooks/pre-commit .githooks/pre-pu
     experiments/engine/e01/adapter.m experiments/engine/e01/adapter.py experiments/engine/e01/test_adapter.py \
     experiments/engine/e01/check_replay.py experiments/engine/e01/replay.json \
     experiments/engine/e01/test_replay.py \
+    experiments/engine/phase_v1.py experiments/engine/test_phase_v1.py \
     experiments/engine/e17_cost.rs experiments/engine/e17-cost.tsv \
     experiments/002/deduction/study.rs experiments/002/deduction/oracle.rs \
     experiments/002/deduction/baselines.tsv \
