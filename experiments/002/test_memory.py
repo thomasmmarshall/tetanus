@@ -65,6 +65,17 @@ class Memory(unittest.TestCase):
             self.assertTrue(self.host.flagged)
             self.assertEqual(self.host.swap_bytes, 128 << 20)
             self.assertTrue(list(directory.glob("*-finish.json")))
+            self.assertEqual(self.events[-2]["event"], "terminal_after_stop")
+            self.assertFalse(any(e["event"] == "cleanup_failed" for e in self.events))
+
+    def test_new_terminal_error_with_same_reason_is_retained(self):
+        self.host.error = self.host.terminal_error = "bad pair"
+        self.host.sample.side_effect = ValueError("bad pair")
+        self.host.finish.side_effect = ValueError("bad pair")
+        with self.assertRaisesRegex(ValueError, "bad pair"):
+            self.execute()
+        self.assertEqual(self.events[-2]["event"], "cleanup_failed")
+        self.assertEqual(self.events[-2]["stage"], "terminal")
 
     def test_memory_class_retains_flagged_swap(self):
         with TemporaryDirectory() as tmp, patch("host_probe._capture", synthetic_capture(4096)), \

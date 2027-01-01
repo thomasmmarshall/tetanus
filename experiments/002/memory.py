@@ -88,10 +88,21 @@ def run_worker(process, parent, child, host, emit, deadline):
                     raise TimeoutError("worker still live, retain slot")
             process.close()
 
+        def terminal():
+            latched = host.error
+            try:
+                host.finish()
+            except ValueError as exc:
+                # HostProbe rethrows its original stop even after a valid final pair.
+                if failure is None or host.terminal_error is not None or str(exc) != latched:
+                    raise
+                emit(dict(event="terminal_after_stop", swap_bytes=host.swap_bytes,
+                          flagged=host.flagged))
+
         attempt("worker", reap)
         attempt("child", child.close)
         attempt("parent", parent.close)
-        attempt("terminal", host.finish)
+        attempt("terminal", terminal)
         for stage, exc in errors:
             emit(dict(event="cleanup_failed", stage=stage, error=type(exc).__name__, reason=str(exc)))
         if failure is not None:
