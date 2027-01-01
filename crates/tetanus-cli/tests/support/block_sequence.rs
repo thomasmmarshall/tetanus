@@ -83,6 +83,7 @@ fn constant(name: &str) -> bool {
 pub fn validate(plan: SequencePlan, bindings: &[Binding]) -> Result<(), String> {
     let mut singleton = Vec::with_capacity(bindings.len());
     let mut spans = Vec::with_capacity(bindings.len());
+    let mut seen_key_tap = false;
     for binding in bindings {
         let name = binding.name;
         let multiplier = plan.multiplier(name);
@@ -100,10 +101,23 @@ pub fn validate(plan: SequencePlan, bindings: &[Binding]) -> Result<(), String> 
             .filter(|end| *end <= binding.capacity)
             .ok_or_else(|| format!("{name}: sequence span exceeds backing capacity"))?;
         spans.push((binding, end));
-        singleton.push(Binding {
-            extent: binding.extent / multiplier,
-            ..*binding
-        });
+        if name == "k_rope" {
+            if seen_key_tap {
+                return Err("k_rope: duplicate binding".into());
+            }
+            seen_key_tap = true;
+            if binding.packed.is_some() || binding.extent != plan.rope().kv_input_bytes() {
+                return Err("k_rope: wrong compact F32 tap extent or kind".into());
+            }
+            if !binding.offset.is_multiple_of(size_of::<f32>()) {
+                return Err("k_rope: misaligned F32 tap offset".into());
+            }
+        } else {
+            singleton.push(Binding {
+                extent: binding.extent / multiplier,
+                ..*binding
+            });
+        }
     }
     // Reuse the fixed block's name, coefficient, capacity and scalar-layout
     // authority. Its one-token overlap check cannot replace the full check.
@@ -133,11 +147,20 @@ pub struct SequenceFixture {
 
 impl SequenceFixture {
     pub fn new() -> Self {
+        Self::build(false)
+    }
+
+    pub fn with_key_tap() -> Self {
+        Self::build(true)
+    }
+
+    fn build(trace_key: bool) -> Self {
         let singleton = BlockFixture::new();
         let full = SequencePlan::new(TOKENS.len(), 0, TOKENS.len()).unwrap();
         let mut bytes = Vec::new();
         let mut tensors = BTreeMap::new();
-        for (name, span, packed) in singleton.bindings() {
+        let key_tap = trace_key.then_some(("k_rope", 0..KV * size_of::<f32>(), None));
+        for (name, span, packed) in singleton.bindings().chain(key_tap) {
             let row_bytes = span.len();
             let start = (bytes.len() + 16).next_multiple_of(256);
             let end = start + row_bytes * full.multiplier(name);
