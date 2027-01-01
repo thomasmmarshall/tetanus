@@ -80,6 +80,8 @@ The [E01 replay contract](../experiments/engine/e01/protocol.md) fixes synthetic
 
 The [dense FP32 projection](../experiments/engine/e07/protocol.md) matched all 84,516 synthetic outputs exactly on a physical Apple M2. The tiled variant uses 2,048 bytes of static threadgroup scratch. Packed weights, model parity and performance remain open. [Prior work](prior-art.md#tiled-metal-prompt-projection--2027-01-01)
 
+The [FP32 calibration plan](../experiments/engine/e07/calibration.md) specifies seed 17 mixed magnitudes, exact cancellation and one-ULP residuals. The host preflight checked the FP64 references and all 24 input digests. Physical calibration is pending. [Prior work](prior-art.md#dense-fp32-prompt-calibration--2027-01-01)
+
 ## 2027-01-01 · E07 bounded causal attention
 
 On the [physical M2 exact screen](../experiments/engine/e07-attention.md#physical-exact-screen-result--2027-01-01), all 459,264 analytic outputs matched. The position-sensitive whole-prompt and chunked outputs agreed bit for bit. Floating-point calibration, model parity and performance remain open.
