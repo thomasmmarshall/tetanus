@@ -91,11 +91,31 @@ fn write_layers(
     digest: &str,
     rows: &[(&str, Vec<f32>)],
 ) -> std::io::Result<()> {
-    let get = |key: &str, width| {
+    write_layer_rows(out, digest, rows, &[0])
+}
+
+fn write_matrix(out: &mut impl Write, data: &[f32], width: usize) -> std::io::Result<()> {
+    write!(out, "[")?;
+    for (i, row) in data.chunks(width).enumerate() {
+        if i != 0 {
+            write!(out, ",")?;
+        }
+        write!(out, "{row:?}")?;
+    }
+    write!(out, "]")
+}
+
+fn write_layer_rows(
+    out: &mut impl Write,
+    digest: &str,
+    rows: &[(&str, Vec<f32>)],
+    tokens: &[u32],
+) -> std::io::Result<()> {
+    let get = |key: &str, width: usize| {
         rows.iter()
             .find(|(name, _)| *name == key)
             .map(|(_, values)| values)
-            .filter(|v| v.len() == width && v.iter().all(|x| x.is_finite()))
+            .filter(|v| v.len() == width * tokens.len() && v.iter().all(|x| x.is_finite()))
             .ok_or_else(|| std::io::Error::other(format!("invalid layer output {key}")))
     };
     if rows.len() != 5 {
@@ -103,16 +123,19 @@ fn write_layers(
     }
     write!(
         out,
-        "{{\"tokens\":[0],\"precision\":\"metal-f32-f16-kv\",\"model_sha256\":\"{digest}\",\"activations\":{{"
+        "{{\"tokens\":{tokens:?},\"precision\":\"metal-f32-f16-kv\",\"model_sha256\":\"{digest}\",\"activations\":{{"
     )?;
     for (i, name) in ["000.residual", "013.residual", "027.residual", "final_norm"]
         .iter()
         .enumerate()
     {
         let sep = if i == 0 { "" } else { "," };
-        write!(out, "{sep}\"{name}\":[{:?}]", get(name, 2048)?)?;
+        write!(out, "{sep}\"{name}\":")?;
+        write_matrix(out, get(name, 2048)?, 2048)?;
     }
-    writeln!(out, "}},\"logits\":[{:?}]}}", get("logits", 151936)?)
+    write!(out, "}},\"logits\":")?;
+    write_matrix(out, get("logits", 151936)?, 151936)?;
+    writeln!(out, "}}")
 }
 
 #[test]
@@ -130,4 +153,44 @@ fn full_stack_writer_requires_every_logit_and_named_residual() {
     rows[4].1[151935] = 1.;
     rows[1].0 = "000.residual";
     assert!(write_layers(&mut std::io::sink(), "fixture", &rows).is_err());
+}
+
+#[test]
+#[ignore = "requires explicit sequence release and a physical Mac correctness slot"]
+fn pinned_layer_sequence() -> Result<(), Box<dyn std::error::Error>> {
+    if cfg!(debug_assertions)
+        || std::env::var("TETANUS_LAYER_SEQUENCE_RELEASE").as_deref() != Ok("1")
+    {
+        return Err("requires explicit layer sequence release and optimized build".into());
+    }
+    let path =
+        std::env::var_os("TETANUS_LAYER_SEQUENCE_TRACE").ok_or("missing trace destination")?;
+    let mut trace =
+        std::io::BufWriter::new(OpenOptions::new().write(true).create_new(true).open(path)?);
+    let (bytes, digest) = first_token_slice::pinned::verified_model()?;
+    let header = tetanus_gguf::read(Cursor::new(&bytes), bytes.len() as u64)?;
+    write!(trace, "{{")?;
+    for chunks in [&[3_usize][..], &[1, 1, 1], &[1, 2], &[2, 1]] {
+        let key = chunks
+            .iter()
+            .map(usize::to_string)
+            .collect::<Vec<_>>()
+            .join("+");
+        if chunks.len() > 1 {
+            write!(trace, ",")?;
+        }
+        write!(trace, "\"{key}\":")?;
+        let rows = metal_zero::all_layers::run_sequence(&bytes, &header, chunks)?;
+        write_layer_rows(&mut trace, digest, &rows, &[0, 42, 42])?;
+    }
+    writeln!(trace, "}}")?;
+    trace.flush()?;
+    Ok(())
+}
+
+#[test]
+fn sequence_matrix_keeps_signed_zero_and_row_boundaries() {
+    let mut out = Vec::new();
+    write_matrix(&mut out, &[1., -0., 2., 3., 4., 5.], 2).unwrap();
+    assert_eq!(out, b"[[1.0, -0.0],[2.0, 3.0],[4.0, 5.0]]");
 }
