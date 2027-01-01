@@ -625,6 +625,18 @@ Searched `site:arxiv.org numerical precision reproducibility LLM inference logit
 
 Searched `ggml Metal tensor buffer offset view arena alias lifetime layer cache per layer llama.cpp retrieval github neural network memory planning`, `TVM tensor alias storage planning lifetime buffer management static memory planner neural networks USMP arxiv`, `ggml metal ggml_metal_get_buffer_id tensor view offset ggml-metal-ops github` and `site:x.com llama.cpp Metal KV cache swapped layer buffer offset`. [GGML Metal's binding code](https://github.com/ggml-org/ggml/blob/master/src/ggml-metal/ggml-metal-ops.cpp) selects backing buffer and view offset. A [llama.cpp discussion](https://github.com/ggml-org/llama.cpp/issues/5623) illustrates why the backing buffer alone cannot identify a tensor. [TVM's unified static memory planning](https://github.com/apache/tvm-rfcs/blob/main/rfcs/0009_Unified_Static_Memory_Planning.md) addresses allocation and lifetimes. This control checks caller-assembled bindings against the existing fixed layout's layer and chunk after ordinary sequence validation. Indexed X returned no usable match. Native X was unavailable. Novelty remains open.
 
+## Study 002 native replay controls — 2027-01-01
+
+Searched `arxiv constrained decoding grammar language models`,
+`site:github.com ggml llama.cpp test sampling greedy grammar`,
+`site:github.com discussions llama.cpp teacher forcing logits evaluation`
+and `site:x.com llama.cpp teacher forcing logits`. [Grammar-Aligned
+Decoding](https://arxiv.org/abs/2405.21047) studies distributional effects
+of constraints. [llama.cpp sampling](https://github.com/ggml-org/llama.cpp/blob/master/common/sampling.h)
+provides sampler infrastructure. Here we freeze synthetic position, mask
+and accounting expectations across two template branches. No relevant
+discussion or X result surfaced. Novelty remains open.
+
 ## Three-position partition comparison · 2027-01-01
 
 Searched `site:arxiv.org batch invariant inference numeric determinism LLM batching`, `site:github.com llama.cpp different logits batch size reproducibility discussion` and `site:x.com batch invariant inference logits chunked prefill`. [LLM-42](https://arxiv.org/abs/2601.17768) discusses deterministic inference under varying batching. [llama.cpp issue 7228](https://github.com/ggml-org/llama.cpp/issues/7228) compares repeatability across backends and batch settings. This check compares F32 bits at five named outputs per position across four partitions of a single calibration sequence and separately reports F64 deviations. Indexed X search yielded no relevant post. Native X search unavailable. Novelty remains open.
