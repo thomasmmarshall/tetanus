@@ -37,3 +37,7 @@ The Qwen release repository listed the small models in the Qwen3.5 family. The s
 The reasonprune project already implements a physical slicer for Qwen3.5 on MLX and reports masked small-model results. Its artifacts are a reference for that hybrid family. Preserve the distinction between a successful masked evaluation and a physically compacted checkpoint with matched logits and measured runtime. [Capability-extraction review](capabilities.md)
 
 See the dated [prior-art search log](prior-art.md#study-001-model-and-export-search--2027-01-01) for scope, nearby work and access gaps.
+
+## Phase 1 artifacts
+
+[Model lock](../experiments/baseline-models.lock) records the exact Hub revisions resolved on 2027-01-01, filenames, byte sizes and published LFS SHA-256 values. These supersede illustrative file links above for reproducing runs. Run `scripts/models fetch` to resume missing downloads and verify content, or `scripts/models verify` for an offline check. Only move completed downloads into service after verification. Keep these files out of Git.

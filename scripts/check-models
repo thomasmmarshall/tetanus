@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+awk '
+NF != 6 || $1 !~ /^[a-z0-9][a-z0-9.-]*$/ || seen[$1]++ ||
+$2 !~ /^[a-zA-Z0-9_-]+\/[a-zA-Z0-9._-]+$/ ||
+length($3) != 40 || $3 !~ /^[a-f0-9]+$/ ||
+$4 !~ /^[a-zA-Z0-9][a-zA-Z0-9._-]*\.gguf$/ ||
+$5 !~ /^[1-9][0-9]*$/ || length($6) != 64 || $6 !~ /^[a-f0-9]+$/ {
+    print "Invalid model lock entry at line " NR
+    exit 1
+}
+END {if (NR == 0) exit 1}
+' experiments/baseline-models.lock
+for path in models/test.gguf models/test.gguf.partial runs/private.log; do
+    git check-ignore -q "$path" || { echo "$path must stay ignored"; exit 1; }
+done

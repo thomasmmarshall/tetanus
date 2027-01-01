@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 git diff --cached --check
-if ! git diff --quiet -- Cargo.toml Cargo.lock crates scripts/check; then
+if ! git diff --quiet -- Cargo.toml Cargo.lock crates scripts experiments/baseline-models.lock; then
     echo "Unstaged build inputs could mask errors. Stage or stash those changes first." >&2
     exit 1
 fi

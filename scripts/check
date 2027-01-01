@@ -1,11 +1,12 @@
 #!/bin/sh
 set -eu
 # Check the index too, so force-adding ignored research inputs fails locally and in CI.
-blocked=$(git ls-files -- 'models/**' 'runs/**' '.cache/**' '.env' '.env.*' '*.gguf' '*.safetensors' '*.pem' '*.key' '*.trace/**')
+blocked=$(git ls-files -- 'models/**' 'runs/**' '.cache/**' '.env' '.env.*' '*.gguf' '*.gguf.partial' '*.safetensors' '*.pem' '*.key' '*.trace/**')
 if [ -n "$blocked" ]; then
     printf 'Remove local files from the index:\n%s\n' "$blocked" >&2
     exit 1
 fi
+scripts/check-models
 cargo fmt --all -- --check
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace --all-targets

@@ -35,3 +35,7 @@ Proposed sequence: large parent → progressively prune, exploring 97–99% of r
 First identify facts the parent reliably answers and the core misses across paraphrases. Use separate training and sealed fact families. For the same question, supply decisive evidence inline, make it available only through a tool, or make it unavailable after a definitive search. Expect a direct answer, a lookup followed by an answer, or a precise request for missing evidence. Include retained facts to catch blanket refusal. Randomise tool names and reserve an unseen domain.
 
 Compare the frozen core, a prompt-only reminder, equal-budget reasoning/tool tuning, and the same tuning with explicit training on when to seek evidence and stop. Compare general and domain-specific variants separately. Score correct outcomes by condition, unsupported guesses, unnecessary refusals, repeated calls returning no new evidence, tokens after decisive results, and budget exhaustion. Count forced stops separately from voluntary ones. Recheck closed-book recall to detect relearning. If supplying the answer-bearing evidence directly fails to rescue performance, investigate reasoning damage before attributing failures to poor calibration. No runs yet.
+
+## 2027-01-01 · Phase 1
+
+The [download manifest](../experiments/baseline-models.lock) fixes three Q4_K_M artifacts by revision, length and SHA-256. See [model selection](models.md) and the [search record](prior-art.md). Keep the larger Muse Glimmer for later out-of-core work. Consider Gemma 4 E2B for a subsequent US comparison.
