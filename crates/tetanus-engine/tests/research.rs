@@ -182,3 +182,27 @@ fn negative_gate_preserves_normal_product() {
     let reference = -100.0 * f64::from(up[0]) / (1.0 + 100_f64.exp());
     assert!((f64::from(result.unwrap()) / reference - 1.).abs() < 1e-6);
 }
+
+#[test]
+fn tiny_gate_scales_before_rounding() {
+    for g in [f32::from_bits(1), -f32::from_bits(1), f32::from_bits(3)] {
+        let gate = [g];
+        let up = [f32::MAX];
+        let mut session = SwiGlu::new(1, 1, &gate, &up, &[1.]).unwrap().session(0);
+        let mut result = None;
+        session
+            .forward(
+                &[Prompt {
+                    rows: &[1.],
+                    valid: 1,
+                }],
+                None,
+                |_, _, out| result = Some(out[0]),
+            )
+            .unwrap();
+        let reference = f64::from(g) * f64::from(up[0]) / (1. + (-f64::from(g)).exp());
+        let actual = result.unwrap();
+        assert!(actual.is_normal());
+        assert!((f64::from(actual) / reference - 1.).abs() < 1e-6);
+    }
+}

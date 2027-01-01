@@ -13,7 +13,7 @@ The [test](../../../crates/tetanus-engine/tests/research.rs) uses five inputs, f
 | (1,1,−7,−8) | 520 | 122 |
 | (7,−8,1,−1) | 10 | 6728 |
 
-SSE sums squared output differences from intact over both rows and all outputs. The reversal under shift prevents a general preference for one mask. The fixture does not test a language model.
+SSE sums squared output differences from intact over both rows and all outputs. The negative-gate and subnormal-gate stress tests use a separate relative error limit of 1e−6 with no absolute floor. When the gate magnitude is below twice the smallest positive normal F32 value, sigmoid rounds to one half. The implementation widens that product before rounding the final activation to F32. The reversal under shift prevents a general preference for one mask. The fixture does not test a language model.
 
 ## Token milestone and comparison plan
 

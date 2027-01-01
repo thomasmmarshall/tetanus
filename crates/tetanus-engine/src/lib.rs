@@ -133,7 +133,11 @@ impl Session<'_> {
                     // Evaluate sigmoid without overflowing exp on negative gates.
                     let z = (-g.abs()).exp();
                     let sigmoid = if g < 0. { z / (1. + z) } else { 1. / (1. + z) };
-                    *slot = if g < 0. && z < f32::MIN_POSITIVE {
+                    *slot = if g.abs() < 2. * f32::MIN_POSITIVE {
+                        // The sigmoid rounds to 1/2 here. Apply it after the up
+                        // factor so a subnormal gate is not rounded away first.
+                        (f64::from(g) * f64::from(u) * 0.5) as f32
+                    } else if g < 0. && z < f32::MIN_POSITIVE {
                         // Keep suppression representable until the up value is applied.
                         let half = (0.5 * g).exp();
                         (g * half) * (u * half)
