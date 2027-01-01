@@ -2,6 +2,10 @@
 
 [Prior work](prior-art.md) · [Study 001](../experiments/001/protocol.md) · [Engine plan](engine.md) · [Ternary core](../experiments/engine/ternary.md)
 
+## 2027-01-01 · E00 calibration preparation
+
+The [offline schedule and analysis](../experiments/engine/e00/protocol.md) check whether identical controls can exclude an apparent 10% gain in either direction. Synthetic checks cover bias, noise and pressure. Collection, meter validation and physical results remain pending.
+
 ## 2027-01-01 · Development launcher
 
 [Prior work](prior-art.md#checkout-launcher--2027-01-01). A symlink to [the launcher](../scripts/tetanus) should follow local source changes and stop on build failure. [The regression test](../scripts/test-launcher) builds a synthetic Rust binary, modifies its output and introduces a compile error. Require the expected output on both successful launches, preserved arguments and working directory, default and overridden model paths, then a failing exit with no stale output. Stop at any mismatch. All cases passed locally on macOS with Rust 1.101.0. No inference or performance measurement.
@@ -11,6 +15,8 @@
 [E02 layout projections](../experiments/engine/layout.md) reuse this directory to count retained rows, down-projection columns, tail padding and scales at both ternary group widths. All 1,584 matrix and group rows reconciled across three verified models and three widths each. Groups of 128 used fewer projected bytes in all nine comparisons.
 
 [tetanus inspect](model-inspect.md) accounts for tensor elements and payload bytes on all six manifest files. The 2,723 tensor descriptors agree with GGML's reference reader on names, dimensions, types, byte counts and file offsets. The pinned files declare no routed expert counts. A synthetic fixture covers stacked expert accounting.
+
+[E02 execution inventory](../experiments/engine/layout.md#dense-qwen3-execution-inventory) adds packed strides, physical byte reconciliation and per-step logical reads for dense Qwen3. Hand-counted synthetic tied and untied layouts passed, including independent counts for logits and KV state. No pinned model was opened for the execution report validation.
 
 ## 2027-01-01 · Can we remove recall and keep judgement?
 
@@ -62,6 +68,12 @@ The [download manifest](../experiments/baseline-models.lock) fixes three Q4_K_M 
 
 ![Warm prompt and decode throughput](../experiments/baseline/throughput.svg)
 
+The [E01 replay contract](../experiments/engine/e01/protocol.md) fixes synthetic IDs, batch boundaries, logits requests, cache depths and placement for matched pp512 and tg128. The offline check accepts two exact synthetic records and rejects a one-token mismatch even when both records contain it. Observed execution records are pending. No inference or timing was performed.
+
+## 2027-01-01 · E07 bounded causal attention
+
+The [E07 operator protocol](../experiments/engine/e07-attention.md) describes the causal Metal baseline, the independent explicit-score control and fixed auxiliary scratch accounting. Model parity and performance measurements remain open.
+
 ## 2027-01-01 · T02 packed ternary Metal correctness screen
 
 On the [physical M2 screen](../experiments/engine/ternary-metal.md), packed and expanded Metal kernels each matched all 147 expected outputs exactly. The Q4 and full-layer comparisons remain open. Training stays on hold.
@@ -77,6 +89,14 @@ A dependency-free Rust CPU reference using invented weights matched the independ
 ### Pinned Qwen3-1.7B GGUF
 
 On the physical 8 GiB M2, the layerwise Rust reference matched an independent GGML/PyTorch graph across all 28 layers on both registered sequences. Held-out maximum errors were `2.36e-11` for activations and `1.16e-13` for logits. Rust peak RSS was 413.8 MiB with zero system swap-outs. The separate llama.cpp CPU control matched Rust's top choice in all seven positions. [GGUF parity protocol](../experiments/qwen3-reference/protocol.md#pinned-qwen3-17b-gguf-parity--2027-01-01) · [Results](../experiments/qwen3-reference/results.md#pinned-qwen3-17b-gguf--2027-01-01) · [llama.cpp control](../experiments/qwen3-reference/runtime/results.md)
+
+## 2027-01-01 · E04 offline parity controls
+
+The trace comparator detected transposed Q weights, shifted RoPE positions and
+incorrect KV grouping at the expected stages on both synthetic token fixtures.
+The [protocol](../experiments/qwen3-reference/protocol.md#e04-offline-parity-controls)
+and [results](../experiments/qwen3-reference/results.md#e04-offline-parity-controls)
+record the numerical bounds and the limits of the synthetic coverage.
 
 ## 2027-01-01 · Apple bindings build time
 
@@ -94,6 +114,10 @@ Test whether disabling debug information and incremental compilation for the Lin
 | [Trial](https://github.com/thomasmmarshall/tetanus/actions/runs/53153556010) | `be29039` | `CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0` | 4 | 22 | 13 | 5 |
 
 Both runs passed on hosted `ubuntu-latest` runners. The single ordered comparison does not isolate Cargo profile effects from runner variance. The Apple target step took a second longer in the trial.
+
+## 2027-01-01 · E16 scale provenance
+
+[Candidate contract and counterexamples](../experiments/engine/provenance.md). A down row can mix source groups even at an aligned retained width. Test whether one stored scale can preserve the selected codes before attributing differences to the runtime. Synthetic protocol only.
 
 ## 2027-01-01 · Phase 2B structured masks
 
@@ -115,6 +139,8 @@ The Rust planner consumes aggregate scores and returns one ordered keep list per
 
 [Citation and arithmetic preregistration](../experiments/001/citation.md) · The [format diagnostic](../experiments/001/diagnostics-results.md) recovered schema validity but solved zero of 20 pairs. A scripted rehearsal covers 56 synthetic episodes. Model evaluation remains unscheduled.
 
+The [citation episode adapter](../experiments/001/citation_adapter.py) reuses the pilot turn loop and starts a fresh Rust tool session per episode. Offline checks compare raw replies, tool isolation and budget failures with scripted backends. No model or performance measurements.
+
 ## 2027-01-01 · Streaming terminal Markdown
 
 **Smoke check design.** With build 13368 (7b923e60a) and manifest-verified Qwen3.5-0.8B, send two synthetic prompts through the picker, then use `/exit`. Use the same prompts in a plain-text control run. The pass conditions are visible output before the reply is complete, a second prompt, a clean exit, and ordinary Markdown characters and indentation surviving display. Synthetic unit cases independently check read boundaries, UTF-8, and terminal control characters. Stop at the first failed condition and diagnose the stream or model. This checks display behavior without timing inference or evaluating answer quality. [Prior work](prior-art.md#streaming-terminal-markdown--2027-01-01)
@@ -135,6 +161,10 @@ Planning only. Start with Qwen3 1.7B and distinguish runtime gains, physical wei
 
 The [synthetic protocol](../experiments/engine/e08/protocol.md) compares dedicated offsets with reuse after the last scheduled and pending GPU accesses. The planner charges conversion copies and KV capacity before allocating scratch. Six host correctness tests passed. Reuse reduced simulated scratch by 96.53% and increased median planning time from 995 to 4,543 ns per call. Physical memory use remains unmeasured.
 
+### E16 · Synthetic SwiGLU compaction
+
+The [synthetic protocol](../experiments/engine/e16/protocol.md) fixes intermediate coordinates and compares physically compact f64 projections against a dense activation mask. Fixtures cover unchanged, group removal, ragged, seeded and reordered selections. All five fixtures passed. The separate packed ternary fixture reduced its down-projection payload from 108 to 72 bytes and preserved group scales, tail padding and projection outputs. Incompatible groups were rejected. Model correctness and runtime cost remain unmeasured. [Prior work](prior-art.md#synthetic-swiglu-compaction--2027-01-01)
+
 ## 2027-01-01 · Inline terminal Markdown
 
 Hypothesis: bounded line parsing can style mixed LLM output without altering copied source or stalling the prompt. Compare synthetic UTF-8 replies in styled and plain modes, including one-byte reads. Require byte equality after removing renderer escapes, expected style spans, prompt visibility before the next read and bounded pending text. Stop on any mismatch. No model, seed, calibration or performance measurement. [Search](prior-art.md#inline-terminal-markdown--2027-01-01)
@@ -149,10 +179,6 @@ Compare free and grammar-constrained decoding, independently add policy-neutral 
 
 [Measured diagnostics](../experiments/001/diagnostics-results.md) · 104 episodes on the M2. The grammar raised strict schema validity from 0/16 to 16/16 on matched prompts. A worked tool example raised verified invoice read-and-copy success from 0/8 to 8/8. Supplied arithmetic yielded no fully correct pair. The fresh grammar-only feasibility gate stayed at 0/20 against a threshold of 16/20. Evidence was the most frequent field failure. System swap-outs increased. Pruning remains paused.
 
-## 2027-01-01 · E04 offline parity controls
+## 2027-01-01 · Citation aggregate checks
 
-The trace comparator detected transposed Q weights, shifted RoPE positions and
-incorrect KV grouping at the expected stages on both synthetic token fixtures.
-The [protocol](../experiments/qwen3-reference/protocol.md#e04-offline-parity-controls)
-and [results](../experiments/qwen3-reference/results.md#e04-offline-parity-controls)
-record the numerical bounds and the limits of the synthetic coverage.
+[Study 001 citation protocol](../experiments/001/citation.md) defines the 56-episode schedule and paired contrasts. The [offline report](../experiments/001/citation_report.py) validates saved episode rows, regrades raw replies with the Rust scorer and emits aggregate JSON. Synthetic tests cover forced stops, schema failures, receipt-present requests for missing information, row integrity and physical episode accounting. No model run.

@@ -10,6 +10,8 @@ Layer numbers come from `blk.<number>.` tensor names. `global` covers the remain
 
 The reader supports little-endian GGUF v3, with at most 64 MiB of header and 65,536 records per section. Unsupported tensor types and inconsistent descriptors return an error. The tensor table uses absolute offsets from the beginning of the file.
 
+Use `tetanus inspect <model-id> --execution` for the [dense Qwen3 execution inventory](../experiments/engine/layout.md#dense-qwen3-execution-inventory). It adds packed strides, file byte reconciliation and separate logical weight counts for steps with and without a logits request.
+
 ## Validation protocol · 2027-01-01
 
 **Hypothesis.** Tensor descriptors suffice to account for every serialized tensor element and payload byte in the six existing manifest files, including mixed quantization. A separate synthetic fixture exercises stacked expert weights. Shape dimensions use GGML storage order, fastest dimension first. For a tensor of shape `d`, elements are `∏dᵢ` and payload bytes are `∏dᵢ / block_elements × block_bytes`. The first dimension must be a whole number of quantization blocks. Aggregate tensor elements include biases and any auxiliary stored tensors. A tied tensor stored once contributes once.
