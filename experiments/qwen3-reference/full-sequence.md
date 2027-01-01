@@ -47,3 +47,28 @@ status alongside any telemetry error. These limits apply only to this job.
 The [allocation ledger](../engine/forward/all-layer-sequence-bytes.md) covers
 explicit buffers per schedule. It does not bound driver or autorelease
 retention across calls.
+
+## Physical stop · 2027-01-01
+
+**The run failed the swap gate.** On the 8 GiB Apple M2 with macOS
+27.3.1 (26C91), the supervisor exited 1 after system swap-outs rose from
+3,586,540 to 3,591,164 pages. The increase was 4,624 × 16,384 bytes =
+75,759,616 bytes (72.25 MiB). Free memory at the worker boundaries changed
+from 56% to 52%. Both snapshots cleared the free-memory floor. That does
+not override the independent swap stop.
+
+At commit `623be9d73f56534c1e4197a1f60fbbc23a3a7318` the single
+`inspect::joined_zero::pinned_layer_sequence` worker test finished with
+exit 0. An offline structural audit found all four schedule records and
+60 finite rows of the expected widths, including all three logits rows
+per schedule. The [stop record](sequence-stop.json) preserves both exit
+statuses, the memory endpoints, build and model provenance, trace digest
+and deadlines. Raw files remain local.
+
+The supervisor stopped before writing a comparison. Neither partition
+equality nor agreement with the F64 control was evaluated. No retry was
+performed. The system counters do not identify the process, schedule or
+allocation responsible. Explicit per-schedule buffer lifetimes do not
+measure driver residency. A future diagnostic would need separate phase
+observations around uploads, completion and resource release before
+attributing the increase.

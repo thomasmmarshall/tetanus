@@ -36,7 +36,7 @@ The [offline comparator](../experiments/qwen3-reference/layer-sequence-compare.m
 
 ## 2027-01-01 · E10 three-position Metal adapter
 
-The [all-layer sequence adapter](../experiments/qwen3-reference/all-layer-sequence.md) processes the registered partitions of token IDs `[0,42,42]` in one fresh arena per invocation. It checks cache and retained-prefix integrity before returning three token-major rows for the residuals, final normalization and raw logits. Physical calibration remains pending.
+The [all-layer sequence adapter](../experiments/qwen3-reference/all-layer-sequence.md) processes the registered partitions of token IDs `[0,42,42]` in one fresh arena per invocation. It checks cache and retained-prefix integrity before returning three token-major rows for the residuals, final normalization and raw logits. The [physical run](../experiments/qwen3-reference/full-sequence.md) stopped on increased swap-outs.
 
 ## 2027-01-01 · First-position archive replay
 
@@ -253,7 +253,7 @@ The [single-token supervisor](../experiments/qwen3-reference/all_layers.py) veri
 
 ## 2027-01-01 · Three-token all-layer supervisor
 
-The [Metal sequence supervisor](../experiments/qwen3-reference/layer_sequence.py) verifies the archived F64 calibration trace and receipt before dispatching one worker for `[0, 42, 42]`. The four schedules must agree within Metal. Comparisons against the three reference positions remain Unchecked. The [integrated worker protocol](../experiments/qwen3-reference/full-sequence.md) requires supervised dispatch. Physical execution remains pending.
+The [Metal sequence supervisor](../experiments/qwen3-reference/layer_sequence.py) verifies the archived F64 calibration trace and receipt before dispatching one worker for `[0, 42, 42]`. The four schedules must agree within Metal. Comparisons against the three reference positions remain Unchecked. The [integrated worker protocol](../experiments/qwen3-reference/full-sequence.md) stopped before comparison after a 72.25 MiB increase in system swap-outs. The worker exited 0 and the supervisor exited 1.
 
 ## 2027-01-01 · Pinned Qwen3 sequence supervisor
 
