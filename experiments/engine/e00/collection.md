@@ -4,7 +4,7 @@ The [paired decision](protocol.md) still applies. This is an offline collector. 
 
 ## Input and failure policy
 
-Use an empty run directory for one uninterrupted series. Only the 40 scheduled arm directories are allowed at its top level. Keep additional metadata in files. Keep the runner commit, binary hashes, build options, Python and OS versions, chip, power settings, manifest verification log, page size and raw diagnostics there. Run the same verified E01 adapter separately for each scheduled arm, in order, with six fresh-context requests per process. A supervisor must enforce live stopping and capture environment boundaries. Verify hashes before model use. Keep failed and partial series locally. Never backfill missing telemetry or relabel synthetic data as observed.
+Use an empty run directory for one uninterrupted series. Only the 40 scheduled arm directories are allowed at its top level. Keep additional metadata in files. Keep the runner commit, binary hashes, build options, Python and OS versions, chip, power settings, manifest verification log, page size and raw diagnostics there. Run the same verified E01 adapter separately for each scheduled arm, in order, with six fresh-context requests per process. Use the supervisor below to stop on failed arms. The adapter enforces per-request stopping and captures environment boundaries. Verify hashes before model use. Keep failed and partial series locally. Never backfill missing telemetry or relabel synthetic data as observed.
 
 Under the root use one directory per arm named `WORKLOAD-BLOCK-ARM`, for example `pp512-1-A`. Schedule order comes from [calibrate.py](calibrate.py), not directory listing order. Each arm needs:
 
@@ -14,9 +14,21 @@ Under the root use one directory per arm named `WORKLOAD-BLOCK-ARM`, for example
 
 The outer counters enclose the native counters and use the same page size. The first outer interval includes child startup and model loading. Reject a missing, reversed or inconsistent interval or an outer_swap_error. Use the outer pair in the calibration CSV so an increase during startup blocks readiness even when the native interval is flat. Never sum the two overlapping deltas. Preserve both pairs in the local request log. These system-wide counters cannot attribute changes to the process.
 
-Stop at the first failed request, critical pressure, serious or critical thermal state, missing probe or interrupted process. The E01 launcher also stops on elevated pressure. The collector preserves elevated-pressure flags when present and rejects all interrupted arms. The collector rejects incomplete records retrospectively. It cannot establish that a live stop was enforced. Never use a sum of isolated kernel times for elapsed_ns. A supervisor and verified boundary instrumentation are prerequisites for release.
+Stop at the first failed request, critical pressure, serious or critical thermal state, missing probe or interrupted process. The E01 launcher also stops on elevated pressure. The collector preserves elevated-pressure flags when present and rejects all interrupted arms. The collector rejects incomplete records retrospectively. It cannot establish that a live stop was enforced. Never use a sum of isolated kernel times for elapsed_ns. Release still requires verified boundary instrumentation and a physical Mac slot.
 
 Run `python3 -B experiments/engine/e00/collect.py RUN_ROOT > local.csv` from the checkout and require exit zero. Run `python3 -B experiments/engine/e00/calibrate.py analyze < local.csv` to report flags, paired ratios and the decision. The collector validates all 240 records before writing any CSV. Use a new output path. Keep raw receipts and telemetry local.
+
+## Supervised run
+
+After release and an explicit physical Mac slot grant, invoke exactly one series from a trusted clean checkout:
+
+```sh
+python3 -B experiments/engine/e00/supervise.py runs/e00-calibration-001 --model /absolute/path/to/qwen3-1.7b.gguf
+```
+
+The output directory must be new. The registered host is the 8 GiB M2 on AC power. The supervisor records checkout, OS, Python, host and power information, model manifest entry and the frozen workload hashes. Each arm logs the exact command, verifies the opened model descriptor and retains its verified digest, linked build identity, compiler invocation and adapter binary hash. No arms overlap. Only a clean exit, matching model and build provenance with compiler argv and binary hash, and successful validation of all six records permit the next arm. On failure keep the partial directory and launcher output and stop. On SIGTERM, keyboard interruption or timeout, the supervisor stops its active child process group, reaps the adapter launcher and records the failed arm. SIGTERM also prevents another arm from starting when validation is in progress.
+
+A successful series writes `calibration.csv` and `calibration.json` alongside the original records. Swap and pressure flags remain visible and block readiness according to the registered analysis. No meter data or energy result is produced. The synthetic supervisor tests inject a stub process and perform no inference.
 
 ## Meter qualification before energy comparisons
 

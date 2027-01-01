@@ -123,13 +123,17 @@ class AdapterTest(unittest.TestCase):
                 os.set_blocking(self.gate, False)
                 gates.append(os.read(self.gate, 2))
 
+        def fake_compile(exe, revision):
+            exe.with_suffix(".build.json").write_text("{}")
+            return 13368, revision
+
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             model = root / "model"
             model.write_bytes(b"abc")
             args = SimpleNamespace(workload="pp512", directory=root / "capture", model=model, requests=2)
             with patch("adapter.read_json", return_value=manifest), patch(
-                "adapter.compile_adapter", return_value=(13368, "7b923e60a")
+                "adapter.compile_adapter", side_effect=fake_compile
             ), patch("adapter.swap_sample", side_effect=samples), patch(
                 "adapter.sp.Popen", FakeProcess
             ), redirect_stderr(io.StringIO()) as diagnostic:

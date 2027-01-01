@@ -1,6 +1,6 @@
 # E00 · Identical-control calibration
 
-Offline schedule and analysis only. No model runs, timing results or energy evidence. The [engine protocol](../protocol.md) governs release and replication.
+Schedule, supervision and analysis are ready for a separately authorized run. No model runs, timing results or energy evidence. The [engine protocol](../protocol.md) governs release and replication.
 
 ## Hypothesis and controls
 
@@ -8,7 +8,7 @@ Session geometric means for identical warm llama.cpp controls should be consiste
 
 From the repository root run `python3 -B experiments/engine/e00/calibrate.py schedule` to emit a blank CSV. In each workload shuffle five AB and five BA pairs with Python Random seed 17, resetting the generator per workload. Run pp512 then tg128. Each arm is a fresh process with request 0 as an excluded warmup and requests 1–5 measured. Preserve row order across a single uninterrupted host session. Reject any decrease in cumulative swap counters, including between workloads. Record integer wall nanoseconds for the full synchronized request, cumulative system swap-out pages before and after every request including warmups, pressure (normal or elevated) and status (ok only for complete, correct execution). Keep the original failed record locally on any stop.
 
-The [offline collector](collection.md) validates arm files. Live supervision remains pending. It must verify manifest hashes, record the commit, hardware, OS, Python version, model revision, build flags, page size, thermal state, peak footprint, interruptions and replay receipts alongside the CSV. Stop immediately on critical pressure, thermal warning, interruption, numerical mismatch, fallback, incomplete execution or invalid telemetry. Otherwise stop at 240 requests. Do not extend based on speed.
+The [offline collector](collection.md) validates arm files. The [supervisor](collection.md#supervised-run) uses the same per-arm validation rules before launching the next arm. It records the commit, hardware, OS, Python version, model revision, build flags, page size, thermal state, peak footprint, interruptions and replay receipts alongside the CSV. Stop immediately on critical pressure, thermal warning, interruption, numerical mismatch, fallback, incomplete execution or invalid telemetry. Otherwise stop at 240 requests. Do not extend based on speed.
 
 ## Decision
 

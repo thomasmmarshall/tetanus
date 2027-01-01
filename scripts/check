@@ -20,6 +20,7 @@ scripts/test-launcher
 scripts/test-report
 scripts/test-pre-commit
 python3 -B experiments/engine/e00/test_collect.py
+python3 -B experiments/engine/e00/test_supervise.py
 python3 -B experiments/engine/e00/test_calibrate.py
 python3 -B experiments/engine/e05/test_float_calibration.py
 python3 -B experiments/002/recall/test_fixtures.py
