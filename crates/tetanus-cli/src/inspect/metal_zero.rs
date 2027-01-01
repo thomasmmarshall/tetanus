@@ -1,4 +1,4 @@
-//! Position-zero Metal binding for the pinned Qwen3 correctness experiment.
+//! Block-zero Metal binding for the pinned Qwen3 correctness experiment.
 //! The caller owns manifest verification and admission to the physical job.
 
 use std::{collections::BTreeMap, io, ops::Range};
@@ -16,6 +16,12 @@ mod cache;
 #[path = "../../tests/support/synthetic_block.rs"]
 mod schedule;
 
+use schedule as block;
+#[allow(dead_code)] // Synthetic fixture and live adapter share the checked scheduler.
+#[path = "../../tests/support/block_sequence.rs"]
+mod chunks;
+use chunks::{SequencePlan, metal::SequencePipelines};
+mod streamed;
 use schedule::metal::{BlockPipelines, NamedBinding};
 use schedule::{D, EPSILON, FF, H, KV, POSITION_ZERO_TAPS, STEPS, Step::*};
 
@@ -60,12 +66,12 @@ fn upload(
     Ok(buffer)
 }
 
-fn scratch_spans() -> BTreeMap<&'static str, Range<usize>> {
+fn scratch_spans(tokens: usize) -> BTreeMap<&'static str, Range<usize>> {
     let mut spans = BTreeMap::new();
     let mut end = 0_usize;
     let mut add = |name, extent| {
         let offset = end.next_multiple_of(4);
-        end = offset + extent;
+        end = offset + tokens * extent;
         spans.insert(name, offset..end);
     };
     add("input", H * 4);
@@ -75,6 +81,9 @@ fn scratch_spans() -> BTreeMap<&'static str, Range<usize>> {
             Project(_, _, output, rows, _) => add(output, rows * 4),
             Rope => {
                 add("q_rope", H * 4);
+                if tokens > 1 {
+                    add("k_rope", KV * 4);
+                }
                 add("k_cache_f16", KV * 2);
                 add("v_cache_f16", KV * 2);
             }
@@ -100,7 +109,12 @@ const ROLE_NAMES: [&str; 11] = [
     "wd",
 ];
 
-fn check_geometry(descriptor: &Descriptor) -> io::Result<()> {
+fn check_geometry(descriptor: &Descriptor, sequence: bool) -> io::Result<()> {
+    if sequence
+        && (descriptor.rope_base != 1_000_000.0 || descriptor.context < chunks::TOKENS.len() as u64)
+    {
+        return Err(invalid("incompatible sequence RoPE base or context"));
+    }
     if descriptor.hidden != H as u64
         || descriptor.intermediate != FF as u64
         || descriptor.query_heads != (H / D) as u64
@@ -111,7 +125,7 @@ fn check_geometry(descriptor: &Descriptor) -> io::Result<()> {
         || descriptor.rms_epsilon != EPSILON
     {
         return Err(invalid(
-            "model geometry differs from the position-zero block schedule",
+            "model geometry differs from the block-zero schedule",
         ));
     }
     Ok(())
@@ -146,18 +160,47 @@ pub(super) fn block_zero(
     file: &[u8],
     header: &Header,
 ) -> io::Result<Vec<(&'static str, Vec<f32>)>> {
+    run(file, header, None)
+}
+
+/// Fresh cache, one serial submission, one of the four registered partitions.
+#[allow(dead_code)] // Wired by the joined CPU/Metal experiment.
+pub(super) fn sequence(
+    file: &[u8],
+    header: &Header,
+    chunks: &[usize],
+) -> io::Result<Vec<(&'static str, Vec<f32>)>> {
+    run(file, header, Some(streamed::plans(chunks)?))
+}
+
+fn run(
+    file: &[u8],
+    header: &Header,
+    plans: Option<Vec<SequencePlan>>,
+) -> io::Result<Vec<(&'static str, Vec<f32>)>> {
     let descriptor = Descriptor::from_header(header)?;
-    check_geometry(&descriptor)?;
+    check_geometry(&descriptor, plans.is_some())?;
+    let ids: &[u32] = if plans.is_some() {
+        &chunks::TOKENS
+    } else {
+        &[0]
+    };
     let tensor = |index| PackedView::from_tensor(file, &header.tensors[index]);
     let embedding = tensor(descriptor.embedding)?;
-    let embedding_row = embedding
-        .row(0)
-        .ok_or_else(|| invalid("missing token-zero embedding row"))?;
-    // The copy contains just row 0, so use a one-row table with no file offset.
+    // Gather only requested packed rows in token order, including repeats.
+    let mut table = Vec::new();
+    for &id in ids {
+        table.extend_from_slice(
+            embedding
+                .row(id)
+                .ok_or_else(|| invalid("missing embedding row"))?,
+        );
+    }
+    let local_ids: Vec<_> = (0..ids.len() as u32).collect();
     let embedding_shape = packed(PackedView::new(
-        embedding_row,
+        &table,
         0,
-        1,
+        local_ids.len() as u32,
         embedding.k(),
         embedding.row_payload_bytes(),
         embedding.encoding(),
@@ -188,15 +231,25 @@ pub(super) fn block_zero(
 
     let device =
         MTLCreateSystemDefaultDevice().ok_or_else(|| io::Error::other("no Metal device"))?;
-    let pipelines = BlockPipelines::new(&device).map_err(io::Error::other)?;
+    enum Dispatch {
+        Single(BlockPipelines),
+        Sequence(SequencePipelines, Vec<SequencePlan>),
+    }
+    let dispatch = match plans {
+        None => Dispatch::Single(BlockPipelines::new(&device).map_err(io::Error::other)?),
+        Some(plans) => Dispatch::Sequence(
+            SequencePipelines::new_with_key_tap(&device).map_err(io::Error::other)?,
+            plans,
+        ),
+    };
     let embeddings = PackedEmbeddings::new(&device).map_err(io::Error::other)?;
-    let embedding_buffer = upload(&device, embedding_row)?;
+    let embedding_buffer = upload(&device, &table)?;
     let weights = weights
         .into_iter()
         .map(|(name, bytes, shape)| Ok((name, upload(&device, bytes)?, bytes.len(), shape)))
         .collect::<io::Result<Vec<_>>>()?;
 
-    let spans = scratch_spans();
+    let spans = scratch_spans(ids.len());
     let scratch = vec![
         0xff;
         spans
@@ -206,27 +259,33 @@ pub(super) fn block_zero(
             .unwrap_or_default()
     ];
     let arena = upload(&device, &scratch)?;
-    let bindings: Vec<_> = spans
-        .iter()
-        .map(|(&name, span)| NamedBinding {
-            name,
-            buffer: &arena,
-            offset: span.start,
-            extent: span.len(),
-            packed: None,
-        })
-        .chain(
-            weights
-                .iter()
-                .map(|(name, buffer, extent, packed)| NamedBinding {
+    let bindings = |plan: Option<SequencePlan>| -> Vec<_> {
+        spans
+            .iter()
+            .map(|(&name, span)| {
+                let span =
+                    plan.map_or_else(|| span.clone(), |plan| streamed::binding(name, span, plan));
+                NamedBinding {
                     name,
-                    buffer,
-                    offset: 0,
-                    extent: *extent,
-                    packed: *packed,
-                }),
-        )
-        .collect();
+                    buffer: &arena,
+                    offset: span.start,
+                    extent: span.len(),
+                    packed: None,
+                }
+            })
+            .chain(
+                weights
+                    .iter()
+                    .map(|(name, buffer, extent, packed)| NamedBinding {
+                        name,
+                        buffer,
+                        offset: 0,
+                        extent: *extent,
+                        packed: *packed,
+                    }),
+            )
+            .collect()
+    };
 
     let queue = device
         .newCommandQueue()
@@ -239,7 +298,8 @@ pub(super) fn block_zero(
         .ok_or_else(|| io::Error::other("no Metal encoder"))?;
     // SAFETY: All buffers are owned, initialized, tracked and disjoint except
     // the explicitly named non-overlapping spans in arena. This serial encoder
-    // writes the embedding before the block reads it. All buffers are retained
+    // writes embeddings before the block reads them. Contiguous plans append
+    // to each cache after all earlier chunks. All buffers are retained
     // and CPU access to the arena starts only after successful completion.
     let encoded = unsafe {
         embeddings
@@ -250,17 +310,22 @@ pub(super) fn block_zero(
                     buffer: &embedding_buffer,
                     offset: 0,
                 },
-                &[0],
+                &local_ids,
                 BufferBinding {
                     buffer: &arena,
                     offset: spans["input"].start,
                 },
             )
             .map_err(io::Error::other)
-            .and_then(|()| {
-                pipelines
-                    .encode_named(&encoder, &bindings)
-                    .map_err(io::Error::other)
+            .and_then(|()| match &dispatch {
+                Dispatch::Single(pipelines) => pipelines
+                    .encode_named(&encoder, &bindings(None))
+                    .map_err(io::Error::other),
+                Dispatch::Sequence(pipelines, plans) => plans.iter().try_for_each(|&plan| {
+                    pipelines
+                        .encode_named(&encoder, plan, &bindings(Some(plan)))
+                        .map_err(io::Error::other)
+                }),
             })
     };
     encoder.endEncoding();
@@ -269,7 +334,7 @@ pub(super) fn block_zero(
     command.waitUntilCompleted();
     if command.status() != MTLCommandBufferStatus::Completed {
         return Err(io::Error::other(format!(
-            "position-zero Metal command failed: {:?}",
+            "block-zero Metal command failed: {:?}",
             command.error()
         )));
     }
@@ -278,12 +343,15 @@ pub(super) fn block_zero(
     let completed = unsafe {
         std::slice::from_raw_parts(arena.contents().as_ptr().cast::<u8>(), scratch.len())
     };
-    collect_taps(completed, &spans)
+    match dispatch {
+        Dispatch::Single(_) => collect_taps(completed, &spans),
+        Dispatch::Sequence(..) => streamed::collect(completed, &spans),
+    }
 }
 
 #[test]
 fn readback_keeps_independent_v_and_checks_cache_bits() {
-    let spans = scratch_spans();
+    let spans = scratch_spans(1);
     let mut bytes = vec![0; spans.values().map(|span| span.end).max().unwrap()];
     let v = spans["v"].start;
     let cached = spans["v_cache_f16"].start;
