@@ -110,3 +110,7 @@ Independent review found that an unterminated code fence could style subsequent 
 Planning only. Start with Qwen3 1.7B and distinguish runtime gains, physical weight compaction and task outcomes. The register identifies parallel work, shared fixtures and exclusive physical measurements. Keep llama.cpp as the per-model control. No new engine results or adoption decisions.
 
 **[Ternary reasoning core](../experiments/engine/ternary.md).** T01–T04 test whether the retained MLP can be trained for packed ternary execution. Screen the hardware first, then compare matched students, mixed precision and whole decisions per joule. [Ternary references](prior-art.md#ternary-core-on-apple-silicon--2027-01-01)
+
+### E08 · Scratch memory across GPU completion boundaries
+
+The [synthetic protocol](../experiments/engine/e08/protocol.md) compares dedicated offsets with reuse after the last scheduled and pending GPU accesses. The planner charges conversion copies and KV capacity before allocating scratch. Six host correctness tests passed. Planning time and physical memory use remain unmeasured.

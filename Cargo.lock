@@ -73,6 +73,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "tetanus-arena"
+version = "0.1.0"
+
+[[package]]
 name = "tetanus-cli"
 version = "0.1.0"
 dependencies = [
