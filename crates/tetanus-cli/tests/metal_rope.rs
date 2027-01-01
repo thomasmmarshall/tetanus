@@ -3,6 +3,8 @@ use tetanus_cli::metal_rope::{HEAD_DIM, KV_HEADS, MAX_POSITIONS, QUERY_HEADS, Ro
 const Q_ROW: usize = QUERY_HEADS * HEAD_DIM;
 const KV_ROW: usize = KV_HEADS * HEAD_DIM;
 const CAPACITY: usize = 5;
+const FULL_TAP: (usize, usize) = (3, 0);
+const SUFFIX_TAP: (usize, usize) = (2, 1);
 const HALF_SENTINEL: u16 = 0xffff;
 
 #[test]
@@ -197,6 +199,18 @@ fn rotated_key_trace_checks_rounding_without_requiring_a_zero_sign() {
     assert!(!key_cache_matches_trace(&[f32::NAN], &[0x3c00]));
 }
 
+#[test]
+fn traced_overlap_probe_requires_a_full_sized_binding() {
+    // Validation checks lengths before overlaps. The compact Q output can
+    // hold the full F32 K tap even when the F16 cache allocation cannot.
+    let full = RopePlan::new(FULL_TAP.0, FULL_TAP.1, CAPACITY).unwrap();
+    assert!(full.cache_bytes() < full.kv_input_bytes());
+    for (tokens, start) in [FULL_TAP, SUFFIX_TAP] {
+        let plan = RopePlan::new(tokens, start, CAPACITY).unwrap();
+        assert!(plan.query_bytes() >= plan.kv_input_bytes());
+    }
+}
+
 #[cfg(target_os = "macos")]
 #[path = "support/metal_error.rs"]
 mod metal_error;
@@ -325,7 +339,10 @@ mod physical {
                             binding(&k_norm),
                             "Qwen3 RoPE output overlaps another binding",
                         ),
-                        (binding(key), "Qwen3 RoPE output overlaps another binding"),
+                        (
+                            binding(&q_rope),
+                            "Qwen3 RoPE output overlaps another binding",
+                        ),
                         (
                             BufferBinding {
                                 buffer: output,
@@ -507,7 +524,7 @@ mod physical {
         let gpu = Gpu::new();
         let traced = MetalRopeKeyTap::new(&gpu.device).unwrap();
         let whole = fixture(&[0, 42, 42]);
-        let full = RopePlan::new(3, 0, CAPACITY).unwrap();
+        let full = RopePlan::new(FULL_TAP.0, FULL_TAP.1, CAPACITY).unwrap();
         let key = gpu.buffer(full.cache_bytes());
         let value = gpu.buffer(full.cache_bytes());
         let expected_q = gpu.invoke(full, &whole, &key, &value);
@@ -552,7 +569,7 @@ mod physical {
         );
 
         let suffix = fixture(&[42, 42]);
-        let suffix_plan = RopePlan::new(2, 1, CAPACITY).unwrap();
+        let suffix_plan = RopePlan::new(SUFFIX_TAP.0, SUFFIX_TAP.1, CAPACITY).unwrap();
         let tap_suffix = gpu.buffer(suffix_plan.kv_input_bytes() + size_of::<f32>());
         let q_suffix = gpu.invoke_inner(
             suffix_plan,
