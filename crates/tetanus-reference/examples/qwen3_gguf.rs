@@ -1,11 +1,19 @@
 use std::io::{self, BufWriter, Write};
 use std::path::Path;
 
-use tetanus_reference::gguf::{Trace, qwen3_1_7b};
+use tetanus_reference::gguf::{Trace, qwen3_1_7b, qwen3_1_7b_cached};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
-    let [model, tokens_flag, tokens, layers_flag, layers] = args.as_slice() else {
+    let [
+        model,
+        tokens_flag,
+        tokens,
+        layers_flag,
+        layers,
+        options @ ..,
+    ] = args.as_slice()
+    else {
         return Err(usage().into());
     };
     if tokens_flag != "--tokens" || layers_flag != "--layers" {
@@ -13,8 +21,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let tokens = parse_ids(tokens)?;
     let layers = parse_ids(layers)?;
-    let trace = qwen3_1_7b(Path::new(model), &tokens, &layers)
-        .map_err(|error| format!("{}: {error}", Path::new(model).display()))?;
+    let trace = match options {
+        [] => qwen3_1_7b(Path::new(model), &tokens, &layers),
+        [flag, chunks] if flag == "--chunks" => {
+            qwen3_1_7b_cached(Path::new(model), &tokens, &layers, &parse_ids(chunks)?)
+        }
+        _ => return Err(usage().into()),
+    }
+    .map_err(|error| format!("{}: {error}", Path::new(model).display()))?;
     let mut output = BufWriter::new(io::stdout().lock());
     write_trace(&mut output, &trace)?;
     output.flush()?;
@@ -22,7 +36,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 fn usage() -> &'static str {
-    "usage: qwen3_gguf MODEL --tokens ID[,ID...] --layers INDEX[,INDEX...]"
+    "usage: qwen3_gguf MODEL --tokens ID[,ID...] --layers INDEX[,INDEX...] [--chunks LENGTH[,LENGTH...]]"
 }
 
 fn parse_ids(values: &std::ffi::OsStr) -> Result<Vec<usize>, Box<dyn std::error::Error>> {

@@ -68,3 +68,19 @@ Freeze synthetic test bounds before running the fixtures. Use `(1e-8, 1e-8)`
 for F64 and `(1e-5, 1e-5)` for F32 in these controls. Keep the historical GGUF
 F64 absolute-only gate. Future F32 or mixed-precision GGUF candidates require
 their own calibration runs before evaluating development rows.
+
+### E04 cached GGUF replay
+
+A layerwise cached pass should produce identical token IDs, activation rows, and
+logits to the existing full pass. Use the invented two-layer F32 GGUF with
+nonzero attention output. Replay `[0, 3, 0, 5]` as one chunk, single-token steps,
+and uneven chunks `[1, 2, 1]`. A repeated ID must have distinct attention after
+its history changes. Replay `[5, 0, 3]` in a fresh invocation with chunks
+`[2, 1]` and verify exact agreement with its full pass. Invalid partitions must
+fail before the model is opened. Stop on any mismatch. No downloaded weights,
+random seed, timing, or sealed inputs are involved.
+
+The example's optional `--chunks` argument selects the cached trace path.
+The schedule is layerwise, with a fresh cache per layer and invocation. It
+tests history and absolute position across chunk boundaries while retaining
+one decoded layer at a time. The independent PyTorch oracle remains unchanged.

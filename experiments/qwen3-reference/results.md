@@ -65,3 +65,15 @@ The complete synthetic inputs and expected stages are in
 [test_gguf_oracle.py](test_gguf_oracle.py). Reproduce with
 `python3 -B experiments/qwen3-reference/test_gguf_oracle.py`.
 The model GGUF, cache replay, and physical hardware were outside this run.
+
+### E04 cached GGUF replay
+
+On the invented two-layer fixture, stepped, uneven-chunk and single-chunk
+execution matched all full-pass activation and logit coordinates exactly.
+A fresh replay on a different sequence also matched its full pass. The
+repeated token produced different attention after its history changed, and
+all malformed partitions were rejected before attempting to open a checkpoint.
+
+Reproduce with `cargo test --locked -p tetanus-reference --all-targets`.
+This is a synthetic correctness result. The pinned Q4_K_M checkpoint and the
+independent PyTorch oracle were outside this run.
