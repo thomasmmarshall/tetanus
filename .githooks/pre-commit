@@ -12,7 +12,8 @@ set -- .github/workflows/codex-reviews.yml .githooks/pre-commit .githooks/pre-pu
     experiments/phase2b/example.sh experiments/phase2b/mask_plan.rs experiments/phase2b/protocol.md \
     experiments/qwen3-reference/gguf_oracle.py experiments/qwen3-reference/logits.csv \
     experiments/qwen3-reference/runtime/control.py experiments/qwen3-reference/runtime/test_control.py \
-    experiments/qwen3-reference/test_gguf_oracle.py
+    experiments/qwen3-reference/run_gguf.py experiments/qwen3-reference/test_gguf_oracle.py \
+    experiments/qwen3-reference/test_run_gguf.py
 for input do
     if ! git ls-files --error-unmatch -- "$input" > /dev/null 2>&1; then
         printf 'Required check input is missing from the index: %s\n' "$input" >&2

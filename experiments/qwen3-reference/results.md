@@ -40,7 +40,7 @@ The scalar Rust reference and independent GGML/PyTorch CPU graph both completed 
 | Calibration `[0, 42, 42]` | `7.28e-12` | `2.62e-13` | `8.53e-14` | `1.43e-14` | `1e-8` | `1e-8` |
 | Held-out development `[151935, 271, 0, 271]` | `2.36e-11` | `3.32e-13` | `1.16e-13` | `2.30e-14` | `1.46e-10` | `1e-10` |
 
-Both largest activation differences were in block 13's outgoing residual. Both largest matrix RMS errors were in block 27's outgoing residual. The held-out limits were frozen after calibration, before either program processed the second input. The smallest Rust top-two logit margin was 0.1732 on the held-out final position.
+Both largest activation differences were in block 13's outgoing residual. Both largest matrix RMS errors were in block 27's outgoing residual. The held-out limits were frozen after calibration, before either program processed the second input. The smallest Rust top-two logit margin was 0.1732 on the held-out final position. Independent review added a check for exact registered coverage in each trace. Applying it to both saved fixture pairs reproduced the original metrics and decisions.
 
 Both programs verified the same 1,282,439,264-byte `Qwen3-1.7B-Q4_K_M.gguf` from `ggml-org/Qwen3-1.7B-GGUF` at revision `daeb8e2d528a760970442092f6bf1e55c3b659eb` with SHA-256 `d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5`. The physical Mac was an Apple M2 (Mac14,2, arm64) with 8 GiB RAM on macOS 27.3.1 (26C91). Source revision `b2c521c2e9e70134089613294bf4c3fa05354044` used Rust 1.101.0 with the locked default Cargo release profile. The oracle used Apple system Python 3.9.6, PyTorch 2.0.1 with one CPU thread and Homebrew `libggml-base` 1.4.0. Fixed token IDs required no seed.
 
