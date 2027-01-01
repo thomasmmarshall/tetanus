@@ -1,4 +1,5 @@
 mod gguf;
+mod layout;
 
 use std::collections::BTreeMap;
 use std::fs::File;
@@ -8,6 +9,21 @@ use crate::inference::find_model;
 use gguf::{Header, Tensor};
 
 pub(super) fn run(id: &str) -> Result<(), String> {
+    let (file_bytes, header) = open_header(id)?;
+    write_report(io::stdout().lock(), id, file_bytes, &header)
+        .map_err(|error| format!("writing model inspection: {error}"))
+}
+
+pub(super) fn layout(id: &str, width: Option<&str>) -> Result<(), String> {
+    let width = width
+        .map(|value| value.parse::<std::num::NonZeroU64>())
+        .transpose()
+        .map_err(|_| "retained width must be a positive integer")?;
+    let (_, header) = open_header(id)?;
+    layout::report(io::stdout().lock(), id, &header, width)
+}
+
+fn open_header(id: &str) -> Result<(u64, Header), String> {
     let model = find_model(id)?;
     let context =
         |error: &dyn std::fmt::Display| format!("{id} ({}): {error}", model.path.display());
@@ -19,8 +35,7 @@ pub(super) fn run(id: &str) -> Result<(), String> {
         .check_metadata(metadata)
         .map_err(|error| context(&error))?;
     let header = gguf::read(file, file_bytes).map_err(|error| context(&error))?;
-    write_report(io::stdout().lock(), id, file_bytes, &header)
-        .map_err(|error| format!("writing model inspection: {error}"))
+    Ok((file_bytes, header))
 }
 
 #[derive(Default)]
