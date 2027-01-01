@@ -3,7 +3,9 @@ use std::io;
 use tetanus_gguf::Header;
 use tetanus_gguf::{PackedView, packed_views};
 
-use super::first_token::{add_residual, attend, encode_cache_value, normalize_qk, rms_norm};
+use super::first_token::{
+    add_residual, attend, decode_value, encode_cache_value, normalize_qk, rms_norm,
+};
 use super::qwen3::Descriptor;
 
 enum Tap<'a> {
@@ -41,55 +43,119 @@ fn project(view: &PackedView<'_>, input: &[f32], scratch: &mut Vec<f32>) -> io::
         .collect()
 }
 
+type BlockTaps = Vec<(&'static str, Vec<f32>)>;
+
+fn cache(values: &[f32]) -> io::Result<Vec<u16>> {
+    values
+        .iter()
+        .copied()
+        .map(encode_cache_value)
+        .collect::<Result<_, _>>()
+        .map_err(invalid)
+}
+
+fn widen(values: &[u16]) -> io::Result<Vec<f32>> {
+    values
+        .iter()
+        .copied()
+        .map(decode_value)
+        .collect::<Result<_, _>>()
+        .map_err(invalid)
+}
+
+fn layer(
+    views: &[PackedView<'_>],
+    descriptor: &Descriptor,
+    index: usize,
+    state: &[f32],
+    scratch: &mut Vec<f32>,
+    taps: Option<&mut BlockTaps>,
+) -> io::Result<Vec<f32>> {
+    // Descriptor roles follow the shared E02 execution order.
+    let [
+        attn_norm,
+        q,
+        k,
+        v,
+        q_norm,
+        k_norm,
+        attn_out,
+        ffn_norm,
+        gate,
+        up,
+        down,
+    ] = descriptor.layers[index].map(|index| &views[index]);
+    let epsilon = descriptor.rms_epsilon;
+    let input = rms_norm(state, &row(attn_norm, 0)?, epsilon).map_err(invalid)?;
+    let query = project(q, &input, scratch)?;
+    let key = project(k, &input, scratch)?;
+    // Q/K are checked even though one visible value makes their scores immaterial.
+    let (query, key) =
+        normalize_qk(&query, &key, &row(q_norm, 0)?, &row(k_norm, 0)?, epsilon).map_err(invalid)?;
+    let values = project(v, &input, scratch)?;
+    let stored_values = cache(&values)?;
+    let attention = attend(
+        &stored_values,
+        descriptor.query_heads as usize,
+        descriptor.kv_heads as usize,
+        descriptor.head_dim as usize,
+    )
+    .map_err(invalid)?;
+    let state = add_residual(state, &project(attn_out, &attention, scratch)?).map_err(invalid)?;
+
+    let input = rms_norm(&state, &row(ffn_norm, 0)?, epsilon).map_err(invalid)?;
+    let mut product = project(gate, &input, scratch)?;
+    for (g, u) in product.iter_mut().zip(project(up, &input, scratch)?) {
+        *g = tetanus_engine::swiglu_product(*g, u);
+    }
+    let state = add_residual(&state, &project(down, &product, scratch)?).map_err(invalid)?;
+    if let Some(taps) = taps {
+        let stored_key = cache(&key)?;
+        // At absolute position zero, RoPE is the identity for both Q and K.
+        taps.extend([
+            ("q_norm", query.clone()),
+            ("k_norm", key.clone()),
+            ("q_rope", query),
+            ("k_rope", key),
+            ("v", values),
+            ("k_cache", widen(&stored_key)?),
+            ("v_cache", widen(&stored_values)?),
+            ("attention", attention),
+            ("residual", state.clone()),
+        ]);
+    }
+    Ok(state)
+}
+
+/// Token zero at position zero, with one freshly stored K/V row.
+pub(super) fn block_zero(file: &[u8], header: &Header) -> io::Result<BlockTaps> {
+    let descriptor = Descriptor::from_header(header)?;
+    let views = packed_views(file, header)?;
+    let state = row(&views[descriptor.embedding], 0)?;
+    if descriptor.layers.is_empty() {
+        return Err(invalid("Qwen3 has no block zero"));
+    }
+    let mut taps = Vec::new();
+    layer(
+        &views,
+        &descriptor,
+        0,
+        &state,
+        &mut Vec::new(),
+        Some(&mut taps),
+    )?;
+    Ok(taps)
+}
+
 fn run(file: &[u8], header: &Header, mut observe: impl FnMut(Tap<'_>)) -> io::Result<Vec<f32>> {
     let descriptor = Descriptor::from_header(header)?;
     let views = packed_views(file, header)?;
     let mut state = row(&views[descriptor.embedding], 0)?;
     let mut scratch = Vec::new();
     let epsilon = descriptor.rms_epsilon;
-
-    for (layer, indices) in descriptor.layers.iter().enumerate() {
-        // Descriptor roles follow the shared E02 execution order.
-        let [
-            attn_norm,
-            q,
-            k,
-            v,
-            q_norm,
-            k_norm,
-            attn_out,
-            ffn_norm,
-            gate,
-            up,
-            down,
-        ] = indices.map(|index| &views[index]);
-        let input = rms_norm(&state, &row(attn_norm, 0)?, epsilon).map_err(invalid)?;
-        let query = project(q, &input, &mut scratch)?;
-        let key = project(k, &input, &mut scratch)?;
-        // Q/K are checked even though one visible value makes their scores immaterial.
-        normalize_qk(&query, &key, &row(q_norm, 0)?, &row(k_norm, 0)?, epsilon).map_err(invalid)?;
-        let values = project(v, &input, &mut scratch)?
-            .into_iter()
-            .map(encode_cache_value)
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(invalid)?;
-        let attention = attend(
-            &values,
-            descriptor.query_heads as usize,
-            descriptor.kv_heads as usize,
-            descriptor.head_dim as usize,
-        )
-        .map_err(invalid)?;
-        state =
-            add_residual(&state, &project(attn_out, &attention, &mut scratch)?).map_err(invalid)?;
-
-        let input = rms_norm(&state, &row(ffn_norm, 0)?, epsilon).map_err(invalid)?;
-        let mut product = project(gate, &input, &mut scratch)?;
-        for (g, u) in product.iter_mut().zip(project(up, &input, &mut scratch)?) {
-            *g = tetanus_engine::swiglu_product(*g, u);
-        }
-        state = add_residual(&state, &project(down, &product, &mut scratch)?).map_err(invalid)?;
-        observe(Tap::Residual(layer, &state));
+    for index in 0..descriptor.layers.len() {
+        state = layer(&views, &descriptor, index, &state, &mut scratch, None)?;
+        observe(Tap::Residual(index, &state));
     }
     let normalized =
         rms_norm(&state, &row(&views[descriptor.output_norm], 0)?, epsilon).map_err(invalid)?;

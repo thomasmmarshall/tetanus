@@ -147,6 +147,8 @@ The host implementation exercises the ordered FP32 and compensated FP64 checks i
 
 The [first feed-forward slice](../experiments/engine/forward/protocol.md) streams valid post-SwiGLU products and projected rows to a callback. Synthetic checks compare intact, masked and physically compact weights against the independent F64 reference. Token inference and time per validated case remain open.
 
+The [synthetic activation readback oracle](../experiments/engine/forward/activation-readback.md) matched all 522 planted FP64 channel means exactly from materialized FP32 traces with explicit prompt ends and row validity.
+
 ## 2027-01-01 · Synthetic Qwen3 block composition
 
 The [offline one-token fixture](../experiments/engine/synthetic-block.md) combines a serial Metal encoding helper with independent CPU values for nine taps. Host controls cover Q4_K coordinates, named Q4_K and Q6_K bindings, grouping, cache rounding and tap diagnostics. No composed GPU run is reported.
@@ -334,6 +336,10 @@ fixtures exercise aggregation before checkpoint execution.
 
 [Launch controls](../experiments/002/execution.md) separate a no-decode token preflight from the 324-cell development run. Synthetic checks cover blocked order, approval drift, worker failure and swap accounting. The [physical preflight](../experiments/002/execution.md#2027-01-01-physical-preflight--stopped-at-post-load-pressure-guard) stopped after the first checkpoint loaded when host pressure rose from 1 to 2. Swap-out delta was zero. All 324 cells were unexecuted.
 
+## 2027-01-01 · Study 002 allocation diagnostic
+
+[Instruct allocation barriers](../experiments/002/allocation.md) separate verification, native load and empty-context lifetime. Synthetic tests check the order, acknowledgements and abort path. No token plans, generation or approvals.
+
 ## 2027-01-01 · Study 002 integrated rehearsal
 
 [Development assembly](../experiments/002/integration.md) joins 24 logic and 84 word prompts with independent keys. A scripted two-arm rehearsal preserved the registered pair denominators and caught an inverted control. No checkpoint generation.
@@ -358,7 +364,7 @@ The [preflight protocol](../experiments/002/preflight/protocol.md) checks both f
 
 ## 2027-01-01 · Study 002 output reservation
 
-[Single-output amendment](../experiments/002/output-reserve.md) limits reserved output rows to the one full-vocabulary row requested per batch. A C fixture checks all 512 possible chunk widths. Physical memory impact remains unknown.
+[Single-output amendment](../experiments/002/output-reserve.md) limits reserved output rows to the one full-vocabulary row requested per batch. A C fixture checks all 512 possible chunk widths. The physical Instruct compute reservation fell from 324.76 to 172.01 MiB. The preflight stopped at pressure level 2 and +1,532 swap-out pages before any of the 324 cells.
 
 ## 2027-01-01 · Study 002 matched Qwen3 harness
 

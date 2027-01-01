@@ -237,3 +237,99 @@ fn first_token_rejects_truncated_rows_and_nonfinite_query_weights() {
         "non-finite first-token projection"
     );
 }
+
+#[test]
+fn block_zero_reports_independent_value_and_position_zero_taps() {
+    let (mut file, header) = fixture();
+    let mut residual = Vec::new();
+    run(&file, &header, |tap| {
+        if let Tap::Residual(0, state) = tap {
+            residual = state.to_vec();
+        }
+    })
+    .unwrap();
+
+    // An invalid coefficient in layer 1 must not be evaluated by the slice.
+    let later_query = header
+        .tensors
+        .iter()
+        .find(|tensor| tensor.name == "blk.1.attn_q.weight")
+        .unwrap()
+        .offset as usize;
+    file[later_query..later_query + 4].copy_from_slice(&f32::NAN.to_le_bytes());
+    assert!(run(&file, &header, |_| {}).is_err());
+    let taps = block_zero(&file, &header).unwrap();
+    let [
+        ("q_norm", query),
+        ("k_norm", key),
+        ("q_rope", query_rope),
+        ("k_rope", key_rope),
+        ("v", value),
+        ("k_cache", key_cache),
+        ("v_cache", value_cache),
+        ("attention", attention),
+        ("residual", block_residual),
+    ] = taps.as_slice()
+    else {
+        panic!("unexpected block-zero tap contract");
+    };
+
+    // Compute the F64 projection independently from the synthetic coefficients.
+    let embeddings = embedding();
+    let x = &embeddings[..HIDDEN];
+    let rms = (x.iter().map(|item| item * item).sum::<f64>() / HIDDEN as f64 + EPSILON).sqrt();
+    let block = weights(0);
+    let projection = |matrix: &[f64]| {
+        matrix
+            .as_chunks::<HIDDEN>()
+            .0
+            .iter()
+            .map(|row| row.iter().zip(x).map(|(w, x)| w * x / rms).sum::<f64>())
+            .collect::<Vec<_>>()
+    };
+    let normalized = |matrix: &[f64], gain: &[f64]| {
+        projection(matrix)
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .flat_map(|head| {
+                let rms = ((head[0] * head[0] + head[1] * head[1]) / 2. + EPSILON).sqrt();
+                [head[0] * gain[0] / rms, head[1] * gain[1] / rms]
+            })
+            .collect::<Vec<_>>()
+    };
+    close(
+        query,
+        &normalized(&block.query, &block.query_norm),
+        "q_norm",
+    );
+    close(key, &normalized(&block.key, &block.key_norm), "k_norm");
+    close(value, &projection(&block.value), "v");
+    assert_eq!(query_rope, query);
+    assert_eq!(key_rope, key);
+
+    let rounded = |values: &[f32]| {
+        values
+            .iter()
+            .map(|&x| decode_value(encode_cache_value(x).unwrap()).unwrap())
+            .collect::<Vec<_>>()
+    };
+    assert_ne!(value, value_cache);
+    assert_eq!(key_cache, &rounded(key_rope));
+    assert_eq!(value_cache, &rounded(value));
+    assert_ne!(value_cache[..2], value_cache[2..]);
+    assert_eq!(
+        attention,
+        &[
+            value_cache[0],
+            value_cache[1],
+            value_cache[0],
+            value_cache[1],
+            value_cache[2],
+            value_cache[3],
+            value_cache[2],
+            value_cache[3],
+        ]
+    );
+    assert_eq!(block_residual, &residual);
+}

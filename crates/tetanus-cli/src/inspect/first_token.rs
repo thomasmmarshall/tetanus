@@ -95,7 +95,7 @@ pub(super) fn encode_cache_value(value: f32) -> OpResult<u16> {
     Ok(sign | magnitude as u16)
 }
 
-fn decode_value(bits: u16) -> OpResult<f32> {
+pub(super) fn decode_value(bits: u16) -> OpResult<f32> {
     let exponent = i32::from((bits >> 10) & 31);
     let fraction = f32::from(bits & 1023);
     let value = match exponent {
