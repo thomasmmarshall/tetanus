@@ -9,6 +9,9 @@ DATA = ROOT / 'm2'
 rows = []
 for line in (ROOT.parent / 'baseline-models.lock').read_text().splitlines():
     name, _, _, _, size, _ = line.split()
+    # This figure is the original three-model series. Later cohorts have separate reports.
+    if name not in {'qwen3-4b', 'qwen3-1.7b', 'qwen3.5-0.8b'}:
+        continue
     samples = json.loads((DATA / f'{name}.json').read_text())
     if len(samples) != 2:
         raise ValueError(f'{name} requires prompt and generation runs')

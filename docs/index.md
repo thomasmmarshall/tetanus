@@ -51,3 +51,7 @@ The [download manifest](../experiments/baseline-models.lock) fixes three Q4_K_M 
 [Hardware measurements](../experiments/000/results.md) show 84.51 GB/s logical matrix throughput on the GPU for 256 MiB. The file-read comparison did not isolate SSD traffic. [Warm inference measurements](../experiments/baseline/results.md) show full layer offload on all three models. System swap-outs rose during 4B execution. Start with 1.7B for harness integration, then retain the 4B parent for the planned quality study with memory monitoring. Speed alone cannot select the best model.
 
 ![Warm prompt and decode throughput](../experiments/baseline/throughput.svg)
+
+## 2027-01-01 · US model extension
+
+[Protocol](../experiments/baseline/us-protocol.md) · [Pinned files](../experiments/baseline-models.lock). Test IBM Granite and Google Gemma with the original warm Metal workloads. Meta Muse Glimmer exceeds physical memory even at IQ2_XXS, so use a separate bounded CPU mapping test.

@@ -89,6 +89,39 @@ fn find_model(id: &str) -> Result<Model, String> {
 
 fn benchmark_command(model: &Model) -> Command {
     let mut command = Command::new("llama-bench");
+    if model.id == "muse-glimmer-30b" {
+        // The 10.75 GB IQ2 model exceeds 8 GB physical RAM. Never request full offload.
+        command.args([
+            "--model",
+            &model.path,
+            "--offline",
+            "--n-prompt",
+            "0",
+            "--n-gen",
+            "4",
+            "--n-depth",
+            "0",
+            "--repetitions",
+            "1",
+            "--threads",
+            "4",
+            "--device",
+            "none",
+            "--n-gpu-layers",
+            "0",
+            "--load-mode",
+            "mmap",
+            "--lazy-mode",
+            "on",
+            "--repack",
+            "0",
+            "--no-warmup",
+            "--verbose",
+            "--output",
+            "json",
+        ]);
+        return command;
+    }
     command.args([
         "--model",
         &model.path,
@@ -127,29 +160,103 @@ fn benchmark(model: Model) -> Result<(), String> {
         .check_file()
         .map_err(|error| format!("{}: {error}; provision the pinned GGUF", model.path))?;
 
-    let output = benchmark_command(&model).output().map_err(|error| {
-        if error.kind() == io::ErrorKind::NotFound {
-            "llama-bench is required on PATH".into()
-        } else {
-            format!("could not start llama-bench: {error}")
-        }
-    })?;
-    io::stderr()
-        .lock()
-        .write_all(&output.stderr)
-        .map_err(|error| format!("writing llama-bench diagnostics: {error}"))?;
-    if !output.status.success() {
-        return Err(format!("llama-bench failed with {}", output.status));
+    #[cfg(target_os = "macos")]
+    {
+        run_monitored(&model)
     }
-    io::stdout()
-        .lock()
-        .write_all(&output.stdout)
-        .map_err(|error| format!("writing llama-bench results: {error}"))
+    #[cfg(not(target_os = "macos"))]
+    {
+        let status = benchmark_command(&model)
+            .status()
+            .map_err(|e| e.to_string())?;
+        if !status.success() {
+            return Err(format!("llama-bench failed with {status}"));
+        }
+        Ok(())
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn run_monitored(model: &Model) -> Result<(), String> {
+    use crate::hardware::swap_outs;
+    use objc2_foundation::{NSProcessInfo, NSProcessInfoThermalState};
+    use std::time::{Duration, Instant};
+
+    let muse = model.id == "muse-glimmer-30b";
+    let limit = Duration::from_secs(if muse { 120 } else { 300 });
+    let initial = swap_outs()?;
+    let start = Instant::now();
+    let check = || -> Result<(), String> {
+        if start.elapsed() >= limit {
+            return Err("benchmark time limit reached".into());
+        }
+        if muse && swap_outs()?.saturating_sub(initial) >= 32768 {
+            return Err("Muse swap-out limit reached".into());
+        }
+        if NSProcessInfo::processInfo().thermalState().0 >= NSProcessInfoThermalState::Serious.0 {
+            return Err("thermal warning".into());
+        }
+        let pressure = Command::new("/usr/sbin/sysctl")
+            .args(["-n", "kern.memorystatus_vm_pressure_level"])
+            .output()
+            .map_err(|error| error.to_string())?;
+        if !pressure.status.success() {
+            return Err("cannot check macOS memory pressure".into());
+        }
+        match String::from_utf8_lossy(&pressure.stdout).trim() {
+            "1" | "2" => Ok(()),
+            "4" => Err("critical memory pressure".into()),
+            _ => Err("unknown memory pressure level".into()),
+        }
+    };
+    check()?;
+    let mut child = benchmark_command(model)
+        .spawn()
+        .map_err(|e| format!("cannot start llama-bench: {e}"))?;
+    let outcome = loop {
+        match child.try_wait() {
+            Ok(Some(status)) if status.success() => break Ok(()),
+            Ok(Some(status)) => break Err(format!("llama-bench failed with {status}")),
+            Ok(None) => (),
+            Err(e) => break Err(e.to_string()),
+        }
+        if let Err(reason) = check() {
+            break Err(reason);
+        }
+        std::thread::sleep(Duration::from_millis(500));
+    };
+    if outcome.is_err() {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+    eprintln!(
+        "elapsed_s={:.3} initial_swapouts={initial} final_swapouts={}",
+        start.elapsed().as_secs_f64(),
+        swap_outs()?
+    );
+    outcome
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn muse_uses_a_separate_out_of_core_probe() {
+        let model = find_model("muse-glimmer-30b").unwrap();
+        let command = benchmark_command(&model);
+        let args: Vec<_> = command.get_args().map(|s| s.to_str().unwrap()).collect();
+        for pair in [
+            ["--device", "none"],
+            ["--load-mode", "mmap"],
+            ["--lazy-mode", "on"],
+            ["--n-gen", "4"],
+            ["--n-gpu-layers", "0"],
+        ] {
+            assert!(args.windows(2).any(|a| a == pair));
+        }
+        assert!(args.contains(&"--no-warmup"));
+    }
 
     #[test]
     fn resolves_only_known_model_ids() {

@@ -99,7 +99,7 @@ fn shell_output(program: &str, arguments: &[&str]) -> Result<String, String> {
     String::from_utf8(output.stdout).map_err(|e| e.to_string())
 }
 
-fn swap_outs() -> Result<u64, String> {
+pub(crate) fn swap_outs() -> Result<u64, String> {
     shell_output("/usr/bin/vm_stat", &[])?
         .lines()
         .find_map(|line| line.strip_prefix("Swapouts:"))
