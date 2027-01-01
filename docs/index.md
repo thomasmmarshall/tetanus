@@ -348,7 +348,7 @@ fixtures exercise aggregation before checkpoint execution.
 
 ## 2027-01-01 · Study 002 allocation diagnostic
 
-[Instruct allocation barriers](../experiments/002/allocation.md) separate verification, native load and empty-context lifetime. Synthetic tests check the order, acknowledgements and abort path. No token plans, generation or approvals.
+[Instruct allocation barriers](../experiments/002/allocation.md) separate verification, native load and empty-context lifetime. The physical probe stopped after verified Instruct load and before context allocation. Pressure rose from 1 to 2 and swap-out delta was zero. The worker was killed and joined. No token plans, generation or approvals.
 
 ## 2027-01-01 · Study 002 integrated rehearsal
 
