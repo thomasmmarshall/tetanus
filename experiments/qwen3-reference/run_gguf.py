@@ -70,19 +70,22 @@ def observed_run(command, output, stage, stdout_path):
 
 
 def registered_trace(path, fixture):
+    return validate_registered_trace(json.loads(path.read_bytes()), fixture, path.name)
+
+
+def validate_registered_trace(trace, fixture, label):
     tokens = FIXTURES[fixture]
-    trace = json.loads(path.read_text())
     ids = trace.get("tokens") if isinstance(trace, dict) else None
     if not isinstance(ids, list) or any(type(token) is not int for token in ids) or tuple(ids) != tokens:
-        raise ValueError(f"{path.name}: expected registered {fixture} token IDs")
+        raise ValueError(f"{label}: expected registered {fixture} token IDs")
     activations = trace.get("activations")
     if not isinstance(activations, dict) or activations.keys() != ACTIVATION_WIDTHS.keys():
-        raise ValueError(f"{path.name}: expected all registered activation matrices")
+        raise ValueError(f"{label}: expected all registered activation matrices")
 
     def require_shape(name, rows, width):
         if not (isinstance(rows, list) and len(rows) == len(tokens)
                 and all(isinstance(row, list) and len(row) == width for row in rows)):
-            raise ValueError(f"{path.name}: expected {name} shape {len(tokens)} × {width}")
+            raise ValueError(f"{label}: expected {name} shape {len(tokens)} × {width}")
 
     for name, width in ACTIVATION_WIDTHS.items():
         require_shape(name, activations[name], width)
