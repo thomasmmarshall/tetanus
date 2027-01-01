@@ -25,6 +25,9 @@ int main(int argc, char **argv) {
     struct llama_context *ctx = NULL;
     struct llama_batch_ext *batch = NULL;
     struct llama_model_params mp = llama_model_default_params();
+    // Zero GPU layers alone still initializes Metal during context creation.
+    ggml_backend_dev_t no_devices[] = {NULL};
+    mp.devices = no_devices;
     mp.n_gpu_layers = 0;
     mp.load_mode = LLAMA_LOAD_MODE_MMAP;
     struct llama_model *model = llama_model_load_from_file_ptr(stdin, mp);
