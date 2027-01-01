@@ -317,6 +317,10 @@ Compare free and grammar-constrained decoding, independently add policy-neutral 
 
 [Measured diagnostics](../experiments/001/diagnostics-results.md) · 104 episodes on the M2. The grammar raised strict schema validity from 0/16 to 16/16 on matched prompts. A worked tool example raised verified invoice read-and-copy success from 0/8 to 8/8. Supplied arithmetic yielded no fully correct pair. The fresh grammar-only feasibility gate stayed at 0/20 against a threshold of 16/20. Evidence was the most frequent field failure. System swap-outs increased. Pruning remains paused.
 
+## 2027-01-01 · Study 002 checkpoint and token preflight
+
+The [preflight protocol](../experiments/002/preflight/protocol.md) checks both fixed-mode checkpoint identities, native single-user prompt boundaries, exact final choice paths and context reserves. Synthetic controls exercise rejection paths. Native preflight is pending. [Prior work](prior-art.md#fixed-mode-checkpoint-and-token-preflight--2027-01-01)
+
 ## 2027-01-01 · Study 002 matched Qwen3 harness
 
 The [offline harness protocol](../experiments/002/harness/protocol.md) pairs development prompts, answer constraints and final budgets across checkpoint-appropriate templates. The synthetic fixtures cover cap transitions, context exhaustion during forced closure, incomplete answers, artifact identity and fail-closed receipts. No model execution or model-quality results. [Prior work](prior-art.md#matched-qwen3-reasoning-budget-harness--2027-01-01)
