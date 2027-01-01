@@ -327,6 +327,10 @@ The [synthetic protocol](../experiments/engine/e16/protocol.md) fixes intermedia
 
 All five [synthetic scale controls](../experiments/engine/provenance.md#synthetic-result) passed at group sizes 64 and 128. Conflicts identified the first pair of incompatible source scales. Equal-scale and zero-code controls preserved decoded values even when the whole-block copy rejected the coordinate order.
 
+## 2027-01-01 · Instruct verification cache diagnostic
+
+[Cache control and backend sampling](../experiments/002/allocation.md) isolate the verification read and record backend initialization separately from native model open. The comparison requires a separate physical admission and cannot release generation.
+
 ## 2027-01-01 · Study 002 matched 4B development run registration
 
 The [registration](../experiments/002/registration.md) fixes the 324-cell development
