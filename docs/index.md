@@ -30,6 +30,8 @@ The [offline schedule and analysis](../experiments/engine/e00/protocol.md) check
 
 [E06 packed views](../experiments/engine/e06/packed-views.md) add checked immutable row access for F32, Q4_K and Q6_K. Synthetic checks cover padded strides, lifetime, malformed descriptors and overlapping physical ranges.
 
+[E06 scalar row decoding](../experiments/engine/e06/row-decode.md) checks F32, Q4_K and Q6_K against exactly representable synthetic values. The decoder writes one caller-owned row at a time.
+
 ## 2027-01-01 · Can we remove recall and keep judgement?
 
 **Design entry.** A reasoning core could be a subset of existing weights or a transferable behaviour that a different network learns. Only the first would support a claim of physical extraction. Neither implies that reasoning is independent of all learned knowledge.

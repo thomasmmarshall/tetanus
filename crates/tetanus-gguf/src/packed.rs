@@ -1,5 +1,7 @@
 //! Borrow encoded tensor rows without decoding or rearranging them.
 
+mod decode;
+
 use std::io;
 
 use super::{Header, Tensor, invalid, type_layout};
