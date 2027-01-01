@@ -6,6 +6,10 @@
 
 The [synthetic byte ledger](../experiments/engine/forward/activation-bytes.md) counts captures, tile storage, metadata, reduction state and session scratch. At width 257 and seven valid rows, the F64 summary reduces value payload from 7,196 to 2,056 bytes against valid-only capture. At the block-zero width of 6,144 it doubles one-row payload and lowers three-row payload while increasing peak logical tap storage in both cases. No hardware traffic or timing was measured.
 
+## 2027-01-01 · E10 host weight bindings
+
+The [pinned weight adapter](../crates/tetanus-cli/src/inspect/metal_zero/layers.rs) borrows one embedding row, 28 ordered layer groups, final gain and explicit output projection under the [Qwen3 protocol](../experiments/qwen3-reference/protocol.md). Synthetic tests check role order and reject tied output and invalid gains. No inference or transfer measurement.
+
 ## 2027-01-01 · Joined first block
 
 [Joined CPU and Metal first block](../experiments/qwen3-reference/joined-zero.md) completed nine pinned M2 diagnostics. Two V cache differences reached four attention coordinates. Parity remains Unchecked.

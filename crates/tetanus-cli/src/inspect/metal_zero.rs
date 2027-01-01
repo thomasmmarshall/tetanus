@@ -21,6 +21,7 @@ use schedule as block;
 #[path = "../../tests/support/block_sequence.rs"]
 mod chunks;
 use chunks::{SequencePlan, metal::SequencePipelines};
+pub(in crate::inspect) mod layers;
 mod streamed;
 use schedule::metal::{BlockPipelines, NamedBinding};
 use schedule::{D, EPSILON, FF, H, KV, POSITION_ZERO_TAPS, STEPS, Step::*};
@@ -209,23 +210,8 @@ fn run(
         .into_iter()
         .zip(descriptor.layers[0])
         .map(|(name, index)| {
-            let view = tensor(index)?;
-            let shape = if name.ends_with("_gain") {
-                if view.encoding() != PackedType::F32
-                    || view
-                        .bytes()
-                        .as_chunks::<4>()
-                        .0
-                        .iter()
-                        .any(|&x| !f32::from_le_bytes(x).is_finite())
-                {
-                    return Err(invalid(format!("{name}: expected finite F32 gain")));
-                }
-                None
-            } else {
-                Some(packed(view)?)
-            };
-            Ok((name, view.bytes(), shape))
+            let weight = layers::Weight::new(name, tensor(index)?)?;
+            Ok((weight.name, weight.bytes, weight.packed))
         })
         .collect::<io::Result<Vec<_>>>()?;
 
