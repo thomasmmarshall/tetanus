@@ -1,5 +1,9 @@
 # Prior work · 2027-01-01
 
+## Phase-scoped memory writer · 2027-01-01
+
+Searched “Perfetto clock snapshots correlate timestamps trace process monotonic counter memory stats sample duration”, “site:github.com phase JSONL telemetry process RSS monotonic memory timestamp benchmark” and “site:x.com perfetto memory counter clock snapshot tracing profiling”. [Perfetto clock snapshots](https://perfetto.dev/docs/concepts/clock-sync) align separate clock domains. Its [counter and slice tracks](https://perfetto.dev/docs/analysis/perfetto-sql-getting-started) represent samples and intervals. The phase-v1 writer brackets each sequential host and device snapshot with writer-relative monotonic timestamps and flushes a local JSONL row before deciding whether captured telemetry requires stopping. The intervals remain local to the worker's clock and have no cross-process alignment. Indexed X returned no directly relevant result. Direct X search was unavailable. Novelty remains open.
+
 ## E10 chunked allocation lifetimes · 2027-01-01
 
 Searched `arxiv Sarathi chunked prefill KV cache partition memory github vllm chunked prefill activation memory`, `github vllm discussions chunked prefill peak activation memory cache logits`, and `site:x.com chunked prefill activation memory KV cache Sarathi vLLM`. [Sarathi](https://arxiv.org/abs/2308.16369) splits prefill and preallocates KV capacity. [vLLM's configuration documentation](https://github.com/vllm-project/vllm/blob/main/docs/configuration/optimization.md) covers prefill chunking and scheduler limits. The repository discussion search surfaced the configuration guide rather than a directly relevant snapshot-lifetime discussion. This ledger keeps a fixed three-position arena and accounts for host copies used to validate the retained prefix between chunks. Indexed X had no directly relevant result and native search was unavailable. Novelty remains open.
