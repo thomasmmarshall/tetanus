@@ -8,15 +8,19 @@ trap 'rm -rf "$fixture"' EXIT
 unset $(git rev-parse --local-env-vars)
 cd "$fixture"
 git init -q
+git config --local core.excludesFile /dev/null
 mkdir -p experiments/001 experiments/phase2b scripts
 set -- experiments/001/pilot.py experiments/001/report.py experiments/001/test_pilot.py \
-    experiments/phase2b/mask_plan.rs experiments/phase2b/protocol.md
+    experiments/phase2b/mask_plan.rs experiments/phase2b/protocol.md \
+    scripts/test-mask-doc scripts/test-pre-commit
 for input do
     printf '# Fixture\n' > "$input"
 done
 printf '#!/bin/sh\nexit 0\n' > scripts/check
-chmod +x scripts/check
-git add -- "$@" scripts/check
+chmod +x scripts/check scripts/test-mask-doc scripts/test-pre-commit
+printf '/scripts/generated.log\n' > .gitignore
+touch scripts/generated.log unrelated.note
+git add -- "$@" scripts/check .gitignore
 
 export GIT_INDEX_FILE="$fixture/alternate-index"
 for input do
@@ -32,8 +36,25 @@ for input do
     git rm -q --cached -- "$input"
     test -f "$input"
     if "$hook" > "$fixture/hook.log" 2>&1; then
-        echo 'Pre-commit accepted a staged check-input deletion hidden by the working copy' >&2
+        echo "Pre-commit accepted a staged deletion of $input hidden by the working copy" >&2
         exit 1
     fi
-    grep -Fq "Required check input is missing from the index: $input" "$fixture/hook.log"
+    case "$input" in
+        scripts/*) expected='Unstaged check inputs could mask errors' ;;
+        *) expected="Required check input is missing from the index: $input" ;;
+    esac
+    grep -Fq "$expected" "$fixture/hook.log"
 done
+
+cp .git/index "$GIT_INDEX_FILE"
+mkdir -p crates/sample/src
+for input in crates/sample/src/local.rs scripts/extra-test experiments/001/local.py experiments/phase2b/local.rs; do
+    touch "$input"
+    if "$hook" > "$fixture/hook.log" 2>&1; then
+        echo "Pre-commit accepted an untracked check input at $input" >&2
+        exit 1
+    fi
+    grep -Fq 'Unstaged check inputs could mask errors' "$fixture/hook.log"
+    rm "$input"
+done
+"$hook"
