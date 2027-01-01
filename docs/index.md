@@ -10,6 +10,10 @@ The [Metal observer](../crates/tetanus-cli/src/inspect/metal_zero/all_layers.rs)
 
 The [conditional retention ledger](../experiments/engine/forward/sequence-residency-scenarios.md) adds 1,104,423,184 bytes for each hypothetical earlier schedule whose immutable buffers and arena remain live. It preserves the separate host archive and supervisor boundaries. System swap telemetry cannot establish residency of those bundles.
 
+## 2027-01-01 · E10 host greedy draws
+
+The [Rust selector](../crates/tetanus-engine/src/greedy.rs) matched all 12 synthetic [Study 002 winners](../experiments/002/live/replay.json). For a 151,936-element F32 row, choose the lowest token ID attaining the maximum eligible score. Reasoning excludes 151643 and 151645. An explicit nonempty allowed list replaces those exclusions. Reject malformed IDs and any nonfinite eligible score, including a losing one. The [tests](../crates/tetanus-engine/tests/greedy.rs) cover signed-zero ties, ignored nonfinite exclusions and row widths. No tokenizer, controller, model or timing run.
+
 ## 2027-01-01 · Shared host probe
 
 The [synchronous sampler](../experiments/engine/host-probe.md) records raw counters before monitor decisions and captures a final pair after a latched stop. Synthetic checks cover cancellation, stale samples, counter resets and a shared timeout budget. No physical observation.
