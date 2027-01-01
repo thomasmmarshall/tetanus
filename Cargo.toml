@@ -1,3 +1,3 @@
 [workspace]
-members = ["crates/tetanus-cli", "crates/tetanus-reference"]
+members = ["crates/tetanus-arena", "crates/tetanus-cli", "crates/tetanus-reference"]
 resolver = "3"
