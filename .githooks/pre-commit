@@ -3,7 +3,8 @@ set -eu
 git diff --cached --check
 if ! git diff --quiet -- .gitignore .githooks Cargo.toml Cargo.lock crates scripts \
     experiments/baseline-models.lock experiments/baseline/report.py \
-    experiments/baseline/m2 experiments/baseline/throughput.svg; then
+    experiments/baseline/m2 experiments/baseline/throughput.svg \
+    experiments/phase2b/mask_plan.rs; then
     echo "Unstaged check inputs could mask errors. Stage or stash those changes first." >&2
     exit 1
 fi
