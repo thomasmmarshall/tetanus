@@ -78,3 +78,11 @@ Both runs passed on hosted `ubuntu-latest` runners. The single ordered compariso
 ## 2027-01-01 · Phase 2A
 
 [Development pilot](../experiments/001/pilot.md) freezes the feasibility threshold and matched intact-model conditions before pruning.
+
+## 2027-01-01 · Streaming terminal Markdown
+
+**Smoke check design.** With build 13368 (7b923e60a) and manifest-verified Qwen3.5-0.8B, send two synthetic prompts through the picker, then use `/exit`. Use the same prompts in a plain-text control run. The pass conditions are visible output before the reply is complete, a second prompt, a clean exit, and ordinary Markdown characters and indentation surviving display. Synthetic unit cases independently check read boundaries, UTF-8, and terminal control characters. Stop at the first failed condition and diagnose the stream or model. This checks display behavior without timing inference or evaluating answer quality. [Prior work](prior-art.md#streaming-terminal-markdown--2027-01-01)
+
+**Smoke check result.** On the physical Apple M2, macOS 27.3.1 and Rust 1.101.0, the default styled output, `NO_COLOR=1`, and `TETANUS_CHAT_NATIVE=1` each completed both turns and exited successfully. The styled case displayed heading, list and fenced-code styles while keeping the Markdown text and indentation. Each run had a zero system swap-out page delta. The first styled run exposed the backend prompt and first reply arriving on the same stdout line even though the terminal echoed the user's newline separately. A renderer regression test now covers that boundary. No inference timing or model quality claim is made.
+
+Independent review found that an unterminated code fence could style subsequent turns as code and that a shorter fence could close a longer one. The original checks covered only completed three-character fences. Synthetic regression cases now cover a canceled turn and four-character fences with short or suffixed closers. A physical Mac rerun interrupted generation inside an open code block, styled the next reply's heading, and exited cleanly. System swap-outs rose by 13,120 pages during that run.
