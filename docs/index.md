@@ -2,6 +2,10 @@
 
 [Prior work](prior-art.md) · [Study 001](../experiments/001/protocol.md) · [Engine plan](engine.md) · [Ternary core](../experiments/engine/ternary.md)
 
+## 2027-01-01 · E10 sequence allocation phases
+
+The [three-position sequence ledger](../experiments/engine/forward/all-layer-sequence-bytes.md) reconciles all four partitions. A two-position prefix snapshot carries 1,584,128 bytes. Explicit live payload peaks at 2,388,446,576 bytes in the partitions that snapshot two positions. Allowing immutable storage to survive through final readback raises the conservative bound to 2,388,783,984 bytes.
+
 ## 2027-01-01 · Study 002 mapped views
 
 [File-backed map accounting](../experiments/002/map-accounting.md) separates logical views, covered file offsets, page-rounded spans and independent copies. The rounded historical totals give a conditional overlap bound and cannot establish residency. Synthetic controls passed.
@@ -21,6 +25,10 @@ The [pinned weight adapter](../crates/tetanus-cli/src/inspect/metal_zero/layers.
 ## 2027-01-01 · E10 first-position Metal adapter
 
 The [host adapter](../crates/tetanus-cli/src/inspect/metal_zero/all_layers.rs) uses one tracked serial encoder and the [three-position layout](../experiments/engine/forward/layer-layout.md) for token zero. A synthetic host fixture checks guard and cache integrity, finite rows and 640,512 copied bytes across three residuals, final normalization and raw logits. No model execution or parity decision.
+
+## 2027-01-01 · Three-position archive comparison
+
+The [offline comparator](../experiments/qwen3-reference/layer-sequence-compare.md) requires four Metal schedules to agree on all captured F32 bits before reporting per-position differences from the independent F64 archive. Synthetic controls only. Parity remains Unchecked.
 
 ## 2027-01-01 · First-position archive replay
 

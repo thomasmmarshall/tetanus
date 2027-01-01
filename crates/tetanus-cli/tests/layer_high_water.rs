@@ -146,3 +146,68 @@ fn reconciles_unique_capacities_and_guards() {
         );
     }
 }
+
+#[test]
+fn sequence_phases_keep_at_most_one_prefix_and_drop_it_before_readback() {
+    let layout = LayerLayout::new(SequencePlan::new(ROWS, 0, ROWS).unwrap(), true).unwrap();
+    let mut retained = layout.full_final_norm().len() + layout.full_logits().len();
+    for i in 0..LAYERS {
+        for name in ["k_cache_f16", "v_cache_f16"] {
+            retained += layout.full_span(i, name).unwrap().len();
+        }
+    }
+    for name in ["q_norm", "k_norm", "q_rope", "k_rope", "v", "attention"] {
+        retained += layout.full_span(0, name).unwrap().len();
+    }
+    for layer in [0, 13, 27] {
+        retained += layout.full_span(layer, "residual").unwrap().len();
+    }
+    assert_eq!(retained, 2_376_192);
+    let per_position = retained / ROWS;
+    let checkpoint = 1_282_439_264;
+    let immutable_with_two_embeddings = 1_101_458_560 + 1_152;
+    let upload = checkpoint + 2 * layout.bytes();
+    let encode = checkpoint + immutable_with_two_embeddings + layout.bytes();
+    let readback_payload = ROWS * (4 * H + VOCAB) * F32;
+    let readback = checkpoint + layout.bytes() + readback_payload;
+    let retained_immutable_bound = encode + readback_payload;
+    let writer = checkpoint + readback_payload;
+    assert_eq!(readback_payload, 1_921_536);
+    assert_eq!(upload, 1_288_366_208);
+    assert_eq!(encode, 2_386_862_448);
+    assert_eq!(readback, 1_287_324_272);
+    assert_eq!(retained_immutable_bound, 2_388_783_984);
+    assert_eq!(writer, 1_284_360_800);
+
+    for (partition, (expected_prefix, expected_snapshot_phase, expected_conservative_overlap)) in
+        sequence::PARTITIONS.into_iter().zip([
+            (0, 2_386_862_448, 2_388_783_984),
+            (1_584_128, 2_388_446_576, 2_390_368_112),
+            (792_064, 2_387_654_512, 2_389_576_048),
+            (1_584_128, 2_388_446_576, 2_390_368_112),
+        ])
+    {
+        let mut start = 0;
+        let mut max_prefix = 0;
+        for &count in partition {
+            let plan = SequencePlan::new(count, start, ROWS).unwrap();
+            let chunk = LayerLayout::new(plan, true).unwrap();
+            assert_eq!(chunk.bytes(), layout.bytes());
+            assert_eq!(chunk.logits().len(), count * VOCAB * F32);
+            max_prefix = max_prefix.max(start * per_position);
+            start += count;
+        }
+        assert_eq!(start, ROWS);
+        assert_eq!(max_prefix, expected_prefix);
+        assert_eq!(encode + max_prefix, expected_snapshot_phase);
+        assert_eq!(
+            upload.max(encode + max_prefix).max(readback).max(writer),
+            expected_snapshot_phase
+        );
+        // Plant a live prefix on top of the conservative immutable-retention bound.
+        assert_eq!(
+            retained_immutable_bound + max_prefix,
+            expected_conservative_overlap
+        );
+    }
+}
