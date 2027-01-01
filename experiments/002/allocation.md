@@ -305,3 +305,43 @@ readiness. The runs establish observed buffer sizes and guard outcomes
 under their respective admissions. They do not attribute pressure or swap
 differences, establish a timing improvement or verify graceful teardown or
 generation. Raw records remain local.
+
+## 2027-01-01 physical result · instruct-context1024-v1 stopped at load
+
+The separately admitted diagnostic ran once at
+`b032e9cf84f2921887055f3bb09707e39839e515` using the context1024 command
+above on Mac14,2, Apple M2, 8 GiB RAM, macOS 27.3.1 (26C91).
+The registration SHA-256 was
+`6803b4e1ca74607c94211beb37ae53b5a657265c6d2ea1b1b702568436826b90`
+and the shim SHA-256 was
+`1844b4286f9fb074f02b188d7abe54066501ed43d6a98f2a9654a9bb1a5bf43d`.
+The shim used Apple clang 21.0.0 (clang-2100.3.34.2), llama.cpp 1.2.0
+and GGML 1.4.0 with `-std=c11 -O2 -Wall -Wextra -Werror -dynamiclib`.
+
+The descriptor verification and backend barriers completed in order.
+The native load log recorded 37/37 layers offloaded for the pinned
+Instruct checkpoint. The planned empty context retained the 512 logical
+batch, 64 microbatch, one output and seed 20270101. The stop occurred
+before the worker could allocate that context or validate its settings.
+
+| Sample | Pressure level | Child peak RSS (bytes) | Elapsed (ns) |
+| --- | ---: | ---: | ---: |
+| Before spawn | 1 | | |
+| Spawn | 1 | 27,148,288 | 69,725,791 |
+| Verified | 1 | 29,310,976 | 3,166,416,041 |
+| Backend | 1 | 122,601,472 | 3,624,262,625 |
+| Loaded | 2 | 2,364,833,792 | 6,998,076,291 |
+| After join | 2 | | |
+
+All six samples recorded 3,586,336 cumulative swap-out pages at
+16,384 bytes per page. The supervised window lasted 7,063,984,667 ns
+with zero swap-out growth. The parent withheld the loaded acknowledgement
+at the first abnormal sample, killed and joined the worker, and recorded
+exit code -9. There was no empty context, token preparation, decode,
+Thinking load or approval.
+
+The guard stop failed readiness. The 1,024-position KV and compute
+reservations remain unmeasured. The first abnormal sample occurred before
+any context allocation, so this run cannot attribute the pressure change
+to context size or establish a timing gain or graceful teardown. Raw
+records remain local.

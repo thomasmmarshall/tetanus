@@ -56,7 +56,7 @@ The [offline schedule and analysis](../experiments/engine/e00/protocol.md) check
 
 ## 2027-01-01 · Empty-context capacity diagnostic
 
-[Instruct 1,024-position allocation](../experiments/002/allocation.md) retains the 512/64 batch settings. All 324 native token plans fit arithmetically. Memory readiness remains a separate physical check.
+[Instruct 1,024-position allocation](../experiments/002/allocation.md) retains the 512/64 batch settings. All 324 native token plans fit arithmetically. The physical diagnostic stopped at level-2 pressure after model load, with zero swap-out growth. Context allocation, KV and compute reservations were not measured.
 
 ## 2027-01-01 · Instruct physical microbatch diagnostic
 
