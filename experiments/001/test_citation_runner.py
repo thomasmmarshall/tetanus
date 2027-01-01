@@ -19,7 +19,7 @@ class Runner(unittest.TestCase):
         self.directory = Path(temp.name)
         self.metadata = dict(runner_commit="1" * 40, hardware="fake", os_version="fake",
                              python_version="fake", backend_version="fake",
-                             build_flags="fake", settings=telemetry.SETTINGS.copy())
+                             build_flags="fake")
 
     def test_registered_suffixes(self):
         for job in citation.schedule():
@@ -94,10 +94,14 @@ class Runner(unittest.TestCase):
         self.assertEqual(path.read_text(), "previous")
 
     def test_changed_settings_before_server(self):
-        self.metadata["settings"]["seed"] += 1
-        with patch.object(pilot, "server") as server, self.assertRaises(ValueError):
-            runner.collect(self.directory, self.metadata)
-        server.assert_not_called()
+        for module, key in ((pilot, "SEED"), (pilot, "CONTEXT"), (pilot, "MAX_TOKENS"),
+                            (runner.citation_adapter, "DEADLINE_SECONDS"), (citation, "SCHEDULE_SEED")):
+            directory = self.directory / key
+            directory.mkdir()
+            with self.subTest(key=key), patch.object(module, key, 1), patch.object(pilot, "server") as server:
+                with self.assertRaisesRegex(ValueError, "execution settings"):
+                    runner.collect(directory, self.metadata)
+                server.assert_not_called()
 
 
 if __name__ == "__main__":

@@ -9,7 +9,7 @@ import subprocess
 import sys
 
 import citation
-from citation_adapter import run_episode
+import citation_adapter
 import citation_report
 import citation_telemetry as telemetry
 from diagnostics import ANSWER_GRAMMAR, MODEL
@@ -33,8 +33,7 @@ def preflight(commit):
     return dict(runner_commit=commit, hardware=f"{chip}, {memory} bytes",
                 os_version=output("sw_vers"), python_version=sys.version,
                 backend_version=output("llama-server", "--version"),
-                build_flags="cargo build --locked --bin tetanus, " + output("rustc", "-V"),
-                settings=dict(telemetry.SETTINGS, max_calls=pilot.MAX_CALLS))
+                build_flags="cargo build --locked --bin tetanus, " + output("rustc", "-V"))
 
 
 def write(stream, value):
@@ -49,14 +48,19 @@ def collect(directory, provenance):
         def emit(event):
             write(events, event)
 
-        telemetry.record_provenance(emit, **provenance)
+        settings = dict(context=pilot.CONTEXT, slots=pilot.SLOTS, temperature=pilot.TEMPERATURE,
+                        seed=pilot.SEED, max_tokens=pilot.MAX_TOKENS, max_calls=pilot.MAX_CALLS,
+                        deadline_seconds=citation_adapter.DEADLINE_SECONDS, thinking=pilot.THINKING,
+                        cache_ram=pilot.CACHE_RAM, schedule_seed=citation.SCHEDULE_SEED,
+                        episodes=len(jobs))
+        telemetry.record_provenance(emit, settings=settings, **provenance)
         with telemetry.process_swap(emit):
             with pilot.server(MODEL, verified=telemetry.verify_manifest(emit)) as server:
                 engine = pilot.Llama(server.port, server.key, ANSWER_GRAMMAR)
                 for job in jobs:
                     row = asdict(job)
                     with telemetry.episode_swap(row, emit):
-                        row.update(run_episode(engine, job))
+                        row.update(citation_adapter.run_episode(engine, job))
                     citation_report.validate(row, job)
                     write(rows, row)
     with (directory / "rows.jsonl").open() as source:
