@@ -7,6 +7,7 @@
 - Use small, single-purpose commits. Keep weights, private data, credentials and local traces out of Git. Use synthetic examples. Review public artefacts before publication.
 - Shift left. Every agent that finds a bug, whether implementing, reviewing or shepherding a PR or working elsewhere, must investigate how it escaped existing guardrails. Add the earliest proportionate regression test, hook, CI check or agent rule with the fix, or record why a preventive guard is impractical. Record the guard or rationale in the PR evidence while keeping nonpublic security details out of public artifacts. Run scripts/check before handoff and cargo run --locked -- doctor for Metal changes on a physical Mac. Enable .githooks on new clones after reviewing them. Never substitute hosted VM results for physical GPU measurements.
 - Check model downloads against the manifest before timing. Record system swap-out deltas around each inference run and flag increases even if every layer is offloaded. Keep raw diagnostic logs local.
+- Keep [SECURITY.md](SECURITY.md) current when reporting routes, supported versions, model verification or local execution trust boundaries change.
 
 ## Pull requests
 
