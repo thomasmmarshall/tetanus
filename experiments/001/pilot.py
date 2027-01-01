@@ -16,6 +16,7 @@ import time
 from typing import Protocol
 
 CLI = ["target/debug/tetanus", "evaluate"]
+MAX_CALLS = 24
 FACTS = [
     ("Capital of Japan?", "Tokyo"), ("Chemical symbol for gold?", "Au"),
     ("Largest planet in the Solar System?", "Jupiter"),
@@ -166,7 +167,7 @@ def episode(engine: Backend, row, prompt, tool=None, *, grade=None, observe=None
             else:
                 score_purchase(row, reply, evaluate)
             return
-        if row["calls"] >= 24:
+        if row["calls"] >= MAX_CALLS:
             row["failure"] = "calls"
             return
         cmd = call[1]
