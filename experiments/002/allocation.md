@@ -134,3 +134,50 @@ counters and child RSS high-water mark do not attribute pressure to a
 particular process or allocation, and forced exit does not establish
 graceful teardown. The result does not qualify the preflight or authorize
 generation. Raw events and native diagnostics remain local.
+
+## 2027-01-01 physical result · instruct-cache-v1 stopped at allocation
+
+The separately admitted diagnostic ran once at
+`45d2c3b0588d04e218f592832e9c01eaf39d4a31` on Mac14,2, Apple M2,
+8 GiB RAM, macOS 27.3.1 (26C91), using the amendment command above.
+The registration SHA-256 was
+`6803b4e1ca74607c94211beb37ae53b5a657265c6d2ea1b1b702568436826b90`.
+The shim SHA-256 was
+`fd29e4182f16e63bea9e0a1a25c9eb081cd4f24e15198166ce539f22e560cefd`.
+The shim used Apple clang 21.0.0 (clang-2100.3.34.2), llama.cpp 1.2.0
+and GGML 1.4.0 with `-std=c11 -O2 -Wall -Wextra -Werror -dynamiclib`.
+
+The `verified` barrier follows the Instruct artifact check and both
+verification-descriptor cache toggles. The `backend` and `loaded`
+barriers then completed in order. The `allocated` barrier follows runtime
+validation for the single empty context. The native log recorded 37/37
+layers offloaded, 2,048 context positions, 512 batch and microbatch,
+F16 K and V, flash attention disabled, one global and per-sequence output
+and one output in each graph reservation. MTL0 KV and compute reservations
+were 288.00 MiB and 172.01 MiB. The registered settings used four threads
+and seed 20270101.
+
+| Sample | Pressure level | Cumulative swap-out pages | Child peak RSS (bytes) | Elapsed (ns) |
+| --- | ---: | ---: | ---: | ---: |
+| Before spawn | 1 | 3,583,368 | | |
+| Spawn | 1 | 3,583,368 | 27,148,288 | 69,861,375 |
+| Verified | 1 | 3,583,368 | 29,310,976 | 3,147,939,083 |
+| Backend | 1 | 3,583,368 | 123,748,352 | 3,567,983,208 |
+| Loaded | 1 | 3,583,368 | 2,417,049,600 | 6,584,222,208 |
+| Allocated | 2 | 3,586,336 | 2,417,049,600 | 6,768,000,083 |
+| After join | 2 | 3,586,336 | | |
+
+The first abnormal sample was at `allocated`. The parent withheld the
+acknowledgement, killed and joined the worker, and recorded exit code -9.
+The whole supervised window lasted 6,812,841,834 ns with a swap-out delta
+of +2,968 pages at 16,384 bytes per page (46.375 MiB). The closing sample
+observed the same increase. No `freed`, `unloaded`, or `closed` barrier was
+recorded. There was no token preparation, decode, Thinking load, approval
+or outcome.
+
+The original attempt first sampled warning pressure at `loaded` with
+zero swap-out delta. This attempt passed the load-boundary prediction
+and still failed the overall guard. The new barrier, cache option and
+separate admissions limit the comparison to observed edges and counters.
+These observations do not assign causation or establish a timing gain,
+graceful teardown or generation readiness. Raw records remain local.
