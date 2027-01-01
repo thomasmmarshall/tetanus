@@ -30,6 +30,7 @@ set -- .github/workflows/codex-reviews.yml .githooks/pre-commit .githooks/pre-pu
     experiments/engine/e00/supervise.py experiments/engine/e00/test_supervise.py \
     experiments/engine/e00/collect.py experiments/engine/e00/test_collect.py \
     experiments/engine/e00/calibrate.py experiments/engine/e00/protocol.md experiments/engine/e00/test_calibrate.py \
+    experiments/engine/host_probe.py experiments/engine/test_host_probe.py \
     experiments/engine/e05/float_calibration.py experiments/engine/e05/test_float_calibration.py \
     experiments/001/citation_report.py experiments/001/test_citation_report.py \
     experiments/002/recall/fixtures.py experiments/002/recall/test_fixtures.py experiments/002/recall/choices.tsv \

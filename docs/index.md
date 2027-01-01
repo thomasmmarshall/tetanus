@@ -6,6 +6,10 @@
 
 The [three-position sequence ledger](../experiments/engine/forward/all-layer-sequence-bytes.md) reconciles all four partitions. A two-position prefix snapshot carries 1,584,128 bytes. Explicit live payload peaks at 2,388,446,576 bytes in the partitions that snapshot two positions. Allowing immutable storage to survive through final readback raises the conservative bound to 2,388,783,984 bytes.
 
+## 2027-01-01 · Shared host probe
+
+The [synchronous sampler](../experiments/engine/host-probe.md) records raw counters before monitor decisions and captures a final pair after a latched stop. Synthetic checks cover cancellation, stale samples, counter resets and a shared timeout budget. No physical observation.
+
 ## 2027-01-01 · Study 002 tied weights
 
 [Native 4B embedding and output storage](../experiments/002/tied-storage.md) records when one packed Q6_K table can serve both roles and separates backing bytes from residency. Offline source audit.
