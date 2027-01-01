@@ -225,7 +225,7 @@ On the physical 8 GiB M2, the layerwise Rust reference matched an independent GG
 
 ## 2027-01-01 · Qwen3 all-layer Metal supervisor
 
-The [single-token supervisor](../experiments/qwen3-reference/all_layers.py) verifies archived CPU and F64 rows before requesting the [planned all-layer control](../experiments/qwen3-reference/joined-zero.md). It records swap and memory pressure around one worker invocation. Residuals at layers 0, 13 and 27, final normalization and full logits are diagnostics only. Worker integration and physical execution remain pending.
+The [single-token supervisor](../experiments/qwen3-reference/all_layers.py) verifies archived CPU and F64 rows before requesting the [all-layer control](../experiments/qwen3-reference/joined-layers.md). It records swap and memory pressure around one worker invocation. Residuals at layers 0, 13 and 27, final normalization and full logits are diagnostics only. The release worker is integrated. Physical execution remains pending.
 
 ## 2027-01-01 · Pinned Qwen3 sequence supervisor
 
