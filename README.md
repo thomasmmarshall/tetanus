@@ -47,7 +47,7 @@ export TETANUS_MODELS_DIR="$(pwd)/models"
 tetanus
 ```
 
-Put Cargo's binary directory (usually `$HOME/.cargo/bin`) on your `PATH` if needed. Keep the absolute `TETANUS_MODELS_DIR` in your shell configuration to run chat from other directories. Chat, inventory, benchmarks and the download and verification scripts share this setting. Without the environment variable, chat looks in `models/` under the current directory.
+Put Cargo's binary directory (usually `$HOME/.cargo/bin`) on your `PATH` if needed. Keep the absolute `TETANUS_MODELS_DIR` in your shell configuration to run chat from other directories. Chat, model listing and inspection, benchmarks and the download and verification scripts share this setting. Without the environment variable, chat looks in `models/` under the current directory.
 
 Use ↑/↓ and Enter to choose llama.cpp, then select a downloaded model. The custom Tetanus engine is planned. Press Esc or q to exit either picker. Inside chat, use llama.cpp's `/exit` command. The launcher uses the model's chat template in offline mode with a 4,096-token context and dedicated reasoning mode disabled for direct replies. For pinned models of 8 GB or more, it asks before starting CPU-only chat with memory-mapped weights. The picker checks file sizes against the manifest. Run `scripts/models verify` to check the file hashes.
 
@@ -73,3 +73,7 @@ target/release/tetanus evaluate case 1 a inline checklist
 ```
 
 The [hardware controls](experiments/000/protocol.md) emit CSV. The [inference baseline](experiments/baseline/protocol.md) emits llama-bench JSON. Keep verbose diagnostics on stderr local. The [invoice harness](experiments/001/development.md) generates development cases and scores answers independently of the inference speed tests.
+
+## Model inspection
+
+Run `tetanus inspect qwen3-4b` to see tensor shapes and encodings, stored parameter and byte distributions by layer, and any declared expert layout. The command reads local GGUF metadata and works without an inference engine. See the [report fields and manifest comparisons](docs/model-inspect.md).
