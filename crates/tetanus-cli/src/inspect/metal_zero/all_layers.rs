@@ -1,4 +1,5 @@
 //! Ordered all-layer passes with a fresh arena per invocation.
+use super::session::{layer_output, layer_schema, output_bindings};
 use super::*;
 use super::{
     cache as block_cache, chunks as sequence,
@@ -14,18 +15,12 @@ mod layer_audit;
 mod layer_integrity;
 #[path = "../../../tests/support/layer_layout.rs"]
 mod layer_layout;
-#[path = "../../../tests/support/layer_output.rs"]
-mod layer_output;
 #[path = "../../../tests/support/layer_output_layout.rs"]
 mod layer_output_layout;
 #[path = "../../../tests/support/layer_provenance.rs"]
 mod layer_provenance;
 #[path = "../../../tests/support/layer_readback.rs"]
 mod layer_readback;
-#[path = "../../../tests/support/layer_schema.rs"]
-mod layer_schema;
-#[path = "../../../tests/support/output_bindings.rs"]
-mod output_bindings;
 
 #[path = "../../../tests/support/rollout_embedding.rs"]
 mod rollout_embedding;

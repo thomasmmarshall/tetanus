@@ -34,6 +34,10 @@ Searched `macOS vm_stat swapouts cumulative pages xnu HOST_VM_INFO64 swapouts Gi
 
 Searched for `deterministic runtime verification offline trace replay monitor missing observations incomplete traces RV LTL3 paper`, `Prometheus counter reset offline sample gaps temporal monitor trace replay GitHub runtime verification`, and `site:x.com "vm_stat" "swapouts" trace monitor macOS`. [Uncertainty in runtime verification](https://www.sciencedirect.com/science/article/pii/S1574013723000618) and [partial timed streams](https://arxiv.org/abs/1907.07761) distinguish recorded evidence from unobserved behavior. [Stream Runtime Verification](https://stream-runtime-verification.github.io/) covers offline evaluation and efficient online monitors. [Prometheus counter conventions](https://github.com/prometheus/docs/blob/main/docs/instrumenting/writing_clientlibs.md) recognize counter resets. This replay reconciles Tetanus-specific raw receipt pairs and checks fixed operational thresholds with full recorded history. It makes no inference about missing polls or unobserved events. Indexed X searches found no relevant posts and direct X search was inaccessible. Novelty remains open.
 
+## Adjacent swap-out rates · 2027-01-01
+
+Searched `Prometheus rate irate last two counter samples extrapolation reset official functions`, `OpenTelemetry metrics cumulative delta monotonic counter reset gap timestamp specification rate` and `site:x.com swap out rate vm_stat macOS memory benchmark cumulative`. [Prometheus irate](https://prometheus.io/docs/prometheus/latest/querying/functions/#irate) uses the last two samples and adjusts for resets. [OpenTelemetry counter guidelines](https://opentelemetry.io/docs/specs/otel/metrics/supplementary-guidelines/) explain how interval counts follow from differences of cumulative observations. Host replay reports the integer numerator and duration for each comparable adjacent receipt pair without extrapolation, reset adjustment or interpolation. Indexed X searches did not surface a relevant post. Direct X search was inaccessible in the earlier HostProbe search. Novelty remains open.
+
 ## Pinned attention discrepancy replay · 2027-01-01
 
 Searched “attention output differences decompose softmax weights value perturbation quantization attention numerical error frozen keys queries values cache”, “site:github.com attention reference causal grouped query kv cache compare float64 softmax torch test” and “site:x.com attention key value cache rounding softmax numerical diagnostic fixed values”. [DeCo-Attention](https://borowiecki.dev/pdf/2611.32035#page=3) distinguishes attention-path error sources. [KV-cache quantization analysis](https://borowiecki.dev/pdf/2612.38796#page=1) separates key effects on scores from value effects in aggregation. [FlashInfer's GQA tests](https://github.com/flashinfer-ai/flashinfer/blob/main/tests/attention/test_hopper_fp8_attention.py) compare grouped attention against a reference. The pinned diagnostic uses existing capture data in a symmetric F64 contrast and reports a separate native arithmetic residual. Indexed X yielded no directly relevant result. Direct X search was unavailable. Novelty remains open.
@@ -65,6 +69,10 @@ Searched `GitHub actions pull request synthetic merge commit strict branch prote
 ## Arm collection and meter qualification · 2027-01-01
 
 Searched `site:arxiv.org MLPerf Power inference measurement synchronization accuracy`, `site:github.com mlcommons power timestamps server synchronization PTD`, `site:reddit.com power meter sampling rate short workload power measurement` and `site:x.com MLPerf energy meter sampling interval inference`. [MLPerf Power](https://arxiv.org/abs/2410.12032) and its [measurement policy](https://github.com/mlcommons/inference_policies/blob/master/power_measurement.adoc) address system boundaries and synchronized collection. [Meter sampling discussion](https://www.reddit.com/r/ElectricalEngineering/comments/17h1moo) considers cumulative readings and integration resolution. E00 couples per-request replay and pressure checks with a separate cumulative-meter uncertainty screen. No relevant indexed X result surfaced. Native X search was unavailable. Novelty remains open.
+
+## Forced-input llama.cpp benchmark control · 2027-01-01
+
+Searched `llama.cpp simple.cpp llama_decode logits batch last token forced decode benchmark llama-bench GitHub arxiv inference latency` and `site:x.com llama.cpp llama-bench forced decode token argmax prompt prefill benchmark`. The [llama.cpp simple example](https://github.com/ggml-org/llama.cpp/blob/master/examples/simple/simple.cpp) requests the last prompt logits and samples tokens. [llama-bench](https://github.com/ggml-org/llama.cpp/tree/master/tools/llama-bench) separates prompt processing and generation timing and excludes sampling. This paired control uses identical caller-supplied input IDs and includes synchronized full-vocabulary raw argmax in each timed phase. Indexed X returned no close match and native search was unavailable. Novelty remains open.
 
 ## Synthetic tap comparison · 2027-01-01
 
@@ -691,6 +699,19 @@ Searched “FlashInfer fused RoPE quantize append KV cache pre quantization rota
 
 Searched `site:arxiv.org numerical precision reproducibility LLM inference logits`, `site:github.com/ggml-org/llama.cpp/discussions logits compare GPU CPU` and `site:x.com compare logits CPU Metal reproducibility llama.cpp`. [Reproducible reasoning](https://arxiv.org/abs/2506.09501) examines numerical sensitivity to inference configuration. [llama.cpp issue 28211](https://github.com/ggml-org/llama.cpp/issues/28211) reports backend-dependent logit errors with longer prompts. Here we retain the first position only and verify archived residuals and logits against a pinned receipt before comparing a candidate. Indexed X search yielded no relevant post. Direct X search unavailable. Novelty remains open.
 
+## Persistent Qwen3 Metal session · 2027-01-01
+
+Searched `site:github.com transformers Qwen3 logits_to_keep last token hidden_states`,
+`site:github.com ggml llama.cpp batch logits only last token kv cache discussion`,
+`site:arxiv.org chunked prefill KV cache SARATHI` and
+`site:x.com LLM prefill last token logits memory chunked prefill`.
+[SARATHI](https://arxiv.org/abs/2308.16369) schedules split prompts and
+[Transformers Qwen3](https://github.com/huggingface/transformers/blob/main/src/transformers/models/qwen3/modeling_qwen3.py)
+selects positions before projection. Here a single sequence uses a 32-row
+workspace, a separate persistent cache per layer and one raw vocabulary row.
+No direct indexed X result surfaced and native X was unavailable. Novelty
+remains open.
+
 ## Three-position Metal feedback · 2027-01-01
 
 Searched `site:github.com ggml llama.cpp examples simple llama_sampler_sample llama_batch_get_one token loop`,
@@ -748,6 +769,18 @@ addresses Apple inference on different hardware. None establishes a safe
 swap budget for our M2. Here we test a prospective operational policy at
 specific allocation barriers and during blocked reads. No relevant indexed
 X result surfaced. Novelty remains open.
+
+## Qwen3 1.7B CLI vocabulary bridge · 2027-01-01
+
+Searched `Qwen3 1.7B tokenizer_config.json enable_thinking huggingface generation prompt`,
+`site:github.com ggml-org llama.cpp discussion Qwen3 no thinking template`,
+`site:x.com Qwen3 enable_thinking template` and `arxiv Qwen3 technical report thinking mode`.
+The [technical report](https://arxiv.org/abs/2505.09388),
+[official template](https://huggingface.co/Qwen/Qwen3-1.7B/blob/main/tokenizer_config.json)
+and [llama.cpp discussion](https://github.com/ggml-org/llama.cpp/discussions/18424)
+inform the fixed non-thinking generation prefix. We use a vocabulary-only
+helper over a verified descriptor and stream the native engine's selected IDs.
+No useful indexed X result surfaced. Novelty remains open.
 
 ## Study 002 tokenizer and termination parity · 2027-01-01
 

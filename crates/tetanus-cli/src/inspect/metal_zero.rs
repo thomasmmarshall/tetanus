@@ -1,7 +1,9 @@
-//! Block-zero Metal binding for the pinned Qwen3 correctness experiment.
+//! Shared Metal binding for the pinned Qwen3 correctness experiment.
 //! The caller owns manifest verification and admission to the physical job.
 
-use std::{collections::BTreeMap, io, ops::Range};
+#[cfg(test)]
+use std::ops::Range;
+use std::{collections::BTreeMap, io};
 
 use objc2::{rc::Retained, runtime::ProtocolObject};
 use objc2_metal::*;
@@ -10,6 +12,7 @@ use tetanus_gguf::{Header, PackedType, PackedView};
 
 use super::qwen3::Descriptor;
 
+#[cfg(test)]
 #[path = "../../tests/support/block_cache.rs"]
 mod cache;
 #[allow(dead_code)] // The integration test also consumes the synthetic fixture in this module.
@@ -21,11 +24,19 @@ use schedule as block;
 #[path = "../../tests/support/block_sequence.rs"]
 mod chunks;
 use chunks::{SequencePlan, metal::SequencePipelines};
+#[cfg(test)]
 pub(in crate::inspect) mod all_layers;
 pub(in crate::inspect) mod layers;
+#[allow(dead_code)] // CLI wiring lands separately.
+pub(crate) mod session;
+#[cfg(test)]
 mod streamed;
-use schedule::metal::{BlockPipelines, NamedBinding};
-use schedule::{D, EPSILON, FF, H, KV, POSITION_ZERO_TAPS, STEPS, Step::*};
+#[cfg(test)]
+use schedule::metal::BlockPipelines;
+use schedule::metal::NamedBinding;
+use schedule::{D, EPSILON, FF, H, KV};
+#[cfg(test)]
+use schedule::{POSITION_ZERO_TAPS, STEPS, Step::*};
 
 fn invalid(error: impl std::fmt::Display) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, error.to_string())
@@ -68,6 +79,7 @@ fn upload(
     Ok(buffer)
 }
 
+#[cfg(test)]
 fn scratch_spans(tokens: usize) -> BTreeMap<&'static str, Range<usize>> {
     let mut spans = BTreeMap::new();
     let mut end = 0_usize;
@@ -133,6 +145,7 @@ fn check_geometry(descriptor: &Descriptor, sequence: bool) -> io::Result<()> {
     Ok(())
 }
 
+#[cfg(test)]
 fn collect_taps(
     data: &[u8],
     spans: &BTreeMap<&'static str, Range<usize>>,
@@ -158,6 +171,7 @@ fn collect_taps(
 /// Run just block zero for a fresh token ID 0, at absolute position 0.
 /// The caller must pass the same manifest-verified bytes that produced header.
 #[allow(dead_code)] // The released runner will wire this adapter separately.
+#[cfg(test)]
 pub(super) fn block_zero(
     file: &[u8],
     header: &Header,
@@ -167,6 +181,7 @@ pub(super) fn block_zero(
 
 /// Fresh cache, one serial submission, one of the four registered partitions.
 #[allow(dead_code)] // Wired by the joined CPU/Metal experiment.
+#[cfg(test)]
 pub(super) fn sequence(
     file: &[u8],
     header: &Header,
@@ -175,6 +190,7 @@ pub(super) fn sequence(
     run(file, header, Some(streamed::plans(chunks)?))
 }
 
+#[cfg(test)]
 fn run(
     file: &[u8],
     header: &Header,

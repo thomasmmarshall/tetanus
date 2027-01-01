@@ -86,6 +86,10 @@ Hypothesis. Listing required entries once keeps Git process count independent of
 
 With Git 2.54.0 (Apple Git-157) on arm64 macOS, Git Trace2 command events on the 70-path list at `cc40546` gave 71 clean and 70 late-missing invocations before batching, then 2 and 1. The late missing path was `experiments/qwen3-reference/test_run_gguf.py`. Run `scripts/test-pre-commit` to check both counts and the failure paths. The fixture keeps traces only in its disposable directory.
 
+## 2027-01-01 · Prospective v2 swap replay
+
+The [host receipt replay](../experiments/engine/host-replay.md) checks the opt-in 1 GiB cumulative swap limit and reports exact adjacent sample rate components. Synthetic controls include swapped performance, cap equality, and terminal evidence after a stop.
+
 ## 2027-01-01 · Offline host receipt replay
 
 The [offline replay](../experiments/engine/host-replay.md) compares HostProbe receipts with their raw paired output and independently checks the recorded history against the prospective policy. Synthetic tests include valid, stopped and tampered controls.
@@ -235,6 +239,8 @@ The [download manifest](../experiments/baseline-models.lock) fixes three Q4_K_M 
 ![Warm prompt and decode throughput](../experiments/baseline/throughput.svg)
 
 The [E01 replay contract](../experiments/engine/e01/protocol.md) fixes synthetic IDs, batch boundaries, logits requests, cache depths and placement for matched pp512 and tg128. The offline check accepts two exact synthetic records and rejects a one-token mismatch even when both records contain it. The E01 tg128 control expects effective batch and microbatch limits of 256 from its aligned causal context. A regression derives both workloads’ limits from the pinned clamp and requested settings. The llama.cpp adapter now captures per-request receipts and environment telemetry. Offline parser tests cover complete records, CPU output placement, duplicate placement and incomplete requests. On the [physical M2](../experiments/engine/e01/readiness.md), both observed controls matched pp512 and tg128 with zero swap-out increases across all four requests. The screen establishes work identity only.
+
+The [forced-input llama.cpp control](../experiments/engine/cli-pair/llama-replay.md) records the two timed phases and raw argmax winners for the same prompt and forced IDs on warmup and measured passes. The installed library build and synthetic controls passed. No latency or model result was collected.
 
 ## 2027-01-01 · E07 tiled prompt projection
 
@@ -545,6 +551,13 @@ The [offline context budget audit](../experiments/002/context-budget-audit.md) c
 
 [Single-output amendment](../experiments/002/output-reserve.md) limits reserved output rows to the one full-vocabulary row requested per batch. A C fixture checks all 512 possible chunk widths. The physical Instruct compute reservation fell from 324.76 to 172.01 MiB. The preflight stopped at pressure level 2 and +1,532 swap-out pages before any of the 324 cells.
 
+## 2027-01-01 · Native CLI vocabulary bridge
+
+[Qwen3 1.7B bridge](../crates/tetanus-cli/src/chat_vocab.rs) renders prior
+user and assistant turns and disables thinking on the new turn. A local
+llama.cpp helper handles vocabulary operations only. Synthetic tests check
+multi-turn boundaries, EOG handling and split UTF-8. No inference measurement.
+
 ## 2027-01-01 · Study 002 tokenizer boundaries
 
 [Offline vocabulary controls](../experiments/002/live/token-parity.md) compare
@@ -568,6 +581,15 @@ The [offline harness protocol](../experiments/002/harness/protocol.md) pairs dev
 The [offline ledger](../experiments/engine/e17.md) compares matched masked, compact and 128-aligned compact SwiGLU shapes using invented coordinates. At G64 the 65-channel compact down projection uses 3,456 packed bytes with or without channel alignment. The extra slots move from group tails into channel padding. In the same fixture alignment expands the gate and up projections and raises the total from 8,136 to 12,672 bytes. One compact down group spans different parent scale groups. That group needs a compatibility check before a lossless copy. No runtime or quality evidence.
 
 The [native K-block extension](../experiments/engine/e17.md#native-k-block-padding-protocol--2027-01-01) charges physical 256-input blocks for Q4_K and Q6_K. At hidden width 256 the compact down payload stays flat through 256 retained channels and doubles at 257. The same 512 physical columns cover both the compact 257 and channel-aligned 384 widths. The aligned arm adds gate and up rows. The ledger also tracks zeroed F32 input lanes and parent block mixing.
+
+## 2027-01-01 · Persistent Metal session
+
+The [single-sequence session](../crates/tetanus-cli/src/inspect/metal_zero/session.rs)
+borrows verified Qwen3 1.7B bytes for embedding rows, uploads the 28 layers
+once, and appends at most 32 tokens per command. Only the final input
+position of a request produces logits. Reset invalidates the prefix by
+returning the cursor to zero. Host checks cover bounds and cache origins.
+Model correctness and speed require separate physical checks.
 
 ## 2027-01-01 · E10 three-position Metal feedback
 
