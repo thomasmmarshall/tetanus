@@ -953,3 +953,13 @@ also selects kernels based on shape. Here a pair shares the correction
 sum for a Q4_K group as well as the activations. See the prior grouped
 decode and paired Q6_K entries. No directly matching paper or X result
 identified, native X unavailable. Novelty remains open.
+
+### SIMD matrix prompt · 2027-01-01
+
+Searched `simdgroup_float8x8 simdgroup_load transpose Metal github 8x8 matrix multiply apple silicon`,
+`site:arxiv.org Metal Apple GPU simdgroup matrix multiplication tiling`
+and `site:x.com simdgroup_matrix Apple GEMM`. The
+[Metal examples](https://github.com/roryclear/matrix-multiplication/blob/main/matmulmetal.py)
+use SIMD matrices on dense inputs. Here each group unpacks a stripe of eight
+GGUF rows once for sixteen tokens. See also the ggml dispatcher above.
+No direct paper or indexed X comparison identified. Native X unavailable.

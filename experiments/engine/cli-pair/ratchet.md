@@ -36,3 +36,38 @@ Candidate won 12/12. Median paired base/candidate latency ratio
 1.07130, 96.14% interval [1.03150, 1.07421],
 two-sided sign p = 0.00048828. 192/192 winners agreed. System swap-out
 increase across the job was 0 bytes. Only this short workload is covered.
+
+## 2. SIMD-group prompt multiplication
+
+Target prompt latency. For native 16- or 32-token chunks, stage one
+packed block from eight output rows and multiply two 8×8 activation
+fragments per inner step. Retain F32 operands and accumulators. Require
+exact independent dyadic fixture controls including 16 and 32 tokens.
+Reassociation may change other scores. Apply the same paired gate.
+
+The 1,024-position run stopped on sustained warning pressure during
+pair 3 with 206,307,328 bytes of additional system swap-outs. Complete
+base/candidate prompt and decode ns, in order, were
+148313000/99510833 and 454985292/445791500 (base first), then
+147214834/106463791 and 439491166/494230875 (candidate first). No decision.
+
+For steps 2–4 use a separate 64-position regime on both binaries, enough
+for the full 31 positions. The smaller KV reservation reduces exposure to
+host pressure. Change only the runner context argument from 1024 to 64.
+One attempt per candidate, same cumulative v2 monitor and previous
+decision criteria. No pooling across contexts or direct llama.cpp claim.
+
+[All pairs](gate2.csv) on macOS-27.3.1-arm64-arm-64bit-Mach-O, battery. Baseline commit
+`53b697a52e691f0e2100abbd3e11a8e19c63cd4a`. Tested candidate tree `589000e91e40f34e8b23600ff1fb016fce29446f`
+before adding results. Release hashes (base then candidate) were
+`8c3048a27f2497313593232b163b353e58d21d001a46dc5709d143b96cdfe903` and `d4a18dd5472f2ac7c9d496419de503d56547235fc0aa52abfc7675b3a8bc880c`.
+
+| Build | Median prompt ms | Median 15-step decode ms | Median total ms | Decode tokens/s |
+| --- | ---: | ---: | ---: | ---: |
+| base | 147.119 | 434.771 | 581.884 | 34.50 |
+| tetanus | 99.519 | 436.718 | 536.163 | 34.35 |
+
+Candidate won 12/12. Median paired base/candidate latency ratio
+1.08821, 96.14% interval [1.08041, 1.09491],
+two-sided sign p = 0.00048828. 192/192 winners agreed. System swap-out
+increase across the job was 0 bytes. Only this short workload is covered.
