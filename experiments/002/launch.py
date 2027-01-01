@@ -16,6 +16,9 @@ from outcomes import report
 from supervisor import execute, key, validate_token
 
 
+PROTOCOL = "single-output-v1"
+
+
 def command(*args):
     return subprocess.check_output(args, text=True, timeout=20).strip()
 
@@ -39,7 +42,9 @@ def metadata(sha, plan):
             or command("sysctl", "-n", "machdep.cpu.brand_string") != "Apple M2"
             or int(command("sysctl", "-n", "hw.memsize")) != 8 * 2**30):
         raise ValueError("require the registered M2 8 GiB host and checkout root")
-    return dict(sha=sha, dependencies=dependencies(), registration=digest(canonical(plan.config).encode()),
+    return dict(sha=sha, protocol=PROTOCOL, requested_outputs=1,
+                requested_outputs_per_sequence=1, dependencies=dependencies(),
+                registration=digest(canonical(plan.config).encode()),
                 hardware=command("sysctl", "-n", "hw.model"),
                 gpu=json.loads(command("system_profiler", "SPDisplaysDataType", "-json"))[
                     "SPDisplaysDataType"][0]["sppci_model"],
@@ -119,6 +124,7 @@ def stop(*_):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("phase", choices=("preflight", "run"))
+    parser.add_argument("--protocol", required=True, choices=(PROTOCOL,))
     parser.add_argument("--released-commit", required=True)
     parser.add_argument("--models", type=Path, required=True)
     parser.add_argument("--mac-slot-granted", action="store_true", required=True)

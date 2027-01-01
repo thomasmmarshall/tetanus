@@ -17,6 +17,7 @@ set -- .github/workflows/codex-reviews.yml .githooks/pre-commit .githooks/pre-pu
     experiments/001/diagnostics.py experiments/001/diagnostics_report.py experiments/001/test_diagnostics.py \
     experiments/002/harness/matched.py experiments/002/harness/test_matched.py \
     experiments/002/live/adapter.py experiments/002/live/test_adapter.py \
+    experiments/002/live/output_policy.h experiments/002/live/test_output.c experiments/002/output-reserve.md \
     experiments/002/live/native.py experiments/002/live/shim.c experiments/002/live/protocol.md \
     experiments/002/candidates.lock experiments/002/preflight/check.py \
     experiments/002/preflight/test_check.py \

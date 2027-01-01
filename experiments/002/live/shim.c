@@ -1,6 +1,7 @@
 // Narrow bridge to the pinned llama.cpp C API. Python owns the phase policy.
 #define _POSIX_C_SOURCE 200809L
 #include <llama.h>
+#include "output_policy.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -95,6 +96,7 @@ struct study_context *study_context_open(struct llama_model *model, int32_t limi
     params.n_batch = params.n_ubatch = (uint32_t) batch;
     params.n_threads = params.n_threads_batch = threads;
     params.n_seq_max = 1;
+    study_reserve_output(&params);
     params.type_k = params.type_v = GGML_TYPE_F16;
     params.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_DISABLED;
     params.offload_kqv = params.op_offload = metal;
@@ -133,7 +135,7 @@ bool study_append(struct study_context *run, const llama_token *tokens, int32_t 
             if (!in_vocab(token) ||
                 llama_batch_ext_add_token(run->batch, 0, token) != j ||
                 !llama_batch_ext_set_pos(run->batch, j, &pos) ||
-                !llama_batch_ext_set_output_logits(run->batch, j, j == width - 1)) return false;
+                !llama_batch_ext_set_output_logits(run->batch, j, study_request_output(j, width))) return false;
         }
         if (llama_process(run->ctx, LLAMA_PROCESS_TYPE_DECODE, run->batch) != 0) return false;
         start += width;

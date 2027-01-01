@@ -4,13 +4,16 @@ Offline hypothesis before testing. A fixed blocked dispatcher should export exac
 
 ## Two separate admissions
 
+Use the [single-output amendment](output-reserve.md) and its additional
+review criteria for all new launches.
+
 Use a fresh, private, clean checkout at the exact reviewed commit. Keep the
 trusted local build environment and models stable. Only after the coordinator
 grants the preflight slot, set SHA to the approved full commit and MODELS to
 the absolute main checkout models directory. Run from the checkout root.
 
 ```sh
-python3 -B experiments/002/launch.py preflight --models "$MODELS" --released-commit "$SHA" --mac-slot-granted
+python3 -B experiments/002/launch.py preflight --protocol single-output-v1 --models "$MODELS" --released-commit "$SHA" --mac-slot-granted
 shasum -a 256 "runs/002-preflight-$SHA/approval.json"
 ```
 
@@ -25,7 +28,7 @@ Only after a fresh grant for that digest (APPROVAL) and SHA, in the same
 checkout and environment, invoke the [registered run](registration.md).
 
 ```sh
-python3 -B experiments/002/launch.py run --models "$MODELS" --released-commit "$SHA" --preflight-sha256 "$APPROVAL" --mac-slot-granted
+python3 -B experiments/002/launch.py run --protocol single-output-v1 --models "$MODELS" --released-commit "$SHA" --preflight-sha256 "$APPROVAL" --mac-slot-granted
 ```
 
 The supervisor verifies the receipt, shim and toolchain metadata, then

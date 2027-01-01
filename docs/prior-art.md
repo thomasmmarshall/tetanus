@@ -413,6 +413,10 @@ aligns models on the same units to compare their successes. The local scorer
 keeps paired correctness, observed label changes and incomplete receipts
 separate and reports descriptive matched counts. Novelty remains open.
 
+## Study 002 single-output reservation · 2027-01-01
+
+Searched `site:arxiv.org chunked prefill Sarathi serving LLM`, `site:github.com/ggml-org/llama.cpp "n_outputs_max" graph reserve logits`, `"n_ubatch" "memory" site:github.com/ggml-org/llama.cpp/discussions/` and `site:x.com llama.cpp n_outputs_max logits memory reserve`. [SARATHI](https://arxiv.org/abs/2308.16369) schedules chunked prefills alongside decodes. The [llama.cpp implementation](https://github.com/ggml-org/llama.cpp/blob/master/src/llama-context.cpp) and [batch terminology discussion](https://github.com/ggml-org/llama.cpp/discussions/10260) distinguish context and batch controls. The installed 7b923e60a header exposes output count limits independently. We keep the registered token batch fixed and cap graph output rows to match actual last-position requests. No relevant indexed X result surfaced and native X search was unavailable. Novelty remains open.
+
 ## Matched Qwen3 reasoning-budget harness · 2027-01-01
 
 Searched `arxiv Qwen3 technical report thinking budget 2505.09388`, `Qwen3 technical report thinking budget 2507 instruct thinking apply chat template official huggingface Qwen`, `site:huggingface.co/Qwen/Qwen3-4B-Instruct-2507 enable_thinking not supported template`, `llama.cpp reasoning budget grammar Qwen3 thinking github discussion reasoning budget`, `site:x.com Qwen 4B Thinking 2507 QwenLM thinking budget`, and `site:x.com/QwenLM "Qwen3-4B-Thinking-2507" budget`. Indexed X searches yielded no relevant posts. Direct X coverage was unavailable.
