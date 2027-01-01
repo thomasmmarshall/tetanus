@@ -260,7 +260,7 @@ def replay(directory, mode, job_status, deadline):
             require(ACCEPTANCE <= row.keys(), "monitor-error-without-observation")
         if inferred == "probe-deadline":
             require(explicit is not None, "unrecorded-probe-deadline")
-            require(recorded in (None, inferred), "recorded-stop-contradiction")
+            require(recorded == inferred, "recorded-stop-contradiction")
         elif recorded == "probe-deadline" and ACCEPTANCE <= row.keys():
             raise Invalid("recorded-stop-contradiction")
         if first is not None:

@@ -133,6 +133,9 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(self.run_replay()["first_host_stop"]["observed_rule"], "sustained-warning")
         row = dict(self.rows[-1], completed_ns=self.rows[-1]["started_ns"] + 2 * S)
         self.write("000004-finish.json", json.dumps(row))
+        self.assertEqual(self.run_replay()["reason"], "recorded-stop-contradiction")
+        self.write("000004-finish.json", json.dumps(dict(row, error="host probe deadline reached")))
+        self.status(first="host probe deadline reached", final="host probe deadline reached")
         self.assertEqual(self.run_replay()["first_host_stop"]["observed_rule"], "probe-deadline")
 
     def test_known_stop_reason_requires_matching_evidence(self):
@@ -153,7 +156,11 @@ class ReplayTests(unittest.TestCase):
         self.status(first="critical memory pressure")
         checked = self.run_replay(worker="stopped")
         self.assertEqual(checked["reason"], "unrecorded-probe-deadline")
-        row = dict(self.rows[-1], error="host probe deadline reached")
+        row = dict(self.rows[-1], error="synthetic unrelated error")
+        self.write("000003-finish.json", json.dumps(row))
+        self.status(first="critical memory pressure", final="synthetic unrelated error")
+        self.assertEqual(self.run_replay(worker="stopped")["reason"], "recorded-stop-contradiction")
+        row["error"] = "host probe deadline reached"
         self.write("000003-finish.json", json.dumps(row))
         self.status(first="critical memory pressure", final="host probe deadline reached")
         checked = self.run_replay(worker="stopped")
