@@ -113,7 +113,7 @@ flags, locked model revision and hashes. With raw files kept local, an
 independent offline calculation checked the archived reference and verification
 hashes against the worker receipt, matched the release executable hash, and
 recomputed the diagnostics exactly. For each row with differences
-(d_i = mathrm{candidate}_i - mathrm{reference}_i), compute
-(max_i |d_i|) and (sqrt{sum_i d_i^2/n}). It also matched the counters
+`d_i = candidate_i - reference_i`, compute
+`max(abs(d_i))` and `sqrt(sum(d_i^2) / n)`. It also matched the counters
 and memory-free percentages from the raw macOS snapshots to the resource
 receipt. No held-out trace was used.
