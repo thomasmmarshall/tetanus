@@ -635,3 +635,5 @@ The [four-token prompt integration](../experiments/engine/cli-pair.md#four-token
 [Vocabulary head gate](../experiments/engine/cli-pair/ratchet.md#3-q6_k-vocabulary-head)
 
 [Gate and up fusion](../experiments/engine/cli-pair/ratchet.md#4-gate-and-up-fusion)
+
+[Load-time weight interleave](../experiments/engine/cli-pair/ratchet.md#5-load-time-weight-interleave)
