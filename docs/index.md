@@ -157,11 +157,11 @@ The Rust planner consumes aggregate scores and returns one ordered keep list per
 
 [Five intact profiles and data](../experiments/001/results.md) · 840 episodes on the M2. No model solved a full pair. Qwen3 4B missed the 16/20 guided inline threshold, so pause pruning and diagnose the response interface. System swap-outs rose on Qwen3 4B and Granite.
 
-[Citation and arithmetic preregistration](../experiments/001/citation.md) · The [format diagnostic](../experiments/001/diagnostics-results.md) recovered schema validity but solved zero of 20 pairs. A scripted rehearsal covers 56 synthetic episodes. Model evaluation remains unscheduled.
+[Citation and arithmetic preregistration](../experiments/001/citation.md) · The [format diagnostic](../experiments/001/diagnostics-results.md) recovered schema validity but solved zero of 20 pairs. A scripted rehearsal covers 56 synthetic episodes. The [physical M2 run](../experiments/001/citation-results.md) gained one strict pair out of six with the worksheet, with or without citation guidance. Neither absent pair passed.
 
 [Citation telemetry](../experiments/001/citation-telemetry.md) checks the verified manifest entry and execution controls. Synthetic tests cover zero and increasing swap counts, counter failures and aborted runs. No inference or memory measurement.
 
-The [integrated runner](../experiments/001/citation-runner.md) completed the 56 scripted episodes offline and stopped on an injected backend failure. No model run has been released.
+The [integrated runner](../experiments/001/citation-runner.md) completed the 56 scripted episodes offline and stopped on an injected backend failure. The subsequent model run completed with no swap-out increase.
 
 The [citation episode adapter](../experiments/001/citation_adapter.py) reuses the pilot turn loop and starts a fresh Rust tool session per episode. Offline checks compare raw replies, tool isolation and budget failures with scripted backends. No model or performance measurements.
 
