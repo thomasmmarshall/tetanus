@@ -32,6 +32,10 @@ The [offline schedule and analysis](../experiments/engine/e00/protocol.md) check
 
 [Prior work](prior-art.md#checkout-launcher--2027-01-01). A symlink to [the launcher](../scripts/tetanus) should follow local source changes and stop on build failure. [The regression test](../scripts/test-launcher) builds a synthetic Rust binary, modifies its output and introduces a compile error. Require the expected output on both successful launches, preserved arguments and working directory, default and overridden model paths, then a failing exit with no stale output. Stop at any mismatch. All cases passed locally on macOS with Rust 1.101.0. No inference or performance measurement.
 
+## 2027-01-01 · Instruct physical microbatch diagnostic
+
+[Physical microbatch 64](../experiments/002/allocation.md) retains logical batch 512 and the eight allocation barriers. Synthetic checks enforce the unchanged matched runtime. The separate diagnostic requires a fresh physical grant.
+
 ## 2027-01-01 · Study 002 candidate models
 
 [Artifact pins and engine workload](../experiments/002/models.md) cover the matched 4B systems and later capacity comparison. Only repository metadata and static memory arithmetic were checked. No download or inference.

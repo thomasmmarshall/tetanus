@@ -8,7 +8,46 @@ before allocating the empty context. An earlier or later change or a clean
 exit does not support this prediction. This probe is diagnostic only.
 It cannot authorize generation or complete either checkpoint preflight.
 
-## Instruct-cache-v1 amendment · 2027-01-01
+## Instruct-ub64-v1 · 2027-01-01
+
+The cache diagnostic first saw warning pressure and 2,968 additional
+16 KiB swap-out pages while the empty context was live. The hypothesis
+for a separate diagnostic is that reducing physical microbatch capacity
+from 512 to 64 lowers the MTL0 compute reservation below 172.01 MiB and
+allows normal pressure with zero swap-out growth through teardown.
+An earlier stop leaves the reservation contrast unmeasured. Any guard
+stop fails readiness, even if the compute reservation falls.
+
+Use exactly the eight cache-diagnostic barriers and all its controls below,
+changing only physical microbatch capacity. Keep the logical batch at 512,
+one output per sequence and globally, 2,048 positions, F16 KV, four threads,
+the same Instruct pin and the same descriptor-scoped verification cache
+option. Expect 288 MiB of KV. Require exact native readback of logical and
+physical limits. Record peak RSS by edge, first abnormal sample, overall
+swap delta, native placement and buffer reservations when reached. No
+attribution from individual samples. No throughput or accuracy comparisons.
+
+Only on a separate direct grant in a fresh private checkout at the approved
+merged revision, run once. Reserve five minutes including setup. The
+180-second deadline covers normal teardown. Keep exclusivity through
+emergency cleanup and final sampling. No retries, decode or token plans.
+
+```sh
+python3 -B experiments/002/diagnose.py --protocol instruct-ub64-v1 --models "$MODELS" --released-commit "$SHA" --mac-slot-granted
+```
+
+The matched dispatcher still requires 512/512. A successful empty context
+would require further review before considering a new matched protocol.
+Different microbatches can change numerical behavior. The shim uses a new
+entry-point name so stale bindings fail before model access.
+
+Offline checks passed for six diagnostic tests, ten adapter tests and
+nineteen dispatcher tests. The synthetic native call checks both 512/64
+and the unchanged 512/512 default. Matched runtime validation rejects
+512/64. The trusted local compiler built the revised shim and bound it
+against llama.cpp 1.2.0 without opening weights.
+
+## Historical Instruct-cache-v1 amendment · 2027-01-01
 
 The previous protocol first observed warning pressure after native load
 and before context creation. This separate diagnostic tests whether avoiding

@@ -21,7 +21,8 @@ from supervisor import Monitor, host_sample
 
 
 PHASES = ("spawn", "verified", "backend", "loaded", "allocated", "freed", "unloaded", "closed")
-PROTOCOL = "instruct-cache-v1"
+PROTOCOL = "instruct-ub64-v1"
+MICROBATCH = 64
 
 
 def probe(channel, models, library, artifact, controls):
@@ -33,7 +34,7 @@ def probe(channel, models, library, artifact, controls):
     try:
         edge("spawn")
         runtime = RuntimeSettings(controls["context_limit"], controls["batch_size"],
-                                  controls["threads"], controls["metal"])
+                                  controls["threads"], controls["metal"], microbatch=MICROBATCH)
         with verify_checkpoint(Checkpoint.INSTRUCT_2507, models, uncached=True) as verified:
             if verified.artifact_id != artifact:
                 raise ValueError("wrong Instruct identity")
@@ -41,7 +42,7 @@ def probe(channel, models, library, artifact, controls):
             with open_model(library, verified, runtime, after_backend=lambda: edge("backend")) as model:
                 edge("loaded")
                 with model.open_context(runtime.context_limit, controls["seed"]):
-                    validate_runtime(model.effective_settings, controls)
+                    validate_runtime(model.effective_settings, controls, diagnostic_microbatch=MICROBATCH)
                     edge("allocated")
                 edge("freed")
             edge("unloaded")
@@ -122,6 +123,7 @@ def main():
             info = metadata(args.released_commit, plan)
             library = compile_shim(directory / "shim.dylib")
             emit(dict(event="diagnostic", argv=sys.argv, diagnostic=PROTOCOL,
+                      logical_batch=plan.config["settings"]["batch_size"], microbatch=MICROBATCH,
                       provenance=info, shim=digest(library.read_bytes())))
             measure(args.models, library, plan.arms[0].artifact_id, plan.config["settings"], emit)
         except BaseException as exc:

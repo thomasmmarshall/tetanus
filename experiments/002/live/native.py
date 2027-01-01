@@ -7,6 +7,7 @@ from pathlib import Path
 import shlex
 import subprocess
 from threading import Lock
+from typing import Optional
 
 
 HERE = Path(__file__).resolve().parent
@@ -29,11 +30,15 @@ class RuntimeSettings:
     batch: int = 512
     threads: int = 4
     metal: bool = True
+    microbatch: Optional[int] = None
 
     def __post_init__(self):
+        if self.microbatch is None:
+            object.__setattr__(self, "microbatch", self.batch)
         if (type(self.metal) is not bool
                 or any(type(value) is not int or not 0 < value <= SIZE_LIMIT
-                       for value in (self.context_limit, self.batch, self.threads))
+                       for value in (self.context_limit, self.batch, self.threads, self.microbatch))
+                or self.microbatch > self.batch
                 or self.batch > self.context_limit):
             raise ValueError("invalid native runtime settings")
 
@@ -70,7 +75,7 @@ def _bind(path):
         "is_eog": (_ID, _HANDLE, _ID),
         "tokenize": (_ID, _HANDLE, c.c_char_p, _ID, _IDS, _ID, _BOOL, _BOOL),
         "detokenize": (_ID, _HANDLE, _IDS, _ID, c.POINTER(c.c_char), _ID),
-        "context_open": (_HANDLE, _HANDLE, _ID, _ID, _ID, _BOOL),
+        "context_open_batched": (_HANDLE, _HANDLE, _ID, _ID, _ID, _ID, _BOOL),
         "context_free": (None, _HANDLE),
         "context_capacity": (c.c_uint32, _HANDLE),
         "append": (_BOOL, _HANDLE, _IDS, _ID),
@@ -177,8 +182,8 @@ class _Session:
             raise RuntimeError("only one native context per model session")
         # Greedy selection never draws from an RNG. Validate the case seed without
         # passing it to a random sampler.
-        handle = self.lib.study_context_open(self._live(), context_limit, settings.batch,
-                                             settings.threads, settings.metal)
+        handle = self.lib.study_context_open_batched(
+            self._live(), context_limit, settings.batch, settings.microbatch, settings.threads, settings.metal)
         if not handle:
             raise RuntimeError("llama.cpp could not establish the registered context")
         context = _Context(self.lib, handle)
@@ -211,7 +216,7 @@ class _Session:
             "context_limit": self.settings.context_limit,
             "allocated_context_capacity": self.capacity,
             "batch": self.settings.batch,
-            "microbatch": self.settings.batch,
+            "microbatch": self.settings.microbatch,
             "threads": self.settings.threads,
             "batch_threads": self.settings.threads,
             "sequences": 1,

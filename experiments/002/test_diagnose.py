@@ -46,6 +46,7 @@ class Diagnostic(unittest.TestCase):
             trace.append("exit " + name)
 
         def load(library, verified, runtime, *, after_backend):
+            self.assertEqual((runtime.batch, runtime.microbatch), (512, 64))
             after_backend()
             return scoped("model", model)
 
@@ -59,7 +60,8 @@ class Diagnostic(unittest.TestCase):
               patch.object(d, "validate_runtime") as validate):
             d.probe(channel, None, None, "a", d.read_registration()["settings"])
         verify.assert_called_once_with(d.Checkpoint.INSTRUCT_2507, None, uncached=True)
-        validate.assert_called_once()
+        validate.assert_called_once_with(model.effective_settings, d.read_registration()['settings'],
+                                         diagnostic_microbatch=64)
         self.assertEqual(trace, ["spawn", "enter file", "verified", "backend", "enter model", "loaded",
                                  "enter context", "allocated", "exit context", "freed",
                                  "exit model", "unloaded", "exit file", "closed"])
@@ -75,6 +77,24 @@ class Diagnostic(unittest.TestCase):
         self.assertEqual(lib.study_backend_init.call_count, 2)
         self.assertEqual(lib.study_backend_free.call_count, 2)
         lib.study_model_open.assert_not_called()
+
+    def test_diagnostic_microbatch_cannot_pass_matched_runtime(self):
+        settings = d.read_registration()["settings"]
+        model = object.__new__(native._Session)
+        model.lib = Mock()
+        model.model = 1
+        model.context_live = False
+        model.capacity = None
+        model.settings = native.RuntimeSettings(microbatch=64)
+        model.lib.study_context_capacity.return_value = 2048
+        with model.open_context(2048, 0):
+            model.lib.study_context_open_batched.assert_called_once_with(1, 2048, 512, 64, 4, True)
+            d.validate_runtime(model.effective_settings, settings, diagnostic_microbatch=64)
+            with self.assertRaises(ValueError):
+                d.validate_runtime(model.effective_settings, settings)
+        for value in (0, True, 513):
+            with self.assertRaises(ValueError):
+                native.RuntimeSettings(microbatch=value)
 
     def test_wrong_ack_cannot_start_verification(self):
         channel = Mock()

@@ -86,14 +86,17 @@ void study_context_free(struct study_context *run) {
     free(run);
 }
 
-struct study_context *study_context_open(struct llama_model *model, int32_t limit,
-                                         int32_t batch, int32_t threads, bool metal) {
+struct study_context *study_context_open_batched(struct llama_model *model, int32_t limit,
+                                                 int32_t batch, int32_t microbatch,
+                                                 int32_t threads, bool metal) {
+    if (microbatch <= 0 || microbatch > batch) return NULL;
     struct study_context *run = calloc(1, sizeof *run);
     if (!run) return NULL;
     run->limit = limit;
     struct llama_context_params params = llama_context_default_params();
     params.n_ctx = (uint32_t) limit;
-    params.n_batch = params.n_ubatch = (uint32_t) batch;
+    params.n_batch = (uint32_t) batch;
+    params.n_ubatch = (uint32_t) microbatch;
     params.n_threads = params.n_threads_batch = threads;
     params.n_seq_max = 1;
     study_reserve_output(&params);
@@ -104,7 +107,7 @@ struct study_context *study_context_open(struct llama_model *model, int32_t limi
     run->ctx = llama_init_from_model(model, params);
     if (!run->ctx || llama_n_ctx_seq(run->ctx) < (uint32_t) limit ||
         llama_n_batch(run->ctx) != (uint32_t) batch ||
-        llama_n_ubatch(run->ctx) != (uint32_t) batch ||
+        llama_n_ubatch(run->ctx) != (uint32_t) microbatch ||
         llama_n_seq_max(run->ctx) != 1 ||
         llama_n_threads(run->ctx) != threads || llama_n_threads_batch(run->ctx) != threads) {
         study_context_free(run);

@@ -12,12 +12,13 @@ from plan import canonical, digest
 from preflight.check import prepare_request, verify_checkpoint
 
 
-def validate_runtime(runtime, settings):
+def validate_runtime(runtime, settings, *, diagnostic_microbatch=None):
     controls = dict(backend=LLAMA_BUILD.decode("ascii"), llama_version=LLAMA_VERSION,
                     ggml_version=GGML_VERSION, device="MTL0", requested_gpu_layers=-1,
                     kv_type="f16", flash_attention="disabled", context_limit=settings["context_limit"],
                     allocated_context_capacity=settings["context_limit"], batch=settings["batch_size"],
-                    microbatch=settings["batch_size"], threads=settings["threads"],
+                    microbatch=(settings["batch_size"] if diagnostic_microbatch is None
+                                else diagnostic_microbatch), threads=settings["threads"],
                     batch_threads=settings["threads"], sequences=1,
                     sampling="greedy-lowest-token-id-on-tie")
     if canonical(runtime) != canonical(controls):
