@@ -1,0 +1,17 @@
+#!/bin/sh
+# Install by absolute symlink so a pull also updates this launcher.
+set -eu
+unset CDPATH
+launcher=$(realpath "$0")
+root=$(dirname "$(dirname "$launcher")")
+export TETANUS_MODELS_DIR="${TETANUS_MODELS_DIR:-$root/models}"
+
+# Resolve Cargo configuration and toolchains inside the trusted checkout.
+# Pin the output path even if another project exported its own build settings.
+host=$(cd "$root" && rustc --print host-tuple)
+(
+    cd "$root"
+    cargo build --locked --quiet --release --bin tetanus --target "$host" --target-dir "$root/target"
+)
+# Preserve the caller's working directory, terminal and process signals.
+exec "$root/target/$host/release/tetanus" "$@"

@@ -12,6 +12,8 @@ Maintainers will triage reports privately and coordinate disclosure with the rep
 
 ## Model provenance and local execution
 
+The optional `scripts/tetanus` development symlink builds and runs the local checkout with your privileges on each invocation. Trust the working tree, including uncommitted changes, its parent directories, build configuration, dependencies, toolchain and environment. Review updates before launching. Avoid using this checkout for untrusted pull requests.
+
 - Use [the model lock](experiments/baseline-models.lock) for pinned source revisions, filenames, sizes and SHA-256 hashes. Run `scripts/models fetch` or `scripts/models verify` from the repository root before use. Keep the same absolute `TETANUS_MODELS_DIR` for verification, inspection, chat and benchmarking if you override the default. The picker, inspector and benchmark launcher check file sizes. The inspector parses bounded GGUF metadata directly. Run the verification script for content hashes. A matching hash confirms the file matches the manifest. Use model publishers you trust.
 - Chat and inference benchmarks launch `llama-cli` and `llama-bench` from your `PATH` with `--offline`. Use trusted executables and a trusted model directory, including when setting `TETANUS_MODELS_DIR`. The subprocesses run with your account's permissions. Offline mode provides no OS sandbox. Model fetching accesses the network separately.
 - The macOS benchmark monitor samples system conditions and can stop its own child process. It cannot enforce a hard memory cap. The interactive chat process has no benchmark monitor. Avoid oversized models when the machine is under load.

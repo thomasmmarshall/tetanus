@@ -1,11 +1,13 @@
-//! Dependency-free scalar CPU reference for dense, tied-embedding Qwen3.
+//! Dependency-free scalar CPU references for Qwen3 and packed ternary matrices.
 //!
-//! This reference uses f64 and accepts in-memory weights and unpadded token IDs.
+//! The dense, tied-embedding Qwen3 reference uses f64, in-memory weights and unpadded token IDs.
 //! It implements full causal attention with unscaled, split-half RoPE.
 
 #![forbid(unsafe_code)]
 
 use std::fmt;
+
+pub mod ternary;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Config {
