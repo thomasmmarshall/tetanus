@@ -271,6 +271,10 @@ The [observation supervisor](../experiments/qwen3-reference/sequence_observation
 
 The [Metal sequence supervisor](../experiments/qwen3-reference/layer_sequence.py) verifies the archived F64 calibration trace and receipt before dispatching one worker for `[0, 42, 42]`. The four schedules must agree within Metal. Comparisons against the three reference positions remain Unchecked. The [integrated worker protocol](../experiments/qwen3-reference/full-sequence.md) stopped before comparison after a 72.25 MiB increase in system swap-outs. The worker exited 0 and the supervisor exited 1.
 
+## 2027-01-01 · Observed 28-layer sequence
+
+The [prospective correctness protocol](../experiments/qwen3-reference/sequence-observation.md) pairs four fresh Metal schedules with host monitoring and 23 resource snapshots. The earlier zero-swap failure stands. No pool or weight reuse intervention is included.
+
 ## 2027-01-01 · Pinned Qwen3 sequence supervisor
 
 The [three-token supervisor](../experiments/qwen3-reference/block_sequence.py) checks four partitions of `[0, 42, 42]` for exact F32 agreement within each arm and verifies K/V cache rounding. It reports nine CPU versus Metal diagnostics per position as Unchecked. The [physical calibration](../experiments/qwen3-reference/joined-sequence.md) completed all four schedules.
