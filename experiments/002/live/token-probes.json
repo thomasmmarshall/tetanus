@@ -1,0 +1,27 @@
+{
+  "add_special": false,
+  "apply_template": false,
+  "vocab_size": 151936,
+  "eog": [151643, 151645],
+  "probes": [
+    ["<|im_start|>user\nQ<|im_end|>\n<|im_start|>assistant\n", true, [151644, 10, 11, 12, 151645, 11, 151644, 13, 11]],
+    ["<|im_start|>user\nQ<|im_end|>\n<|im_start|>assistant\n<think>\n", true, [151644, 10, 11, 12, 151645, 11, 151644, 13, 11, 151667, 11]],
+    ["<|im_start|>", true, [151644]],
+    ["<|im_end|>", true, [151645]],
+    ["<think>", true, [151667]],
+    ["</think>", true, [151668]],
+    ["<|im_end|>", false, [20, 21, 22]],
+    ["</think>", false, [23, 24]],
+    [" A\r\n", false, [25, 5, 26, 11]],
+    ["\u00e9", false, [27]],
+    ["e\u0301", false, [28, 29]],
+    ["A", false, [5]],
+    ["AB", false, [5, 7]],
+    ["C", false, [8]]
+  ],
+  "terminated": [
+    ["A<|im_end|>", [5, 151645]],
+    ["AB<|im_end|>", [5, 7, 151645]],
+    ["C<|im_end|>", [8, 151645]]
+  ]
+}
