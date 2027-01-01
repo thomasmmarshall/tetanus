@@ -34,11 +34,19 @@ pub(super) fn rms_norm(input: &[f32], gain: &[f32], epsilon: f32) -> OpResult<Ve
             .sum::<f32>()
             / head.len() as f32;
         let denominator = (mean_square + (root_epsilon / scale).powi(2)).sqrt();
-        output.extend(
-            head.iter()
-                .zip(gain)
-                .map(|(&value, &weight)| (value / scale / denominator) * weight),
-        );
+        output.extend(head.iter().zip(gain).map(|(&value, &weight)| {
+            let scaled = value / scale;
+            let normalized = scaled / denominator;
+            // A learned gain can restore a tiny nonzero lane to F32 range.
+            if value != 0.0
+                && (scaled.abs() < f32::MIN_POSITIVE || normalized.abs() < f32::MIN_POSITIVE)
+            {
+                (f64::from(value) / f64::from(scale) / f64::from(denominator) * f64::from(weight))
+                    as f32
+            } else {
+                normalized * weight
+            }
+        }));
     }
     check_finite(&output)?;
     Ok(output)
@@ -180,6 +188,21 @@ mod tests {
             rms_norm(&[f32::MAX, f32::MAX], &[1.0, 1.0], 1e-6),
             Ok(vec![1.0, 1.0])
         );
+    }
+
+    #[test]
+    fn learned_gain_preserves_signed_tiny_lanes_in_large_heads() {
+        for (large, small) in [(f32::MAX, f32::MIN_POSITIVE), (1e30, 1e-30)] {
+            for value in [small, -small] {
+                let actual = rms_norm(&[large, value], &[1.0, large], 1e-6).unwrap();
+                let expected = f64::from(value) * 2.0_f64.sqrt();
+                assert!(
+                    (f64::from(actual[1]) / expected - 1.0).abs() < 2e-7,
+                    "{actual:?}"
+                );
+                assert_eq!(actual[1].is_sign_negative(), value.is_sign_negative());
+            }
+        }
     }
 
     #[test]
