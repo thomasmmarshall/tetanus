@@ -1,6 +1,6 @@
 # E00 · Identical-control calibration
 
-Schedule, supervision and analysis are ready for a separately authorized run. No model runs, timing results or energy evidence. The [engine protocol](../protocol.md) governs release and replication.
+The [first physical series](results.md) failed pp512 calibration. Latency comparisons remain blocked. No energy evidence. The [engine protocol](../protocol.md) governs release and replication.
 
 ## Hypothesis and controls
 
