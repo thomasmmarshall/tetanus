@@ -187,3 +187,43 @@ fn consistent_head_swap_needs_an_independent_value_tap() {
     );
     assert_eq!(report.metrics.max_abs, 1.0);
 }
+
+#[test]
+fn single_post_swiglu_row_needs_no_other_tap_for_reduction() {
+    use tetanus_reference::{activation::TiledPromptMeans, activation_readback};
+
+    let fixture = BlockFixture::new();
+    assert!(TAPS.contains(&("post_swiglu", 1, 6144, 4)));
+    let span = fixture.span("post_swiglu");
+    assert_eq!(span.len(), 24_576);
+    // Populate only this span, leaving every other output poisoned.
+    let mut image = fixture.bytes().to_vec();
+    let expected = oracle::expected();
+    assert_eq!(expected["post_swiglu"].len(), block::FF);
+    for (slot, &x) in image[span.clone()]
+        .as_chunks_mut::<4>()
+        .0
+        .iter_mut()
+        .zip(&expected["post_swiglu"])
+    {
+        slot.copy_from_slice(&(x as f32).to_le_bytes());
+    }
+    let tap = fixture.tap(&image, "post_swiglu").unwrap();
+    assert_eq!(tap.as_ptr(), image[span.start..].as_ptr());
+    let row: Vec<f32> = tap
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|x| f32::from_le_bytes(*x))
+        .collect();
+    assert_eq!(size_of_val(row.as_slice()), span.len());
+    let dense = activation_readback::means(block::FF, &row, &[true], &[1]).unwrap();
+    let mut online = TiledPromptMeans::new(block::FF, &[1]).unwrap();
+    online.push(&row, &[true]).unwrap();
+    let summary = online.finish().unwrap();
+    assert_eq!(size_of_val(summary.as_slice()), 49_152);
+    assert_eq!(dense, summary);
+    for (score, value) in summary.into_iter().zip(row) {
+        assert_eq!(score, f64::from(value.abs()));
+    }
+}
