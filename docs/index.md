@@ -119,6 +119,8 @@ The Rust planner consumes aggregate scores and returns one ordered keep list per
 
 [Citation and arithmetic preregistration](../experiments/001/citation.md) · The [format diagnostic](../experiments/001/diagnostics-results.md) recovered schema validity but solved zero of 20 pairs. A scripted rehearsal covers 56 synthetic episodes. Model evaluation remains unscheduled.
 
+The [citation episode adapter](../experiments/001/citation_adapter.py) reuses the pilot turn loop and starts a fresh Rust tool session per episode. Offline checks compare raw replies, tool isolation and budget failures with scripted backends. No model or performance measurements.
+
 ## 2027-01-01 · Streaming terminal Markdown
 
 **Smoke check design.** With build 13368 (7b923e60a) and manifest-verified Qwen3.5-0.8B, send two synthetic prompts through the picker, then use `/exit`. Use the same prompts in a plain-text control run. The pass conditions are visible output before the reply is complete, a second prompt, a clean exit, and ordinary Markdown characters and indentation surviving display. Synthetic unit cases independently check read boundaries, UTF-8, and terminal control characters. Stop at the first failed condition and diagnose the stream or model. This checks display behavior without timing inference or evaluating answer quality. [Prior work](prior-art.md#streaming-terminal-markdown--2027-01-01)
