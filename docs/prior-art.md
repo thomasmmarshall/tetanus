@@ -695,6 +695,10 @@ Searched `site:arxiv.org transformer activation tracing numerical differences in
 
 For the same-source cache check, searched `IEEE binary16 tie nearest half conversion signed zero rust half from_f32 github test routine Metal float to half` and `site:x.com float16 KV cache rounding signed zero binary16 round to nearest`. See the [Metal specification](https://developer.apple.com/metal/Metal-Shading-Language-Specification.pdf), [half-rs](https://github.com/VoidStarKat/half-rs) and [Imath](https://cary-ilm-imath.readthedocs.io/_/downloads/en/stable/pdf/#page=12) for storage and conversion precedents. The test isolates rounding of the actual projection, including signed zero. No usable indexed X result surfaced. Native X was unavailable.
 
+## Packed prompt activation sharing across output rows · 2027-01-01
+
+Searched `Metal Apple GPU activation threadgroup shared quantized prefill matmul MLX llama.cpp Q4 activation tiling arxiv`, `site:github.com llama.cpp Metal quantized matrix multiply threadgroup activation prefill shared` and `site:x.com Metal Apple silicon llama.cpp activation tile threadgroup prefill`. The [llama.cpp Metal GEMM](https://github.com/ggml-org/llama.cpp/blob/master/ggml/src/ggml-metal/kernels/mul_mm.metal) and its [public layout discussion](https://github.com/ggml-org/llama.cpp/issues/5197) describe tiling packed products. [SpQt](https://arxiv.org/abs/2511.04477) co-designs activation work assignment with a different quantized layout. This candidate adds four output SIMD groups to the existing four-token tile and stages the shared F32 inputs while retaining the existing packed layout, per-lane accumulation order and SIMD reduction. No directly relevant indexed X discussion surfaced. Native X and private discussions were unavailable. Novelty remains open.
+
 ## E16 bounded activation tiles · 2027-01-01
 
 Searched `PyTorch forward hook online reduction activation statistics streaming full hidden states sparsegpt wanda channel pruning sum square GitHub`, `arxiv Wanda 2306.11695 activation norm no weight updates`, `GitHub locuslab wanda layerwrapper scaler_row add_batch activation sum squares`, `site:discuss.pytorch.org forward hooks save activation to cpu memory intermediate output`, `site:x.com model activation statistics forward hook streaming readback GPU activation pruning Wanda` and `site:x.com OR site:twitter.com Wanda activation norm pruning Sun Liu Bair Kolter`. [Wanda](https://arxiv.org/abs/2306.11695) and its [implementation](https://github.com/locuslab/wanda/blob/main/lib/layerwrapper.py) accumulate norms from activations. [TorchLens](https://pmc.ncbi.nlm.nih.gov/articles/PMC10474256/) extracts hidden activations, and a [PyTorch discussion](https://discuss.pytorch.org/t/forward-hook-cuda-out-of-memory-despite-detach-gc-collect-and-cuda-empty-cache/174343/3) reports host memory limits when retaining them. The existing E16 reducer uses prompt-equal mean absolute post-SwiGLU activations. The new control feeds it bounded synthetic tiles with explicit physical prompt ends and valid rows. The indexed X queries yielded no relevant post. Native X coverage was unavailable. Novelty remains open.
@@ -879,6 +883,24 @@ the same control flow used by the all-layer executor. No directly
 matching paper or indexed X discussion surfaced. Native X search was
 unavailable. Novelty remains open.
 
+## Q6_K vocabulary-head row pairing · 2027-01-01
+
+Searched `llama.cpp ggml metal kernel_mul_mv_q6_K Q6_K simdgroup nrows
+matrix vector apple m2 output head`, `MLX quantized matvec Metal qmv_fast
+Apple SIMD multiple output rows`, `site:arxiv.org memory bandwidth
+quantized LLM inference Apple Silicon matrix vector m2` and
+`site:x.com llama.cpp Q6_K Metal Apple Silicon matvec output head performance`.
+[llama.cpp's Metal constants](https://github.com/ggml-org/llama.cpp/blob/master/ggml/src/ggml-metal/ggml-metal-impl.h)
+already assign two output rows per SIMD group to Q6_K.
+[MLX](https://github.com/ml-explore/mlx/blob/main/mlx/backend/metal/kernels/quantized.h)
+also groups rows for quantized matvec, with its own affine packing.
+[Benazir and Lin](https://arxiv.org/abs/2508.08531) analyze quantized
+inference bottlenecks on Apple Silicon. This candidate specializes
+Tetanus's existing FP32 lane arithmetic to the eight GGUF blocks in the
+2048-column Qwen3 head and shares the input loads across two output
+accumulators. Indexed X returned no directly relevant result. Native X
+search was unavailable. Novelty remains open.
+
 ## E10 one requested vocabulary projection · 2027-01-01
 
 Searched `llama.cpp last token logits output selection llama_batch logits flag ggml graph output gather GitHub`, `arxiv last token logits prefill inference selective output projection chunked prefill Sarathi` and `site:x.com llama.cpp only last token logits prefill output selection`. [llama.cpp's batch implementation](https://github.com/ggml-org/llama.cpp/blob/master/src/llama-batch.cpp) and [public API](https://github.com/ggml-org/llama.cpp/blob/master/include/llama.h) describe selecting which input tokens produce outputs. [SARATHI](https://arxiv.org/abs/2308.16369) splits the prompt into chunks for scheduling. Here final RMS still covers all active rows, and the adapter writes only the absolute position-two vocabulary row into the existing retained destination. Indexed X produced no directly relevant discussion. Native X was unavailable. Novelty remains open.
@@ -916,3 +938,7 @@ combines the same-process footprint pair with separately read host pressure
 and cumulative swap pages for phase logging. No directly matching paper or
 indexed X discussion surfaced. Native X search was unavailable. Novelty
 remains open.
+
+### Scale-after-partial decode matvec · 2027-01-01
+
+Searched `llama.cpp Metal Q4_K Q6_K mul_mv scale partial accumulation simdgroup GitHub`, `arxiv fused dequantization matrix vector groupwise weight only AWQ TinyChat scales dot product GEMV`, `site:github.com/ggml-org/llama.cpp discussion metal optimize Q4_K Q6_K matvec dequant scale` and `site:x.com llama.cpp Metal Q4_K dequantization dot product accumulation scales`. [AWQ and TinyChat](https://arxiv.org/abs/2306.00978) motivate fused weight-only kernels. [llama.cpp’s Q4_K OpenCL matvec](https://fossies.org/linux/misc/llama.cpp-1.1.1.tar.gz/llama.cpp-1.1.1/ggml/src/ggml-opencl/kernels/mul_mv_q4_k_f32_flat.cl) also scales code-dot and activation-sum partials, and [a Q4_K discussion](https://github.com/ggml-org/llama.cpp/discussions/6760) explains the separate offset term. This Metal candidate accumulates eight products per lane, uses one 32-lane SIMD group per row and leaves the independent packed decode control available under the existing ABI. These sources provide no M2 result for this mapping. Indexed X yielded no close result and direct search was unavailable. Novelty remains open.

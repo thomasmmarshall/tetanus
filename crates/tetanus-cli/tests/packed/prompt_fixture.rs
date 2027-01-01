@@ -13,7 +13,11 @@ pub(super) struct PromptFixture {
 impl PromptFixture {
     pub fn new(format: PackedFormat, tokens: usize) -> Self {
         assert!(TOKEN_COUNTS.contains(&tokens));
-        let matrix = Fixture::new(format, 7, 768, false);
+        Self::with_rows(format, tokens, 7)
+    }
+
+    pub fn with_rows(format: PackedFormat, tokens: usize, rows: usize) -> Self {
+        let matrix = Fixture::new(format, rows, 768, false);
         let mut input = Vec::with_capacity(tokens * matrix.columns);
         let mut expected = Vec::with_capacity(tokens * matrix.rows);
         for token in 0..tokens {

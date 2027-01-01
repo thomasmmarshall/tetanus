@@ -209,6 +209,42 @@ struct PromptDispatchShape {
     uint reserved;
 };
 
+// Share each loaded activation across two output rows without a barrier.
+template<bool Q4K>
+static void paired_prompt(device const uchar *weights, device const float *input,
+                          device float *output, constant PromptDispatchShape &shape,
+                          uint row, uint lane) {
+    float2 sums[4] = {};
+    for (uint b=0; b<shape.blocks_per_row; ++b) {
+        device const uchar *a = weights + ulong(row)*shape.row_stride_bytes + b*(Q4K ? 144 : 210);
+        device const uchar *z = a + shape.row_stride_bytes;
+        float x[8], y[8];
+        if (Q4K) {
+            q4k_lane_weights(a,lane,x);
+            q4k_lane_weights(z,lane,y);
+        } else {
+            q6k_lane_weights(a,lane,x);
+            q6k_lane_weights(z,lane,y);
+        }
+        #pragma clang loop unroll(full)
+        for (uint k=0;k<8;k++) {
+            const float2 w = float2(x[k],y[k]);
+            #pragma clang loop unroll(full)
+            for (uint t=0;t<4;t++) {
+                sums[t] += w * input[(ulong(t)*shape.blocks_per_row+b)*256+k*32+lane];
+            }
+        }
+    }
+    for (uint t=0;t<4;t++) {
+        const float left = simd_sum(sums[t].x);
+        const float right = simd_sum(sums[t].y);
+        if (lane==0) {
+            output[ulong(t)*shape.rows+row] = left;
+            output[ulong(t)*shape.rows+row+1] = right;
+        }
+    }
+}
+
 template<bool Q4K>
 static void packed_prompt_tile(
     device const uchar *weights,
@@ -226,6 +262,10 @@ static void packed_prompt_tile(
     device const uchar *row_bytes = weights + ulong(group.x) * shape.row_stride_bytes;
     device const float *tile_input = input + ulong(token_start) * columns;
 
+    if (shape.reserved == 1) {
+        paired_prompt<Q4K>(weights, tile_input, output + ulong(token_start)*shape.rows, shape, group.x*2, lane);
+        return;
+    }
     device float *tile_output = output + ulong(token_start) * shape.rows + group.x;
     switch (live_tokens) {
         case 1:

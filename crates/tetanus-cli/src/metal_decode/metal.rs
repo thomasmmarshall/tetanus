@@ -23,7 +23,9 @@ pub struct BufferBinding<'a> {
     pub offset: usize,
 }
 
+#[derive(Clone)]
 pub struct PackedDecode {
+    head: Option<Retained<Pipeline>>,
     q4k: Retained<Pipeline>,
     q6k: Retained<Pipeline>,
 }
@@ -35,16 +37,22 @@ struct DispatchShape {
     reserved: u32,
 }
 
-fn load_pipelines(
+fn load_pipelines<const N: usize>(
     device: &Device,
-    names: [&str; 2],
-) -> Result<[Retained<Pipeline>; 2], DecodeError> {
+    names: [&str; N],
+) -> Result<[Retained<Pipeline>; N], DecodeError> {
     let options = MTLCompileOptions::new();
     options.setLanguageVersion(MTLLanguageVersion::Version2_4);
     // This setter is available on older macOS releases as well.
     #[allow(deprecated)]
     options.setFastMathEnabled(false);
-    let source = NSString::from_str(include_str!("matvec.metal"));
+    let source = NSString::from_str(concat!(
+        include_str!("matvec.metal"),
+        "\n",
+        include_str!("partial.metal"),
+        "\n",
+        include_str!("head.metal")
+    ));
     let library = device
         .newLibraryWithSource_options_error(&source, Some(&options))
         .map_err(|error| DecodeError::Pipeline(error.to_string()))?;
@@ -66,7 +74,13 @@ fn load_pipelines(
         }
         Ok(pipeline)
     };
-    Ok([pipeline(names[0])?, pipeline(names[1])?])
+    let pipelines = names
+        .map(pipeline)
+        .into_iter()
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(pipelines
+        .try_into()
+        .unwrap_or_else(|_| unreachable!("one pipeline per name")))
 }
 
 fn validate_prompt_bindings(
@@ -105,7 +119,28 @@ fn validate_prompt_bindings(
 impl PackedDecode {
     pub fn new(device: &Device) -> Result<Self, DecodeError> {
         let [q4k, q6k] = load_pipelines(device, ["packed_q4k", "packed_q6k"])?;
-        Ok(Self { q4k, q6k })
+        Ok(Self {
+            q4k,
+            q6k,
+            head: None,
+        })
+    }
+
+    /// Session-only projections. Grouped sums can round differently from the
+    /// ordered control. Keep that control on unsupported SIMD widths.
+    pub fn for_session(device: &Device) -> Result<Self, DecodeError> {
+        let [q4k, q6k, head] = load_pipelines(device, ["partial_q4k", "packed_q6k", "head_q6k"])?;
+        if q4k.threadExecutionWidth() != 32 || q6k.threadExecutionWidth() != 32 {
+            return Self::new(device);
+        }
+        let supported = head.threadExecutionWidth() == 32
+            && head.maxTotalThreadsPerThreadgroup() >= 64
+            && device.maxThreadsPerThreadgroup().width >= 64;
+        Ok(Self {
+            q4k,
+            q6k,
+            head: supported.then_some(head),
+        })
     }
 
     /// SIMD lanes per row on the device used to build these pipelines.
@@ -162,7 +197,17 @@ impl PackedDecode {
         input: BufferBinding<'_>,
         output: BufferBinding<'_>,
     ) -> Result<(), DecodeError> {
-        let pipeline = self.pipeline(shape.format);
+        let head = self.head.as_deref().filter(|_| {
+            shape.format == PackedFormat::Q6K
+                && shape.blocks_per_row == 8
+                && shape.row_stride_bytes == 1680
+                && shape.rows == 151_936
+                && weights.offset.is_multiple_of(16)
+        });
+        let (pipeline, rows) = match head {
+            Some(p) => (p, 4),
+            None => (self.pipeline(shape.format), 1),
+        };
         let bindings = [weights, input, output];
         validate_prompt_bindings(pipeline, encoder, shape, tokens, bindings)?;
 
@@ -194,8 +239,12 @@ impl PackedDecode {
                 encoder.setBuffer_offset_atIndex(Some(output.buffer), output_offset, 2);
             }
             encoder.dispatchThreadgroups_threadsPerThreadgroup(
-                grid(shape.rows as usize),
-                grid(pipeline.threadExecutionWidth()),
+                grid(shape.rows as usize / rows),
+                grid(if rows == 4 {
+                    64
+                } else {
+                    pipeline.threadExecutionWidth()
+                }),
             );
         }
         Ok(())

@@ -63,12 +63,15 @@ impl PackedPromptTile {
         let bindings = [weights, input, output];
         validate_prompt_bindings(pipeline, encoder, shape, tokens, bindings)?;
 
+        let paired = pipeline.threadExecutionWidth() == 32
+            && tokens.is_multiple_of(4)
+            && shape.rows.is_multiple_of(2);
         let args = PromptDispatchShape {
             row_stride_bytes: shape.row_stride_bytes as u64,
             blocks_per_row: shape.blocks_per_row,
             rows: shape.rows,
             tokens: token_count,
-            reserved: 0,
+            reserved: u32::from(paired),
         };
 
         encoder.setComputePipelineState(pipeline);
@@ -82,7 +85,7 @@ impl PackedPromptTile {
         }
         encoder.dispatchThreadgroups_threadsPerThreadgroup(
             MTLSize {
-                width: shape.rows as usize,
+                width: shape.rows as usize / if paired { 2 } else { 1 },
                 height: tokens.div_ceil(TILE_TOKENS),
                 depth: 1,
             },
