@@ -5,7 +5,7 @@ use std::{fmt, ops::Range};
 #[cfg(target_os = "macos")]
 mod metal;
 #[cfg(target_os = "macos")]
-pub use metal::{BufferBinding, PackedDecode, PackedEmbeddings};
+pub use metal::{BufferBinding, PackedDecode, PackedEmbeddings, PackedPromptTile};
 
 const BLOCK_COLUMNS: usize = 256;
 

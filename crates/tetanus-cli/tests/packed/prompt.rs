@@ -1,5 +1,7 @@
 use objc2_metal::*;
-use tetanus_cli::metal_decode::{BufferBinding, DecodeError, PackedDecode, PackedFormat};
+use tetanus_cli::metal_decode::{
+    BufferBinding, DecodeError, PackedDecode, PackedFormat, PackedPromptTile,
+};
 
 use super::{Device, SENTINEL, upload};
 use crate::prompt_fixture::{PromptFixture, TOKEN_COUNTS};
@@ -8,8 +10,11 @@ fn check(
     case: &PromptFixture,
     device: &Device,
     queue: &objc2::runtime::ProtocolObject<dyn MTLCommandQueue>,
-    decode: &PackedDecode,
-) {
+    encode: impl Fn(
+        &objc2::runtime::ProtocolObject<dyn MTLComputeCommandEncoder>,
+        [BufferBinding<'_>; 3],
+    ) -> Result<(), DecodeError>,
+) -> Vec<f32> {
     let mut packed_bytes = vec![0xa5];
     packed_bytes.extend_from_slice(&case.matrix.packed);
     let packed = upload(device, &packed_bytes);
@@ -41,43 +46,15 @@ fn check(
     let command = queue.commandBuffer().unwrap();
     let encoder = command.computeCommandEncoder().unwrap();
 
-    // SAFETY: the real bindings are synchronized, live through completion,
-    // and use disjoint validated spans. Negative probes must return before
-    // they encode any GPU work.
-    unsafe {
-        assert_eq!(
-            decode.encode_prompt(
-                &encoder,
-                case.matrix.shape,
-                case.tokens,
-                weights,
-                input,
-                too_short
-            ),
-            Err(DecodeError::ShortBinding(2))
-        );
-        assert_eq!(
-            decode.encode_prompt(
-                &encoder,
-                case.matrix.shape,
-                case.tokens,
-                weights,
-                input,
-                input
-            ),
-            Err(DecodeError::OverlappingBindings(1, 2))
-        );
-        decode
-            .encode_prompt(
-                &encoder,
-                case.matrix.shape,
-                case.tokens,
-                weights,
-                input,
-                output,
-            )
-            .unwrap();
-    }
+    assert_eq!(
+        encode(&encoder, [weights, input, too_short]),
+        Err(DecodeError::ShortBinding(2))
+    );
+    assert_eq!(
+        encode(&encoder, [weights, input, input]),
+        Err(DecodeError::OverlappingBindings(1, 2))
+    );
+    encode(&encoder, [weights, input, output]).unwrap();
     encoder.endEncoding();
     command.commit();
     command.waitUntilCompleted();
@@ -101,13 +78,7 @@ fn check(
     assert_eq!(&workspace[..first_output], &floats[..first_output]);
     assert_eq!(workspace[first_output + case.expected.len()], SENTINEL);
     assert!(rejected.iter().all(|&value| value == SENTINEL));
-    assert_eq!(
-        &workspace[first_output..first_output + case.expected.len()],
-        case.expected,
-        "serial prompt {:?}, T={}",
-        case.matrix.format,
-        case.tokens
-    );
+    workspace[first_output..first_output + case.expected.len()].to_vec()
 }
 
 #[test]
@@ -122,11 +93,100 @@ fn serial_packed_prompt_matches_independent_scalar_control() {
         for format in [PackedFormat::Q4K, PackedFormat::Q6K] {
             for tokens in TOKEN_COUNTS {
                 let case = PromptFixture::new(format, tokens);
-                check(&case, &device, &queue, &decode);
+                let serial = check(
+                    &case,
+                    &device,
+                    &queue,
+                    |encoder, [weights, input, output]| {
+                        // SAFETY: `check` keeps the buffers live, uses synchronized
+                        // shared storage and expects invalid ranges to be rejected.
+                        unsafe {
+                            decode.encode_prompt(
+                                encoder,
+                                case.matrix.shape,
+                                case.tokens,
+                                weights,
+                                input,
+                                output,
+                            )
+                        }
+                    },
+                );
+                assert_eq!(
+                    serial, case.expected,
+                    "serial prompt {format:?}, T={tokens}"
+                );
                 compared += case.expected.len();
             }
         }
         assert_eq!(compared, 420);
         eprintln!("exact serial packed prompt outputs: {compared}");
+    });
+}
+
+#[test]
+#[ignore = "requires exclusive physical Apple Silicon Metal access"]
+fn tiled_packed_prompt_matches_serial_and_independent_scalar_control() {
+    objc2::rc::autoreleasepool(|_| {
+        let device = MTLCreateSystemDefaultDevice().expect("physical Metal device required");
+        eprintln!("Metal device: {}", device.name());
+        let queue = device.newCommandQueue().unwrap();
+        let decode = PackedDecode::new(&device).expect("compile packed matvec shaders");
+        let tiled = PackedPromptTile::new(&device).expect("compile packed prompt tile shaders");
+        let mut compared = 0;
+        for format in [PackedFormat::Q4K, PackedFormat::Q6K] {
+            assert_eq!(
+                tiled.thread_execution_width(format),
+                decode.thread_execution_width(format)
+            );
+            for tokens in TOKEN_COUNTS {
+                let case = PromptFixture::new(format, tokens);
+                let serial = check(
+                    &case,
+                    &device,
+                    &queue,
+                    |encoder, [weights, input, output]| {
+                        // SAFETY: `check` uses live, synchronized shared storage and
+                        // checks rejection of invalid binding ranges.
+                        unsafe {
+                            decode.encode_prompt(
+                                encoder,
+                                case.matrix.shape,
+                                case.tokens,
+                                weights,
+                                input,
+                                output,
+                            )
+                        }
+                    },
+                );
+                let tile = check(
+                    &case,
+                    &device,
+                    &queue,
+                    |encoder, [weights, input, output]| {
+                        // SAFETY: same checked lifetime and synchronization as serial.
+                        unsafe {
+                            tiled.encode_prompt(
+                                encoder,
+                                case.matrix.shape,
+                                case.tokens,
+                                weights,
+                                input,
+                                output,
+                            )
+                        }
+                    },
+                );
+                assert_eq!(
+                    serial, case.expected,
+                    "serial prompt {format:?}, T={tokens}"
+                );
+                assert_eq!(tile, serial, "tiled prompt {format:?}, T={tokens}");
+                compared += case.expected.len();
+            }
+        }
+        assert_eq!(compared, 420);
+        eprintln!("exact tiled prompt outputs matched to serial and scalar control: {compared}");
     });
 }

@@ -111,6 +111,10 @@ The [dense FP32 projection](../experiments/engine/e07/protocol.md) matched all 8
 
 The [FP32 calibration plan](../experiments/engine/e07/calibration.md) specifies seed 17 mixed magnitudes, exact cancellation and one-ULP residuals. On the physical Apple M2, all three GPU paths agreed across 16,110 comparisons. Cancellation produced large relative errors when the FP64 reference was near zero. Every FP64 verdict remains Unchecked. [Prior work](prior-art.md#dense-fp32-prompt-calibration--2027-01-01)
 
+## 2027-01-01 · E07 four-token packed prefill
+
+The [native packed tile protocol](../experiments/engine/e07/packed-tile.md) compares Q4_K and Q6_K projections against repeated matvec and independent exact controls. Host checks reuse the serial fixtures. The physical tile screen and performance remain open.
+
 ## 2027-01-01 · E07 bounded causal attention
 
 On the [physical M2 exact screen](../experiments/engine/e07-attention.md#physical-exact-screen-result--2027-01-01), all 459,264 analytic outputs matched. The position-sensitive whole-prompt and chunked outputs agreed bit for bit. The [physical floating-point calibration](../experiments/engine/e07-attention.md#physical-floating-point-calibration--2027-01-01) recorded unchecked errors for 7,828 finite outputs across seven cases. The [portable validator tests](../experiments/engine/e07-attention.md#portable-tests-of-the-exact-validator--2027-01-01) reject planted causal, grouping and output-completeness failures using the same exact fixture. Model parity and performance remain open.

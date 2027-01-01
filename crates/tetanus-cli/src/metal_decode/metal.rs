@@ -9,6 +9,10 @@ use objc2_metal::{
 
 use super::{DecodeError, PackedFormat, PackedShape};
 
+#[path = "prompt_tile.rs"]
+mod prompt_tile;
+pub use prompt_tile::PackedPromptTile;
+
 type Device = ProtocolObject<dyn MTLDevice>;
 type Pipeline = ProtocolObject<dyn MTLComputePipelineState>;
 
@@ -63,6 +67,39 @@ fn load_pipelines(
         Ok(pipeline)
     };
     Ok([pipeline(names[0])?, pipeline(names[1])?])
+}
+
+fn validate_prompt_bindings(
+    pipeline: &Pipeline,
+    encoder: &ProtocolObject<dyn MTLComputeCommandEncoder>,
+    shape: PackedShape,
+    tokens: usize,
+    bindings: [BufferBinding<'_>; 3],
+) -> Result<(), DecodeError> {
+    let ranges = shape.prompt_binding_ranges(
+        tokens,
+        bindings.map(|binding| binding.offset),
+        bindings.map(|binding| binding.buffer.length()),
+    )?;
+    let device = pipeline.device();
+    if !ptr::eq(&*device, &*encoder.device())
+        || bindings
+            .iter()
+            .any(|binding| !ptr::eq(&*device, &*binding.buffer.device()))
+    {
+        return Err(DecodeError::DeviceMismatch);
+    }
+    for i in 0..bindings.len() {
+        for j in i + 1..bindings.len() {
+            if ptr::eq(bindings[i].buffer, bindings[j].buffer)
+                && ranges[i].start < ranges[j].end
+                && ranges[j].start < ranges[i].end
+            {
+                return Err(DecodeError::OverlappingBindings(i, j));
+            }
+        }
+    }
+    Ok(())
 }
 
 impl PackedDecode {
@@ -127,29 +164,7 @@ impl PackedDecode {
     ) -> Result<(), DecodeError> {
         let pipeline = self.pipeline(shape.format);
         let bindings = [weights, input, output];
-        let ranges = shape.prompt_binding_ranges(
-            tokens,
-            bindings.map(|binding| binding.offset),
-            bindings.map(|binding| binding.buffer.length()),
-        )?;
-        let device = pipeline.device();
-        if !ptr::eq(&*device, &*encoder.device())
-            || bindings
-                .iter()
-                .any(|binding| !ptr::eq(&*device, &*binding.buffer.device()))
-        {
-            return Err(DecodeError::DeviceMismatch);
-        }
-        for i in 0..bindings.len() {
-            for j in i + 1..bindings.len() {
-                if ptr::eq(bindings[i].buffer, bindings[j].buffer)
-                    && ranges[i].start < ranges[j].end
-                    && ranges[j].start < ranges[i].end
-                {
-                    return Err(DecodeError::OverlappingBindings(i, j));
-                }
-            }
-        }
+        validate_prompt_bindings(pipeline, encoder, shape, tokens, bindings)?;
 
         let args = DispatchShape {
             row_stride_bytes: shape.row_stride_bytes as u64,
