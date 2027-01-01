@@ -122,3 +122,9 @@ The [synthetic protocol](../experiments/engine/e08/protocol.md) compares dedicat
 Hypothesis: bounded line parsing can style mixed LLM output without altering copied source or stalling the prompt. Compare synthetic UTF-8 replies in styled and plain modes, including one-byte reads. Require byte equality after removing renderer escapes, expected style spans, prompt visibility before the next read and bounded pending text. Stop on any mismatch. No model, seed, calibration or performance measurement. [Search](prior-art.md#inline-terminal-markdown--2027-01-01)
 
 All ten renderer tests passed on Apple M2 with the locked debug test profile, including a one-byte mixed reply, EOF without newline, literal delimiters and bounded lookahead. Plain mode retained the source. No inference run.
+
+## 2027-01-01 · Study 001 format, arithmetic and retrieval diagnostics
+
+[Preregistered comparisons](../experiments/001/diagnostics-protocol.md) · [Prior work](prior-art.md#format-arithmetic-and-retrieval-diagnostics--2027-01-01)
+
+Compare free and grammar-constrained decoding, independently add policy-neutral arithmetic, and test whether a worked exchange improves verified invoice reads and exact copying. Repeat the strict 20-pair guided inline feasibility gate on fresh development families with only the grammar enabled.
