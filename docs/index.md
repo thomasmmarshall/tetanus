@@ -6,6 +6,8 @@
 
 The [three-position sequence ledger](../experiments/engine/forward/all-layer-sequence-bytes.md) reconciles all four partitions. A two-position prefix snapshot carries 1,584,128 bytes. Explicit live payload peaks at 2,388,446,576 bytes in the partitions that snapshot two positions. Allowing immutable storage to survive through final readback raises the conservative bound to 2,388,783,984 bytes.
 
+The [Metal observer](../crates/tetanus-cli/src/inspect/metal_zero/all_layers.rs) exposes device allocation samples after upload, after each successful command wait before prefix checks, and after local immutable handles drop with the arena still live. The last boundary precedes row copies. A high reading there could reflect retained resources or allocator behavior. These snapshots cannot establish peak usage, residency or the cause of system swap. This change adds observation points only. It leaves the earlier swap failure in force and introduces no pool drain or weight reuse.
+
 ## 2027-01-01 · Study 002 tied weights
 
 [Native 4B embedding and output storage](../experiments/002/tied-storage.md) records when one packed Q6_K table can serve both roles and separates backing bytes from residency. Offline source audit.

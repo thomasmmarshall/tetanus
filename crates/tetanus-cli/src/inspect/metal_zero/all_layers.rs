@@ -210,7 +210,35 @@ fn upload_embedding(
     Ok(buffer)
 }
 
+/// One device for the entire observed worker, including the final sample.
+/// Allocation samples describe Metal resources, not residency or a peak.
+pub(in crate::inspect) struct MetalObservation {
+    device: Retained<ProtocolObject<dyn MTLDevice>>,
+}
+
+impl MetalObservation {
+    pub(in crate::inspect) fn new() -> io::Result<Self> {
+        let device =
+            MTLCreateSystemDefaultDevice().ok_or_else(|| io::Error::other("no Metal device"))?;
+        Ok(Self { device })
+    }
+
+    #[allow(dead_code)] // Used by the separately wired phase logger.
+    pub(in crate::inspect) fn registry_id(&self) -> u64 {
+        self.device.registryID()
+    }
+
+    #[allow(dead_code)] // A zero allocation sample is valid.
+    pub(in crate::inspect) fn allocated_bytes(&self) -> u64 {
+        self.device.currentAllocatedSize() as u64
+    }
+}
+
+type Sample<'a> = &'a mut dyn FnMut(&'static str, Option<usize>) -> io::Result<()>;
+
 fn execute(
+    observer: &MetalObservation,
+    sample: Sample<'_>,
     weights: &Weights<'_>,
     embedding: Embedding<'_>,
     plans: &[(SequencePlan, LayerLayout)],
@@ -226,29 +254,29 @@ fn execute(
             "chunk layout disagrees with shared arena or embedding IDs",
         ));
     }
-    let device =
-        MTLCreateSystemDefaultDevice().ok_or_else(|| io::Error::other("no Metal device"))?;
-    let embeddings = PackedEmbeddings::new(&device).map_err(io::Error::other)?;
-    let blocks = SequencePipelines::new_with_key_tap(&device).map_err(io::Error::other)?;
-    let output = OutputPipelines::new(&device).map_err(io::Error::other)?;
+    let device = &*observer.device;
+    let embeddings = PackedEmbeddings::new(device).map_err(io::Error::other)?;
+    let blocks = SequencePipelines::new_with_key_tap(device).map_err(io::Error::other)?;
+    let output = OutputPipelines::new(device).map_err(io::Error::other)?;
     // The temporary host initialization is released before immutable uploads.
-    let arena = upload(&device, &initial_arena(first))?;
-    let embedding_buffer = upload_embedding(&device, &embedding)?;
+    let arena = upload(device, &initial_arena(first))?;
+    let embedding_buffer = upload_embedding(device, &embedding)?;
     let buffers = weights
         .layers
         .iter()
         .map(|group| {
             group
                 .iter()
-                .map(|w| upload(&device, w.bytes))
+                .map(|w| upload(device, w.bytes))
                 .collect::<io::Result<Vec<_>>>()
         })
         .collect::<io::Result<Vec<_>>>()?;
-    let gain = upload(&device, weights.final_gain.bytes)?;
-    let projection = upload(&device, weights.output_weight.bytes)?;
+    let gain = upload(device, weights.final_gain.bytes)?;
+    let projection = upload(device, weights.output_weight.bytes)?;
     let queue = device
         .newCommandQueue()
         .ok_or_else(|| io::Error::other("no Metal queue"))?;
+    sample("uploaded", None)?;
     for (plan, layout) in plans {
         let plan = *plan;
         let input = span(layout, 0, "input")?;
@@ -345,6 +373,8 @@ fn execute(
             )));
         }
 
+        // The completed command and current prefix snapshot still have owners.
+        sample("completed", Some(plan.positions().end))?;
         // SAFETY: this chunk completed successfully. No subsequent command
         // starts until the callback returns and the shared view is dropped.
         let data = unsafe {
@@ -370,10 +400,17 @@ pub(in crate::inspect) fn run(file: &[u8], header: &Header) -> io::Result<Rows> 
         ids: &[0],
     };
     let mut rows = Vec::new();
-    execute(&weights, embedding, &[(plan, layout)], |layout, _, data| {
-        rows = readback(layout, data)?;
-        Ok(())
-    })?;
+    execute(
+        &MetalObservation::new()?,
+        &mut |_, _| Ok(()),
+        &weights,
+        embedding,
+        &[(plan, layout)],
+        |layout, _, data| {
+            rows = readback(layout, data)?;
+            Ok(())
+        },
+    )?;
     Ok(rows)
 }
 
@@ -384,6 +421,20 @@ pub(in crate::inspect) fn run_sequence(
     file: &[u8],
     header: &Header,
     chunks: &[usize],
+) -> io::Result<Rows> {
+    run_sequence_observed(file, header, chunks, &MetalObservation::new()?, |_, _| {
+        Ok(())
+    })
+}
+
+/// Observation only. Retain ordinary command references and the original
+/// schedule-local pipelines, uploads and arena. No explicit pool drain.
+pub(in crate::inspect) fn run_sequence_observed(
+    file: &[u8],
+    header: &Header,
+    chunks: &[usize],
+    observer: &MetalObservation,
+    mut sample: impl FnMut(&'static str, Option<usize>) -> io::Result<()>,
 ) -> io::Result<Rows> {
     layer_readback::validate_partition(chunks).map_err(invalid)?;
     let mut start = 0;
@@ -407,17 +458,28 @@ pub(in crate::inspect) fn run_sequence(
     };
 
     let mut saved: Option<Vec<u8>> = None;
-    let arena = execute(&weights, embedding, &plans, |layout, plan, data| {
-        let positions = plan.positions();
-        if let Some(prefix) = saved.take() {
-            layer_integrity::verify_prefix(layout, positions.start, data, &prefix)
-                .map_err(invalid)?;
-        }
-        layer_integrity::check_chunk(layout, plan, data).map_err(invalid)?;
-        if positions.end < 3 {
-            saved = Some(layer_integrity::snapshot(layout, positions.end, data).map_err(invalid)?);
-        }
-        Ok(())
+    let arena = with_release(&mut sample, |sample| {
+        execute(
+            observer,
+            sample,
+            &weights,
+            embedding,
+            &plans,
+            |layout, plan, data| {
+                let positions = plan.positions();
+                if let Some(prefix) = saved.take() {
+                    layer_integrity::verify_prefix(layout, positions.start, data, &prefix)
+                        .map_err(invalid)?;
+                }
+                layer_integrity::check_chunk(layout, plan, data).map_err(invalid)?;
+                if positions.end < 3 {
+                    saved = Some(
+                        layer_integrity::snapshot(layout, positions.end, data).map_err(invalid)?,
+                    );
+                }
+                Ok(())
+            },
+        )
     })?;
     // SAFETY: all chunks retired successfully. No GPU work remains and the
     // shared, initialized arena is still owned here.
@@ -425,6 +487,60 @@ pub(in crate::inspect) fn run_sequence(
         std::slice::from_raw_parts(arena.contents().as_ptr().cast::<u8>(), arena.length())
     };
     layer_readback::read_rows(final_layout, data).map_err(invalid)
+}
+
+/// Only the arena escapes execution. Local immutable handles have dropped,
+/// but Metal or autorelease queues may still retain resources.
+fn with_release<T>(
+    sample: Sample<'_>,
+    dispatch: impl FnOnce(Sample<'_>) -> io::Result<T>,
+) -> io::Result<T> {
+    let arena = dispatch(sample)?;
+    sample("released", None)?;
+    Ok(arena)
+}
+
+#[test]
+fn release_observes_live_arena_only_and_propagates_errors() {
+    use std::rc::Rc;
+    let immutable = Rc::new(());
+    let arena = Rc::new(());
+    let mut events = Vec::new();
+    let result = with_release(
+        &mut |phase, end| {
+            events.push((phase, end));
+            assert_eq!(Rc::strong_count(&arena), 2);
+            assert_eq!(
+                Rc::strong_count(&immutable),
+                if phase == "released" { 1 } else { 2 }
+            );
+            if phase == "released" {
+                return Err(io::Error::other("probe failed"));
+            }
+            Ok(())
+        },
+        |sample| {
+            let _upload = immutable.clone();
+            let active = arena.clone();
+            sample("uploaded", None)?;
+            sample("completed", Some(3))?;
+            Ok(active)
+        },
+    );
+    assert_eq!(result.unwrap_err().to_string(), "probe failed");
+    assert_eq!(
+        events,
+        [
+            ("uploaded", None),
+            ("completed", Some(3)),
+            ("released", None)
+        ]
+    );
+    assert_eq!(Rc::strong_count(&arena), 1);
+    let failure: io::Result<()> = with_release(&mut |_, _| panic!("false release"), |_| {
+        Err(io::Error::other("dispatch failed"))
+    });
+    assert!(failure.is_err());
 }
 
 #[test]
