@@ -6,8 +6,9 @@ mod gpu;
 #[cfg(target_os = "macos")]
 mod hardware;
 mod inference;
+mod inspect;
 
-const USAGE: &str = "usage: tetanus [doctor | hardware | models list | benchmark <model-id> | evaluate self-check|case|score|score-pair|tools]";
+const USAGE: &str = "usage: tetanus [doctor | hardware | models list | benchmark <model-id> | inspect <model-id> | evaluate self-check|case|score|score-pair|tools]";
 
 fn main() -> Result<(), String> {
     let args = std::env::args_os()
@@ -31,6 +32,7 @@ fn main() -> Result<(), String> {
             Err("Metal requires macOS".into())
         }
         [cmd, ..] if cmd == "models" || cmd == "benchmark" => inference::run(&args),
+        [cmd, id] if cmd == "inspect" => inspect::run(id),
         [cmd, rest @ ..] if cmd == "evaluate" => evaluation::run(rest),
         _ => Err(USAGE.into()),
     }
