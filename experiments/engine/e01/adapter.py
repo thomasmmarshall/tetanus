@@ -4,7 +4,9 @@ import argparse
 import hashlib
 import os
 import re
+import selectors
 import shlex
+import time
 import subprocess as sp
 import sys
 import tempfile
@@ -17,6 +19,13 @@ def placement(model_log, context_log):
     layers = re.findall(r"^load_tensors: layer\s+(\d+) assigned to device (\S+),", model_log, re.M)
     if [int(index) for index, _ in layers] != list(range(29)):
         raise ValueError("missing or duplicate layer placement")
+    for line in model_log.splitlines():
+        if "cannot be used with preferred buffer type" in line and not re.fullmatch(
+            r"done_getting_tensors: tensor 'token_embd\.weight' \([^)]*\) \(and 0 others\)"
+            r" cannot be used with preferred buffer type CPU(?:_REPACK)?, using CPU instead",
+            line,
+        ):
+            raise ValueError("unexpected tensor buffer fallback")
     devices = [device for _, device in layers]
     kv, = re.findall(r"^llama_kv_cache:\s+(\S+) KV buffer size", context_log, re.M)
     (key, value), = re.findall(r"^llama_kv_cache: size = .* K \((\w+)\): .* V \((\w+)\):",
@@ -28,8 +37,8 @@ def placement(model_log, context_log):
                 kv_key=key, kv_value=value, flash_attention=flash == ["enabled"])
 
 
-def completed_requests(raw):
-    for index, block in enumerate(raw.split("context ")[1:]):
+def completed_requests(raw, first_index=0):
+    for index, block in enumerate(raw.split("context ")[1:], start=first_index):
         header, *rows = block.splitlines()
         context, n_batch, n_ubatch, threads, batch_threads = map(int, header.split())
         settings = dict(n_batch=n_batch, n_ubatch=n_ubatch, n_threads=threads,
@@ -49,8 +58,9 @@ def completed_requests(raw):
                 tokens = []
             elif kind == "done" and i == len(rows) - 1 and not tokens:
                 (request, elapsed, swap_before, swap_after, page_size, peak_rss, before_ns,
-                 after_ns, pressure_before, pressure_after, thermal_before, thermal_after, pid) = values
-                if request != index or min(elapsed, page_size, peak_rss) <= 0 or not 0 <= swap_before <= swap_after:
+                 after_ns, pressure_before, pressure_after, thermal_before, thermal_after, pid,
+                 physical, peak_physical) = values
+                if request != index or min(elapsed, page_size, peak_rss, physical) <= 0 or peak_physical < physical or not 0 <= swap_before <= swap_after:
                     raise ValueError("invalid request telemetry")
                 if not 0 < before_ns < after_ns or pid <= 0 or not all(
                     level in range(4) for level in (thermal_before, thermal_after)
@@ -67,6 +77,7 @@ def completed_requests(raw):
                 yield settings, dict(context=context, batches=batches, termination="fixed_count"), dict(
                     request=request, elapsed_ns=elapsed, swap_before_pages=swap_before,
                     swap_after_pages=swap_after, page_size=page_size, peak_rss_bytes=peak_rss,
+                    phys_footprint_bytes=physical, peak_phys_footprint_bytes=peak_physical,
                 ), environment
                 break
             else:
@@ -85,10 +96,31 @@ def projected(manifest, name):
     return result
 
 
+# Homebrew source provenance for the build recorded by the historical baseline.
+KNOWN_BUILDS = {"7b923e60af99239b876f33c192b736623ab573cf": (13368, "7b923e60a")}
+
+
+def sha256_stream(stream):
+    digest = hashlib.sha256()
+    for block in iter(lambda: stream.read(1024 * 1024), b""):
+        digest.update(block)
+    return digest.hexdigest()
+
+
+def swap_sample():
+    report = sp.check_output(["vm_stat"], text=True)
+    page = re.search(r"page size of (\d+) bytes", report)
+    count = re.search(r"^Swapouts:\s+(\d+)", report, re.M)
+    if not page or not count:
+        raise ValueError("cannot read host swap counters")
+    return int(count[1]), int(page[1])
+
+
 def compile_adapter(exe, revision):
     prefix = Path(sp.check_output(["brew", "--prefix", "llama.cpp"], text=True).strip()).resolve()
     source = read_json(prefix / "INSTALL_RECEIPT.json")["source"]
-    if not source["scm_revision"].startswith(revision):
+    build = KNOWN_BUILDS.get(source["scm_revision"])
+    if not build or build[1] != revision:
         raise ValueError("Homebrew llama.cpp source revision mismatch")
     for package, version in (("llama", "1.2.0"), ("ggml", "1.4.0")):
         sp.run(["pkg-config", f"--exact-version={version}", package], check=True)
@@ -98,7 +130,29 @@ def compile_adapter(exe, revision):
             prefix / "lib/libllama.dylib", "-o", exe], check=True)
     if sp.check_output([exe, "version"], text=True).strip() != "1.2.0":
         raise ValueError("linked llama.cpp version mismatch")
-    return source["scm_revision"][:len(revision)]
+    return build
+
+
+def read_request(process, selector, captured):
+    deadline = time.monotonic() + 600
+    data = bytearray()
+    while True:
+        if not selector.select(max(0, deadline - time.monotonic())):
+            raise ValueError("adapter request timed out")
+        chunk = os.read(process.stdout.fileno(), 16384)
+        if not chunk:
+            raise ValueError("adapter exited without a completed request")
+        captured.write(chunk.decode("ascii"))
+        data.extend(chunk)
+        if data.endswith(b"\n") and data.splitlines()[-1].startswith(b"done "):
+            return data.decode("ascii")
+
+
+def retain_completed(telemetry, environment_log, workload, metrics, environment):
+    telemetry.update(metrics)
+    print(canonical(dict(environment, workload=workload)), file=environment_log)
+    if metrics["swap_after_pages"] > metrics["swap_before_pages"]:
+        print(f"{workload} request {metrics['request']}: swap-outs increased", file=sys.stderr)
 
 
 def capture(args):
@@ -110,53 +164,77 @@ def capture(args):
               for token in batch["tokens"]]
     args.directory.mkdir(mode=0o700)
     current = 0
+    fallback = {}
     with (args.directory / "requests.jsonl").open("x", buffering=1) as telemetry, (
         args.directory / "environment.jsonl"
     ).open("x", buffering=1) as environment_log:
         try:
             with tempfile.TemporaryDirectory() as temporary, args.model.open("rb") as model:
                 exe = Path(temporary) / "adapter"
-                revision = compile_adapter(exe, settings["revision"])
+                build, revision = compile_adapter(exe, settings["revision"])
                 size = os.fstat(model.fileno()).st_size
-                sha256 = hashlib.file_digest(model, "sha256").hexdigest()
+                sha256 = sha256_stream(model)
                 model.seek(0)
                 if (size, sha256) != (manifest["model"]["bytes"], manifest["model"]["sha256"]):
                     raise ValueError("GGUF does not match the pinned replay manifest")
                 with (args.directory / "adapter.log").open("x") as diagnostic, (
                     args.directory / "adapter.stdout"
-                ).open("x") as captured:
-                    result = sp.run([exe, *map(str, (args.requests, spec["context"], settings["threads"],
-                                    settings["batch"], settings["microbatch"], spec["batch_width"])),
-                                     *tokens], stdin=model, stdout=captured, stderr=diagnostic, timeout=600)
-            logs = re.split(r"^E01 REQUEST (\d+)\s*$",
-                            (args.directory / "adapter.log").read_text(), flags=re.M)
-            raw = (args.directory / "adapter.stdout").read_text()
-            for control, work, metrics, environment in completed_requests(raw):
-                if current >= args.requests or logs[2 * current + 1] != str(current):
-                    raise ValueError("unexpected diagnostic request index")
-                effective = placement(logs[0], logs[2 * current + 2])
-                receipt = dict(version=manifest["version"], model={
-                    **manifest["model"], "bytes": size, "sha256": sha256,
-                }, effective=effective, workloads={args.workload: work}, control={
-                    "engine": "llama.cpp", "revision": revision, "build": settings["build"],
-                    "workloads": {args.workload: control},
-                })
-                require_match(want, receipt, f"request {current}")
-                (args.directory / f"receipt-{current}.json").write_text(canonical(receipt) + "\n")
-                print(canonical(dict(environment, workload=args.workload)), file=environment_log)
-                status = dict(metrics, workload=args.workload,
-                              status="failed" if environment["interrupted"] else "ok")
-                print(canonical(status), file=telemetry)
-                if metrics["swap_after_pages"] > metrics["swap_before_pages"]:
-                    print(f"{args.workload} request {current}: swap-outs increased", file=sys.stderr)
-                current += 1
-                if environment["interrupted"]:
-                    raise RuntimeError(f"{args.workload}: pressure or thermal stop")
-            if result.returncode or current != args.requests:
-                raise ValueError(f"adapter exited {result.returncode} after {current} validated requests")
+                ).open("x", buffering=1) as captured, selectors.DefaultSelector() as selector:
+                    read_gate, write_gate = os.pipe()
+                    with os.fdopen(read_gate, "rb") as child_gate, os.fdopen(write_gate, "wb", buffering=0) as gate:
+                        before, page_size = swap_sample()
+                        fallback = dict(swap_before_pages=before, page_size=page_size)
+                        with sp.Popen([exe, *map(str, (args.requests, spec["context"], settings["threads"],
+                                      settings["batch"], settings["microbatch"], spec["batch_width"],
+                                      child_gate.fileno())), *tokens], stdin=model, stdout=sp.PIPE, bufsize=0,
+                                      stderr=diagnostic, pass_fds=(child_gate.fileno(),)) as process:
+                            selector.register(process.stdout, selectors.EVENT_READ)
+                            try:
+                                for current in range(args.requests):
+                                    if current:
+                                        before, page_size = swap_sample()
+                                        fallback = dict(swap_before_pages=before, page_size=page_size)
+                                    gate.write(b"g")
+                                    raw = read_request(process, selector, captured)
+                                    [(control, work, metrics, environment)] = completed_requests(raw, current)
+                                    retain_completed(fallback, environment_log, args.workload,
+                                                     metrics, environment)
+                                    logs = re.split(r"^E01 REQUEST (\d+)\s*$",
+                                                    (args.directory / "adapter.log").read_text(), flags=re.M)
+                                    if logs[2 * current + 1] != str(current):
+                                        raise ValueError("unexpected diagnostic request index")
+                                    effective = placement(logs[0], logs[2 * current + 2])
+                                    receipt = dict(version=manifest["version"], model={
+                                        **manifest["model"], "bytes": size, "sha256": sha256,
+                                    }, effective=effective, workloads={args.workload: work}, control={
+                                        "engine": "llama.cpp", "revision": revision, "build": build,
+                                        "workloads": {args.workload: control},
+                                    })
+                                    require_match(want, receipt, f"request {current}")
+                                    if environment["interrupted"]:
+                                        raise ValueError("pressure or thermal stop")
+                                    (args.directory / f"receipt-{current}.json").write_text(canonical(receipt) + "\n")
+                                    print(canonical(dict(metrics, workload=args.workload, status="ok")), file=telemetry)
+                                if process.wait(timeout=10):
+                                    current += 1
+                                    fallback = {}
+                                    raise ValueError(f"adapter exited {process.returncode} after replay")
+                            finally:
+                                if process.poll() is None:
+                                    process.kill()
         except (ValueError, OSError, IndexError, KeyError, sp.SubprocessError) as error:
-            print(canonical(dict(workload=args.workload, request=current, status="failed", error=str(error))),
-                  file=telemetry)
+            if fallback and "swap_after_pages" not in fallback:
+                try:
+                    after, page_size = swap_sample()
+                    if page_size != fallback["page_size"] or after < fallback["swap_before_pages"]:
+                        raise ValueError("inconsistent failure swap counters")
+                    fallback["swap_after_pages"] = after
+                    if after > fallback["swap_before_pages"]:
+                        print(f"{args.workload} failed request {current}: swap-outs increased", file=sys.stderr)
+                except (OSError, ValueError, sp.SubprocessError) as swap_error:
+                    fallback["swap_error"] = str(swap_error)
+            print(canonical(dict(fallback, workload=args.workload, request=current, status="failed",
+                                 error=str(error))), file=telemetry)
             raise
 
 

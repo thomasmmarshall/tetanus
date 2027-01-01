@@ -48,14 +48,16 @@ int main(int argc, char **argv) {
         puts(llama_version());
         return 0;
     }
-    require(argc >= 8, "missing replay inputs");
+    require(argc >= 9, "missing replay inputs");
     int requests = atoi(argv[1]);
     int context = atoi(argv[2]);
     int threads = atoi(argv[3]);
     int batch_limit = atoi(argv[4]);
     int microbatch_limit = atoi(argv[5]);
     int width = atoi(argv[6]);
-    int count = argc - 7;
+    int count = argc - 8;
+    FILE *gate = fdopen(atoi(argv[7]), "r");
+    require(gate != NULL, "cannot open request gate");
     require(requests >= 1 && requests <= 6 && width > 0 && count <= 512 && count % width == 0, "invalid replay size");
 
     ggml_backend_load_all();
@@ -75,6 +77,7 @@ int main(int argc, char **argv) {
     cp.offload_kqv = cp.op_offload = true;
 
     for (int request = 0; request < requests; ++request) {
+        require(fgetc(gate) == 'g', "launcher stopped replay");
         fprintf(stderr, "\nE01 REQUEST %d\n", request);
         uint64_t before_ns = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
         int pressure_before = pressure();
@@ -87,20 +90,25 @@ int main(int argc, char **argv) {
         require(batch != NULL, "batch initialization failed");
         printf("context %u %u %u %d %d\n", llama_n_ctx(ctx), llama_n_batch(ctx),
                llama_n_ubatch(ctx), llama_n_threads(ctx), llama_n_threads_batch(ctx));
-        int ids[512], before_depths[512], after_depths[512];
-        for (int i = 0; i < count; ++i) ids[i] = atoi(argv[7 + i]);
+        struct submitted {
+            llama_token id;
+            llama_pos pos;
+            llama_seq_id sequence;
+            bool logits;
+        } rows[512];
+        int before_depths[512], after_depths[512];
         uint64_t begin = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
         for (int start = 0; start < count; start += width) {
             llama_batch_ext_clear(batch);
             before_depths[start] = depth(ctx);
             for (int j = 0; j < width; ++j) {
-                llama_pos pos = start + j;
-                llama_token id = ids[pos];
-                bool logits = j == width - 1;
-                require(id >= 0 && id < 32768 &&
-                        llama_batch_ext_add_token(batch, 0, id) == j &&
-                        llama_batch_ext_set_pos(batch, j, &pos) &&
-                        llama_batch_ext_set_output_logits(batch, j, logits), "batch assembly failed");
+                int index = start + j;
+                struct submitted *row = &rows[index];
+                *row = (struct submitted){atoi(argv[8 + index]), index, 0, j == width - 1};
+                require(row->id >= 0 && row->id < 32768 &&
+                        llama_batch_ext_add_token(batch, row->sequence, row->id) == j &&
+                        llama_batch_ext_set_pos(batch, j, &row->pos) &&
+                        llama_batch_ext_set_output_logits(batch, j, row->logits), "batch assembly failed");
             }
             int result = llama_process(ctx, LLAMA_PROCESS_TYPE_DECODE, batch);
             llama_synchronize(ctx);
@@ -110,11 +118,16 @@ int main(int argc, char **argv) {
         uint64_t elapsed = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) - begin;
         for (int start = 0; start < count; start += width) {
             for (int j = 0; j < width; ++j) {
-                int pos = start + j;
-                printf("token %d %d 0 %d\n", ids[pos], pos, j == width - 1);
+                const struct submitted *row = &rows[start + j];
+                printf("token %d %d %d %d\n", row->id, row->pos, row->sequence, row->logits);
             }
             printf("batch %d %d\n", before_depths[start], after_depths[start]);
         }
+        task_vm_info_data_t vm;
+        mach_msg_type_number_t vm_count = TASK_VM_INFO_COUNT;
+        require(task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&vm, &vm_count) == KERN_SUCCESS
+                && vm_count >= TASK_VM_INFO_REV3_COUNT && vm.ledger_phys_footprint_peak > 0,
+                "cannot read process peak physical footprint");
         llama_batch_ext_free(batch);
         llama_free(ctx);
         uint64_t after = swapouts();
@@ -123,12 +136,14 @@ int main(int argc, char **argv) {
         uint64_t after_ns = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
         struct rusage usage;
         require(getrusage(RUSAGE_SELF, &usage) == 0, "cannot read peak RSS");
-        printf("done %d %llu %llu %llu %lu %ld %llu %llu %d %d %ld %ld %d\n",
+        printf("done %d %llu %llu %llu %lu %ld %llu %llu %d %d %ld %ld %d %llu %lld\n",
                request, elapsed, before, after, vm_kernel_page_size, usage.ru_maxrss,
-               before_ns, after_ns, pressure_before, pressure_after, thermal_before, thermal_after, getpid());
-        require(fflush(stdout) == 0, "cannot flush receipt");
+               before_ns, after_ns, pressure_before, pressure_after, thermal_before, thermal_after, getpid(),
+               vm.phys_footprint, vm.ledger_phys_footprint_peak);
+        require(fflush(stderr) == 0 && fflush(stdout) == 0, "cannot flush receipt");
         require(pressure_after == 1 && thermal_after <= 1, "pressure or thermal stop after request");
     }
+    fclose(gate);
     llama_model_free(model);
     llama_backend_free();
     return 0;
