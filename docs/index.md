@@ -124,8 +124,10 @@ the 64 MiB research stop. The two-pin preflight remains on hold.
 
 ## 2027-01-01 · Two-pin development preflight
 
-[Research preflight](../experiments/002/research-pair.md) checks all 324
-token plans under a single research budget. No generation or approval.
+[Research preflight](../experiments/002/research-pair.md) stopped during
+Thinking allocation at 93.0625 MiB of cumulative system swap-outs. All
+108 Instruct plans matched. The 216 Thinking plans were unattempted.
+No generation or approval.
 
 ## 2027-01-01 · Instruct physical microbatch diagnostic
 
