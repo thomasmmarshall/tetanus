@@ -4,6 +4,8 @@ from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import time
+import socket
+from live import native
 import unittest
 from unittest.mock import Mock, patch
 from preflight.check import PreparedRequest
@@ -13,6 +15,13 @@ import launch
 import plan
 import sessions
 import supervisor
+
+
+def echo(channel):
+    try:
+        channel.send(channel.recv())
+    finally:
+        channel.close()
 
 
 class Fake:
@@ -225,6 +234,8 @@ class Dispatch(unittest.TestCase):
                 self.execute(sample=sample)
             self.assertEqual(len(self.fake.requests), 1)
             self.assertFalse(self.events[-1]["completed"])
+            self.assertEqual(list(self.events[-1]["states"].values()).count("fatal_attempt"), 1)
+            self.assertFalse(any(e["event"] == "verified" for e in self.events))
             if bad == (16384, 8, 1):
                 self.assertTrue(any(event.get("increased") for event in self.events))
 
@@ -266,6 +277,69 @@ class Dispatch(unittest.TestCase):
             sessions.Session(Mock(), process).cell(None, None, time.monotonic() - 1)
         process.kill.assert_called_once()
         process.join.assert_called_once()
+
+    def test_partial_frame_cannot_outlive_deadline(self):
+        local, peer = socket.socketpair()
+        with local, peer:
+            session = sessions.Session(sessions.Channel(local), None)
+            peer.sendall(b"\x00\x00\x00\x08x")
+            with self.assertRaises(TimeoutError):
+                session.receive("cell", time.monotonic() + 0.05)
+
+    def test_channel_round_trip(self):
+        local, peer = socket.socketpair()
+        with local, peer:
+            a, b = sessions.Channel(local), sessions.Channel(peer)
+            request = self.plan.request(self.plan.arms[0], 0)
+            a.send(request, time.monotonic() + 5)
+            self.assertEqual(b.recv(time.monotonic() + 5), request)
+            peer.shutdown(socket.SHUT_WR)
+            with self.assertRaises(EOFError):
+                a.recv(time.monotonic() + 5)
+
+    def test_spawn_channel(self):
+        a, b = map(sessions.Channel, socket.socketpair())
+        worker = sessions.multiprocessing.get_context("spawn").Process(target=echo, args=(b,))
+        worker.start()
+        b.close()
+        try:
+            deadline = time.monotonic() + 10
+            request = self.plan.request(self.plan.arms[1], 10)
+            a.send(request, deadline)
+            self.assertEqual(a.recv(deadline), request)
+            worker.join(5)
+            self.assertEqual(worker.exitcode, 0)
+        finally:
+            a.close()
+            if worker.is_alive():
+                worker.kill()
+            worker.join()
+            worker.close()
+
+    def test_first_context_requires_exact_capacity(self):
+        session = object.__new__(native._Session)
+        session.settings = native.RuntimeSettings()
+        session.capacity = None
+        session.context_live = False
+        session.model = 1
+        session.lib = Mock()
+        session.lib.study_context_capacity.return_value = 2080
+        with self.assertRaisesRegex(RuntimeError, "capacity drift"):
+            with session.open_context(2048, 0):
+                self.fail("unexpected decode access")
+        session.lib.study_context_free.assert_called_once()
+        session.lib.study_append.assert_not_called()
+
+    def test_bad_generation_post_sample_excludes_receipt(self):
+        proofs = self.execute()
+        self.setUp()
+        normal = (16384, 7, 1)
+        sample = Mock(side_effect=[normal] * 3 + [(16384, 7, 2), normal, normal])
+        with self.assertRaises(RuntimeError):
+            self.execute(proofs, sample)
+        counts = self.events[-1]["coverage"]["instruct"]
+        self.assertEqual((counts["attempted"], counts["fatal_attempt"], counts["verified"],
+                          counts["correct"], counts["incorrect"]), (1, 1, 0, 0, 0))
 
     def test_expired_worker_deadline(self):
         pipe = Mock()

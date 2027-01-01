@@ -56,7 +56,7 @@ notify the coordinator as soon as the worker exits.
 
 ## Synthetic evidence
 
-Run `python3 -B experiments/002/test_dispatch.py` with no weights. Twelve
+Run `python3 -B experiments/002/test_dispatch.py` with no weights. Seventeen
 tests passed using the checked-in manifest and all seven development exports.
 A fake two-phase launch wrote a private approval and a 324-row scored grid.
 The order fixture checked every arm, canonical index and seed. Injected
@@ -66,3 +66,10 @@ ambiguous telemetry stopped execution. Startup failure after the first
 sweep preserved 18 attempts and 306 unexecuted cells. The fake worker tests
 exercise policy and serialization. They provide no evidence of physical
 compatibility, throughput or model quality.
+
+A ready socket can hold only part of a worker response. Bound the entire
+frame by the original deadline, including each subsequent read. Exercise
+partial messages with the peer still open and a full round trip using spawn.
+A cell becomes verified only after closing telemetry and the deadline check
+pass. A failing closing sample leaves a fatal attempt outside scored rows.
+Check the first allocated context against the exact limit before decoding.

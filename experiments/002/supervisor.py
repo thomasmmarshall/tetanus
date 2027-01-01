@@ -113,8 +113,6 @@ def execute(plan, model_dir, library, emit, *, approved=None, start=sessions.sta
                             if preflight:
                                 if receipt is not None:
                                     raise ValueError("unexpected preflight generation")
-                                attestations[ident] = proof
-                                states[ident] = "prepared"
                             else:
                                 if expected != proof or receipt.prompt_tokens != proof["prompt_tokens"]:
                                     raise ValueError("cell differs from preflight")
@@ -128,10 +126,14 @@ def execute(plan, model_dir, library, emit, *, approved=None, start=sessions.sta
                                            and receipt.answer == case.expected)
                                 row = matched.Row(case.id, case.family, arm.id, arm.reasoning_limit,
                                                   request.final_limit, request.seed, receipt, correct)
-                                rows.append(row)
-                                states[ident] = "verified"
-                            emit(dict(event="verified", cell=ident, proof=proof, runtime=runtime,
-                                      row=None if preflight else asdict(row)))
+                        if preflight:
+                            attestations[ident] = proof
+                            states[ident] = "prepared"
+                        else:
+                            rows.append(row)
+                            states[ident] = "verified"
+                        emit(dict(event="verified", cell=ident, proof=proof, runtime=runtime,
+                                  row=None if preflight else asdict(row)))
         done = all(status in ("verified", "prepared") for status in states.values())
         if not done:
             raise ValueError("incomplete schedule")

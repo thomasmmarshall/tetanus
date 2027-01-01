@@ -2,6 +2,8 @@
 from contextlib import contextmanager
 import multiprocessing
 import resource
+import pickle
+import socket
 import time
 
 from live.adapter import LiveAdapter, validate_prepared
@@ -62,6 +64,49 @@ def worker(pipe, model_dir, library, checkpoint, runtime, preflight):
         pipe.close()
 
 
+class Channel:
+    """Trusted socket pair with one absolute deadline across each entire frame."""
+    LIMIT = 1 << 20
+
+    def __init__(self, sock):
+        self.sock = sock
+
+    def _timeout(self, deadline):
+        remaining = None if deadline is None else deadline - time.monotonic()
+        if remaining is not None and remaining <= 0:
+            raise TimeoutError("worker transport")
+        self.sock.settimeout(remaining)
+
+    def send(self, value, deadline=None):
+        data = pickle.dumps(value)
+        if len(data) > self.LIMIT:
+            raise ValueError("oversized worker frame")
+        self._timeout(deadline)
+        self.sock.sendall(len(data).to_bytes(4, "big") + data)
+
+    def _read(self, size, deadline):
+        data = bytearray()
+        while len(data) < size:
+            self._timeout(deadline)
+            try:
+                chunk = self.sock.recv(size - len(data))
+            except socket.timeout as exc:
+                raise TimeoutError("worker transport") from exc
+            if not chunk:
+                raise EOFError("incomplete worker frame")
+            data.extend(chunk)
+        return data
+
+    def recv(self, deadline=None):
+        size = int.from_bytes(self._read(4, deadline), "big")
+        if not 0 < size <= self.LIMIT:
+            raise ValueError("invalid worker frame")
+        return pickle.loads(self._read(size, deadline))
+
+    def close(self):
+        self.sock.close()
+
+
 class Session:
     def __init__(self, pipe, process):
         self.pipe = pipe
@@ -69,9 +114,9 @@ class Session:
 
     def receive(self, tag, deadline):
         remaining = deadline - time.monotonic()
-        if remaining <= 0 or not self.pipe.poll(remaining):
+        if remaining <= 0:
             raise TimeoutError(tag)
-        message = self.pipe.recv()
+        message = self.pipe.recv(deadline)
         if time.monotonic() >= deadline:
             raise TimeoutError(tag)
         if message[0] != tag:
@@ -80,7 +125,7 @@ class Session:
 
     def cell(self, request, expected, deadline):
         try:
-            self.pipe.send((request, expected))
+            self.pipe.send((request, expected), deadline)
             return self.receive("cell", deadline)
         except BaseException:
             if self.process.is_alive():
@@ -94,7 +139,7 @@ def start(model_dir, library, arm, controls, preflight, deadline, emit):
     runtime = RuntimeSettings(controls["context_limit"], controls["batch_size"],
                               controls["threads"], controls["metal"])
     context = multiprocessing.get_context("spawn")
-    parent, child = context.Pipe()
+    parent, child = map(Channel, socket.socketpair())
     process = context.Process(target=worker, args=(child, model_dir, library, arm.checkpoint,
                                                    runtime, preflight))
     begin = time.monotonic_ns()
@@ -106,7 +151,7 @@ def start(model_dir, library, arm, controls, preflight, deadline, emit):
             raise ValueError("wrong loaded checkpoint")
         emit(dict(event="loaded", artifact=arm.artifact_id, elapsed_ns=time.monotonic_ns() - begin))
         yield session
-        parent.send(None)
+        parent.send(None, deadline)
         peak, = session.receive("closed", deadline)
         process.join(max(0, deadline - time.monotonic()))
         if process.exitcode != 0:
