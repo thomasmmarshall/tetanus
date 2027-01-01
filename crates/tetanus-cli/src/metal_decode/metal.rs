@@ -217,7 +217,7 @@ impl PackedDecode {
             .as_deref()
             .filter(|_| shape.format == PackedFormat::Q4K && shape.rows.is_multiple_of(2));
         let (pipeline, rows) = match (head, paired) {
-            (Some(p), _) => (p, 4),
+            (Some(p), _) => (p, 8),
             (_, Some(p)) => (p, 2),
             _ => (self.pipeline(shape.format), 1),
         };
@@ -253,7 +253,7 @@ impl PackedDecode {
             }
             encoder.dispatchThreadgroups_threadsPerThreadgroup(
                 grid(shape.rows as usize / rows),
-                grid(if rows == 4 {
+                grid(if rows == 8 {
                     64
                 } else {
                     pipeline.threadExecutionWidth()

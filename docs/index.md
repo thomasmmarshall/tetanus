@@ -631,3 +631,5 @@ The [four-token prompt integration](../experiments/engine/cli-pair.md#four-token
 [Sequential native replay gates](../experiments/engine/cli-pair/ratchet.md)
 
 [SIMD-group prompt gate](../experiments/engine/cli-pair/ratchet.md#2-simd-group-prompt-multiplication)
+
+[Vocabulary head gate](../experiments/engine/cli-pair/ratchet.md#3-q6_k-vocabulary-head)

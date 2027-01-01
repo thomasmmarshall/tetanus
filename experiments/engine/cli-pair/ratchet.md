@@ -71,3 +71,36 @@ Candidate won 12/12. Median paired base/candidate latency ratio
 1.08821, 96.14% interval [1.08041, 1.09491],
 two-sided sign p = 0.00048828. 192/192 winners agreed. System swap-out
 increase across the job was 0 bytes. Only this short workload is covered.
+
+## 3. Q6_K vocabulary head
+
+Hypothesis: narrower integer unpack or more rows per SIMD group reduce
+register traffic and amortize activations. Compare the merged two-row
+kernel with narrow (16-bit intermediate codes), four-row and four-row
+narrow versions on the same synthetic head. Require identical output bits.
+Use the projection harness, one warmup and nine shuffled rounds per
+variant. Stop on invalid output, failed command or v2 correctness stop.
+Advance only a faster variant by median GPU duration to the same
+64-position gate, targeting decode. If no candidate beats the incumbent,
+retain the existing head. Do not change the block projections.
+
+[Head samples](heads.csv) from [generator](heads.py), run in repo root
+with an empty runs directory and compile runs/h.mm as in projection.md.
+Variants 0–3 took median 3.848, 3.713, 3.681 and 3.720 ms respectively
+(old, narrow, four rows, four narrow). All 151,936 synthetic outputs
+matched bitwise every time. No additional swap-outs. Test variant 2.
+
+[All pairs](gate3.csv) on macOS-27.3.1-arm64-arm-64bit-Mach-O, battery. Baseline commit
+`8a87d59ad5e146e371ca15fc0cec843e301da292`. Tested candidate tree `c87e6a656a3032d8603dae78e91a62cabe9ad702`
+before adding results. Release hashes (base then candidate) were
+`d4a18dd5472f2ac7c9d496419de503d56547235fc0aa52abfc7675b3a8bc880c` and `fb43a215b1ac47a780ef9c643dfa9b1449c4f973bd26d9d13778e5bcd1bbe446`.
+
+| Build | Median prompt ms | Median 15-step decode ms | Median total ms | Decode tokens/s |
+| --- | ---: | ---: | ---: | ---: |
+| base | 99.565 | 433.352 | 533.468 | 34.61 |
+| tetanus | 99.465 | 430.860 | 530.383 | 34.81 |
+
+Candidate won 10/12. Median paired base/candidate latency ratio
+1.00396, 96.14% interval [1.00109, 1.00887],
+two-sided sign p = 0.03857422. 192/192 winners agreed. System swap-out
+increase across the job was 0 bytes. Only this short workload is covered.
