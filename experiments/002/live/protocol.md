@@ -52,7 +52,7 @@ A cell decodes its full prepared prompt from absolute position zero in a new
 context. Greedy selection chooses the lowest token ID at a tie. The matched
 case seed is validated and recorded. Greedy decoding consumes no random draws.
 
-- Thinking greedily samples from finite non-EOG candidates. The verified
+- Thinking greedily samples from non-EOG candidates. The verified
   single-token `</think>` ends thought and enters the final phase. A sampled
   delimiter counts as boundary work. Upon exhausting the reasoning budget,
   the adapter inserts the same verified token atomically. The insertion
@@ -62,7 +62,8 @@ case seed is validated and recorded. Greedy decoding consumes no random draws.
   sampler considers only the legal outgoing token IDs for the current
   canonical label prefix. The registered EOG token becomes eligible at a
   complete label. A prefix shared with a longer label can still extend. Only
-  sampling that EOG completes an answer.
+  sampling that EOG completes an answer. In either phase, a nonfinite logit
+  for any eligible token aborts generation instead of dropping the token.
 - Prompt, sampled reasoning, delimiter and final token counts use
   disjoint categories. Final count includes the sampled EOG. Terminal sampled
   tokens may require no additional decode when the cell stops, so sampled
