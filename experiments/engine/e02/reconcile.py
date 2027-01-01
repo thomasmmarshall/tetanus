@@ -9,7 +9,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "experiments/qwen3-reference"))
-from gguf_oracle import Gguf, MANIFEST, MODEL_ID, verified_model
+from gguf_oracle import Gguf, MODEL_ID, verified_model
 
 LAYOUTS = {0: ("F32", 1, 4, 0), 12: ("Q4_K", 256, 144, 16),
            14: ("Q6_K", 256, 210, 18)}
@@ -107,10 +107,8 @@ def main():
     parser.add_argument("--ggml", type=Path, required=True)
     parser.add_argument("--binary", type=Path, required=True)
     args = parser.parse_args()
-    filename = next(row.split()[3] for row in MANIFEST.read_text().splitlines()
-                    if row.split()[0] == MODEL_ID)
     models = args.models.resolve()
-    with (models / filename).open("rb") as model:
+    with (models / f"{MODEL_ID}.gguf").open("rb") as model:
         identity = verified_model(model)
         file_bytes = os.fstat(model.fileno()).st_size
         oracle = Gguf(model, args.ggml, torch=None)

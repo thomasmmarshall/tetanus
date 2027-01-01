@@ -1,6 +1,15 @@
+from contextlib import redirect_stdout
+from hashlib import sha256
+from io import StringIO
+import json
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
-from reconcile import compare, validate_pinned
+from reconcile import compare, main, validate_pinned
 from gguf_oracle import TensorRows
 
 
@@ -48,6 +57,45 @@ class ReconcileTest(unittest.TestCase):
         tied = {"token_embd.weight": directory["output.weight"]}
         with self.assertRaisesRegex(ValueError, r"explicit output\.weight"):
             validate_pinned(expected, tied)
+
+
+    def test_entry_point_opens_installed_name_and_checks_manifest(self):
+        with TemporaryDirectory() as temporary:
+            models = Path(temporary)
+            payload = bytes(704)
+            (models / "qwen3-1.7b.gguf").write_bytes(payload)
+            manifest = models / "manifest"
+            manifest.write_text(
+                f"qwen3-1.7b repo revision Upstream-Name.gguf {len(payload)} "
+                f"{sha256(payload).hexdigest()}\n"
+            )
+            output = StringIO()
+            args = ["reconcile.py", "--models", str(models), "--binary", "fake-binary",
+                    "--ggml", "fake-library"]
+            oracle = SimpleNamespace(
+                tensors={"token_embd.weight": TensorRows(128, 144, (4, 256), 12)},
+                data_offset=128,
+                config={"layers": 1, "kv_heads": 1, "head_dim": 4},
+            )
+            with patch.object(sys, "argv", args), patch("gguf_oracle.MANIFEST", manifest), \
+                    patch("reconcile.Gguf", return_value=oracle) as read_directory, \
+                    patch("reconcile.subprocess.check_output", return_value=REPORT) as inspect, \
+                    patch("reconcile.validate_pinned", side_effect=lambda result, _: result), \
+                    redirect_stdout(output):
+                main()
+                self.assertEqual(Path(read_directory.call_args.args[0].name).name,
+                                 "qwen3-1.7b.gguf")
+                self.assertEqual(inspect.call_args.kwargs["env"]["TETANUS_MODELS_DIR"],
+                                 str(models.resolve()))
+                self.assertEqual(json.loads(output.getvalue())["model"]["filename"],
+                                 "Upstream-Name.gguf")
+                (models / "qwen3-1.7b.gguf").write_bytes(bytes([1]) * len(payload))
+                read_directory.reset_mock()
+                inspect.reset_mock()
+                with self.assertRaisesRegex(ValueError, "SHA-256"):
+                    main()
+                read_directory.assert_not_called()
+                inspect.assert_not_called()
 
 
 if __name__ == "__main__":

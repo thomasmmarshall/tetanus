@@ -6,7 +6,7 @@ Require 311 physical tensors, 1,276,487,680 payload bytes and a 1,282,439,264-by
 
 ## Physical Mac queue request
 
-After merge, request one two-minute slot for one sequential manifest hash and two directory reads. Use the exact merged revision and record it with the build flags, macOS release, Apple chip and pinned GGML 1.4.0 library version. Prerequisites are the locally installed manifest file in the original checkout's models directory, Python 3, and the Homebrew GGML base library with the callback API used by the existing oracle. Build the locked CLI ahead of the slot. From the merged checkout root, the exact commands are:
+After merge, request one two-minute slot for one sequential manifest hash and two directory reads. Use the exact merged revision and record it with the build flags, macOS release, Apple chip and pinned GGML 1.4.0 library version. Prerequisites are the locally installed `qwen3-1.7b.gguf` manifest file in the original checkout's models directory, Python 3, and the Homebrew GGML base library with the callback API used by the existing oracle. Build the locked CLI ahead of the slot. From the merged checkout root, the exact commands are:
 
 ```sh
 cargo build --locked --bin tetanus
