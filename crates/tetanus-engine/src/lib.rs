@@ -54,6 +54,24 @@ fn dot(row: &[f32], input: &[f32]) -> f32 {
         .fold(0.0, |sum, (&w, &x)| w.mul_add(x, sum))
 }
 
+/// Scalar SwiGLU product shared by dense and packed projections.
+pub fn swiglu_product(g: f32, u: f32) -> f32 {
+    // Evaluate sigmoid without overflowing exp on negative gates.
+    let z = (-g.abs()).exp();
+    let sigmoid = if g < 0. { z / (1. + z) } else { 1. / (1. + z) };
+    if g.abs() < 2. * f32::MIN_POSITIVE {
+        // The sigmoid rounds to 1/2 here. Apply it after the up
+        // factor so a subnormal gate is not rounded away first.
+        (f64::from(g) * f64::from(u) * 0.5) as f32
+    } else if g < 0. && z < f32::MIN_POSITIVE {
+        // Keep suppression representable until the up value is applied.
+        let half = (0.5 * g).exp();
+        (g * half) * (u * half)
+    } else {
+        (g * sigmoid) * u
+    }
+}
+
 impl<'a> SwiGlu<'a> {
     pub fn new(
         input: usize,
@@ -130,20 +148,7 @@ impl Session<'_> {
                     let g = dot(gate, input);
                     let u = dot(up, input);
                     finite(&[g, u])?;
-                    // Evaluate sigmoid without overflowing exp on negative gates.
-                    let z = (-g.abs()).exp();
-                    let sigmoid = if g < 0. { z / (1. + z) } else { 1. / (1. + z) };
-                    *slot = if g.abs() < 2. * f32::MIN_POSITIVE {
-                        // The sigmoid rounds to 1/2 here. Apply it after the up
-                        // factor so a subnormal gate is not rounded away first.
-                        (f64::from(g) * f64::from(u) * 0.5) as f32
-                    } else if g < 0. && z < f32::MIN_POSITIVE {
-                        // Keep suppression representable until the up value is applied.
-                        let half = (0.5 * g).exp();
-                        (g * half) * (u * half)
-                    } else {
-                        (g * sigmoid) * u
-                    };
+                    *slot = swiglu_product(g, u);
                 }
                 finite(&self.product)?;
                 for (slot, weights) in self.projected.iter_mut().zip(w.down.chunks_exact(w.width)) {
