@@ -224,6 +224,8 @@ The [E05 floating-point calibration](../experiments/engine/e05/float-results.md)
 
 The [offline packing fault controls](../experiments/engine/e05/float-calibration.md#host-packing-fault-controls) exercised Q4_K scale/minimum high bits and Q6_K high-plane and signed-scale bits through the calibration fixture writer. All four planted faults changed only the targeted probe as expected.
 
+The [E05 embedding lookup](../experiments/engine/e05/embeddings.md) expands selected Q4_K and Q6_K rows in token order into a contiguous F32 GPU buffer. The exact independent GGML screen is queued.
+
 ### E08 · Scratch memory across GPU completion boundaries
 
 The [synthetic protocol](../experiments/engine/e08/protocol.md) compares dedicated offsets with reuse after the last scheduled and pending GPU accesses. The planner charges conversion copies and KV capacity before allocating scratch. Six host correctness tests passed. Reuse reduced simulated scratch by 96.53% and increased median planning time from 995 to 4,543 ns per call. Physical memory use remains unmeasured.
