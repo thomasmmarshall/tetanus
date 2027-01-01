@@ -25,6 +25,7 @@ pub struct BufferBinding<'a> {
 
 #[derive(Clone)]
 pub struct PackedDecode {
+    paired: Option<Retained<Pipeline>>,
     head: Option<Retained<Pipeline>>,
     q4k: Retained<Pipeline>,
     q6k: Retained<Pipeline>,
@@ -123,13 +124,17 @@ impl PackedDecode {
             q4k,
             q6k,
             head: None,
+            paired: None,
         })
     }
 
     /// Session-only projections. Grouped sums can round differently from the
     /// ordered control. Keep that control on unsupported SIMD widths.
     pub fn for_session(device: &Device) -> Result<Self, DecodeError> {
-        let [q4k, q6k, head] = load_pipelines(device, ["partial_q4k", "packed_q6k", "head_q6k"])?;
+        let [q4k, q6k, head, paired] = load_pipelines(
+            device,
+            ["partial_q4k", "packed_q6k", "head_q6k", "paired_q4k"],
+        )?;
         if q4k.threadExecutionWidth() != 32 || q6k.threadExecutionWidth() != 32 {
             return Self::new(device);
         }
@@ -139,6 +144,7 @@ impl PackedDecode {
         Ok(Self {
             q4k,
             q6k,
+            paired: (paired.threadExecutionWidth() == 32).then_some(paired),
             head: supported.then_some(head),
         })
     }
@@ -204,9 +210,14 @@ impl PackedDecode {
                 && shape.rows == 151_936
                 && weights.offset.is_multiple_of(16)
         });
-        let (pipeline, rows) = match head {
-            Some(p) => (p, 4),
-            None => (self.pipeline(shape.format), 1),
+        let paired = self
+            .paired
+            .as_deref()
+            .filter(|_| shape.format == PackedFormat::Q4K && shape.rows.is_multiple_of(2));
+        let (pipeline, rows) = match (head, paired) {
+            (Some(p), _) => (p, 4),
+            (_, Some(p)) => (p, 2),
+            _ => (self.pipeline(shape.format), 1),
         };
         let bindings = [weights, input, output];
         validate_prompt_bindings(pipeline, encoder, shape, tokens, bindings)?;

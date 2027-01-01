@@ -101,8 +101,8 @@ fn verify_serial(build: fn(&Device) -> Result<PackedDecode, DecodeError>) {
         let decode = build(&device).expect("compile packed matvec shaders");
         let mut compared = 0;
         for format in [PackedFormat::Q4K, PackedFormat::Q6K] {
-            for tokens in TOKEN_COUNTS {
-                let case = PromptFixture::new(format, tokens);
+            for (tokens, rows) in TOKEN_COUNTS.into_iter().map(|n| (n, 7)).chain([(1, 8)]) {
+                let case = PromptFixture::with_rows(format, tokens, rows);
                 let serial = check(
                     &case,
                     &device,
@@ -129,7 +129,7 @@ fn verify_serial(build: fn(&Device) -> Result<PackedDecode, DecodeError>) {
                 compared += case.expected.len();
             }
         }
-        assert_eq!(compared, 420);
+        assert_eq!(compared, 436);
         eprintln!("exact serial packed prompt outputs: {compared}");
     });
 }
