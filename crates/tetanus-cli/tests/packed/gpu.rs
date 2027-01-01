@@ -3,6 +3,7 @@ use super::fixture::{Fixture, cases};
 mod archive;
 mod embedding;
 mod float;
+mod prompt;
 use std::ptr::{self, NonNull};
 
 use objc2::{rc::Retained, runtime::ProtocolObject};

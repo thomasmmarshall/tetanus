@@ -117,3 +117,60 @@ fn embedding_spans_validate_the_full_table_and_every_token_before_dispatch() {
         Err(DecodeError::ShortBinding(1))
     );
 }
+
+#[path = "packed/prompt_fixture.rs"]
+mod prompt_fixture;
+
+#[test]
+fn packed_prompt_validates_every_contiguous_token_and_checked_product() {
+    let shape = PackedShape::new(PackedFormat::Q4K, 7, 768, 433).unwrap();
+    let offsets = [1, 4, 8];
+    let lengths = [1 + shape.weight_span(), 4 + 3 * 768 * 4, 8 + 3 * 7 * 4];
+    assert_eq!(
+        shape.prompt_binding_ranges(3, offsets, lengths),
+        Ok([1..lengths[0], 4..lengths[1], 8..lengths[2]])
+    );
+    assert_eq!(
+        shape.prompt_binding_ranges(1, offsets, lengths),
+        shape.binding_ranges(offsets, lengths)
+    );
+    assert_eq!(
+        shape.prompt_binding_ranges(0, offsets, lengths),
+        Err(DecodeError::InvalidShape)
+    );
+    for i in 0..3 {
+        let mut short = lengths;
+        short[i] -= 1;
+        assert_eq!(
+            shape.prompt_binding_ranges(3, offsets, short),
+            Err(DecodeError::ShortBinding(i))
+        );
+    }
+    assert_eq!(
+        shape.prompt_binding_ranges(2, [1, 5, 8], lengths),
+        Err(DecodeError::MisalignedBinding(1))
+    );
+    assert_eq!(
+        shape.prompt_binding_ranges(usize::MAX, offsets, [usize::MAX; 3]),
+        Err(DecodeError::ShortBinding(1))
+    );
+    let tall = PackedShape::new(PackedFormat::Q6K, 512, 256, 210).unwrap();
+    assert_eq!(
+        tall.prompt_binding_ranges(usize::MAX / 1024, offsets, [usize::MAX; 3]),
+        Err(DecodeError::ShortBinding(2))
+    );
+}
+
+#[test]
+fn packed_prompt_exact_controls_cover_independent_token_rows() {
+    for format in [PackedFormat::Q4K, PackedFormat::Q6K] {
+        for tokens in prompt_fixture::TOKEN_COUNTS {
+            let case = prompt_fixture::PromptFixture::new(format, tokens);
+            assert_eq!(case.tokens, tokens);
+            assert_eq!(case.matrix.format, format);
+            assert_eq!(case.input.len(), tokens * case.matrix.columns);
+            assert_eq!(case.expected.len(), tokens * case.matrix.rows);
+            assert!(case.expected.iter().all(|value| value.is_finite()));
+        }
+    }
+}

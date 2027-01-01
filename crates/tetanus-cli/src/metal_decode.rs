@@ -91,7 +91,29 @@ impl PackedShape {
         offsets: [usize; 3],
         lengths: [usize; 3],
     ) -> Result<[Range<usize>; 3], DecodeError> {
-        let bytes = [self.weight_span, self.input_span, self.output_span];
+        self.prompt_binding_ranges(1, offsets, lengths)
+    }
+
+    /// Validate a packed matrix and complete token-major F32 input and output.
+    /// Overlap is checked separately by the encoder.
+    pub fn prompt_binding_ranges(
+        self,
+        tokens: usize,
+        offsets: [usize; 3],
+        lengths: [usize; 3],
+    ) -> Result<[Range<usize>; 3], DecodeError> {
+        if tokens == 0 {
+            return Err(DecodeError::InvalidShape);
+        }
+        let input = self
+            .input_span
+            .checked_mul(tokens)
+            .ok_or(DecodeError::ShortBinding(1))?;
+        let output = self
+            .output_span
+            .checked_mul(tokens)
+            .ok_or(DecodeError::ShortBinding(2))?;
+        let bytes = [self.weight_span, input, output];
         let mut ranges = [0..0, 0..0, 0..0];
         for (index, range) in ranges.iter_mut().enumerate() {
             *range = binding_range(offsets[index], lengths[index], bytes[index], index)?;
@@ -155,7 +177,7 @@ impl fmt::Display for DecodeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidShape => {
-                f.write_str("invalid packed matrix dimensions, stride or empty row selection")
+                f.write_str("invalid packed matrix dimensions, stride or empty request")
             }
             Self::RowOutOfBounds(row) => {
                 write!(f, "packed embedding row {row} exceeds the vocabulary")
