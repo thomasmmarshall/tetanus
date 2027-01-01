@@ -283,7 +283,7 @@ The [Metal sequence supervisor](../experiments/qwen3-reference/layer_sequence.py
 
 ## 2027-01-01 · Observed 28-layer sequence
 
-The [prospective correctness protocol](../experiments/qwen3-reference/sequence-observation.md) pairs four fresh Metal schedules with host monitoring and 23 resource snapshots. The earlier zero-swap failure stands. No pool or weight reuse intervention is included.
+The [prospective correctness protocol](../experiments/qwen3-reference/sequence-observation.md) pairs four fresh Metal schedules with host monitoring and 23 resource snapshots. On M2 the four schedules agreed bitwise on all 480,384 values each. Swap stayed flat with one host warning sample. F64 parity remains Unchecked. The earlier zero-swap failure stands.
 
 ## 2027-01-01 · Pinned Qwen3 sequence supervisor
 
