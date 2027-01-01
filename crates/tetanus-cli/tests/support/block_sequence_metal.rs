@@ -19,6 +19,7 @@ pub struct SequencePipelines {
     device: Retained<ProtocolObject<dyn MTLDevice>>,
     norm: RmsNorm,
     projection: PackedDecode,
+    pub prompt_tile: Option<decode::PackedPromptTile>,
     rope: MetalRope,
     key_tap: Option<MetalRopeKeyTap>,
     attention: MetalAttention,
@@ -30,6 +31,7 @@ impl SequencePipelines {
         Ok(Self {
             device: device.retain(),
             norm: RmsNorm::new(device)?,
+            prompt_tile: None,
             projection: PackedDecode::new(device).map_err(|e| e.to_string())?,
             rope: MetalRope::new(device)?,
             key_tap: None,
@@ -119,17 +121,30 @@ impl SequencePipelines {
                         dense(g),
                         dense(y),
                     )?,
-                    Project(x, w, y, ..) => self
-                        .projection
-                        .encode_prompt(
-                            encoder,
-                            by_name[w].packed.ok_or("missing packed shape")?,
-                            tokens,
-                            packed(w),
-                            packed(x),
-                            packed(y),
-                        )
-                        .map_err(|e| e.to_string())?,
+                    Project(x, w, y, ..) => {
+                        let shape = by_name[w].packed.ok_or("missing packed shape")?;
+                        // Keep one-token decoding and serial reference runs unchanged.
+                        if let Some(tile) = self.prompt_tile.as_ref().filter(|_| tokens > 1) {
+                            tile.encode_prompt(
+                                encoder,
+                                shape,
+                                tokens,
+                                packed(w),
+                                packed(x),
+                                packed(y),
+                            )
+                        } else {
+                            self.projection.encode_prompt(
+                                encoder,
+                                shape,
+                                tokens,
+                                packed(w),
+                                packed(x),
+                                packed(y),
+                            )
+                        }
+                        .map_err(|e| e.to_string())?;
+                    }
                     Rope => {
                         let buffers = RopeBuffers {
                             q_norm: cache("q_norm"),

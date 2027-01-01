@@ -75,3 +75,15 @@ export PYTHONPATH="$PWD/experiments/engine"
 
 The local runner SHA-256 was `2b4941eee90a508683cee347476df437e4ed4d2c4a03b68ea66032f6b90e121d`.
 Use a fresh output directory. The AC protocol remains unmeasured.
+
+## Four-token prompt integration
+
+Repeat the battery protocol once after enabling the [tested Q4_K and
+Q6_K tiles](e07/packed-tile.md) in the CLI session for chunks longer
+than one token. Expect less time to first selection by sharing weight
+decoding. Keep the one-token kernel and final projection unchanged.
+Repeat the installed conversation, reset and two calibration checks
+before timing. Use a fresh 12-pair order and the same sign test, interval,
+inputs, stops, clocks and power requirement. Report all pairs, swap-outs
+and token agreement. Compare prompt times between runs descriptively
+only, since the earlier revision was measured in a separate session.

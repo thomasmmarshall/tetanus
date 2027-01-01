@@ -151,6 +151,10 @@ impl MetalSession {
                 value: allocate(plan.rope().cache_bytes())?,
             });
         }
+        let mut blocks = SequencePipelines::new(&device).map_err(io::Error::other)?;
+        blocks.prompt_tile = Some(
+            tetanus_cli::metal_decode::PackedPromptTile::new(&device).map_err(io::Error::other)?,
+        );
         Ok(Self {
             // Keep only the compact embedding rows after the verified source drops.
             table: table.bytes().to_vec(),
@@ -158,7 +162,7 @@ impl MetalSession {
                 .newCommandQueue()
                 .ok_or_else(|| io::Error::other("no Metal queue"))?,
             embeddings: PackedEmbeddings::new(&device).map_err(io::Error::other)?,
-            blocks: SequencePipelines::new(&device).map_err(io::Error::other)?,
+            blocks,
             output: layer_output::OutputPipelines::new(&device).map_err(io::Error::other)?,
             layers,
             gain: Parameter::new(&device, &weights.final_gain)?,
