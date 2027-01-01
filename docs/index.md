@@ -39,3 +39,5 @@ Compare the frozen core, a prompt-only reminder, equal-budget reasoning/tool tun
 ## 2027-01-01 · Phase 1
 
 The [download manifest](../experiments/baseline-models.lock) fixes three Q4_K_M artifacts by revision, length and SHA-256. See [model selection](models.md) and the [search record](prior-art.md). Keep the larger Muse Glimmer for later out-of-core work. Consider Gemma 4 E2B for a subsequent US comparison.
+
+[Hardware protocol](../experiments/000/protocol.md) now covers validated F32 and streaming kernels, empty dispatches and bounded file reads. The physical-Mac commit hook checks the shaders before any timing.
