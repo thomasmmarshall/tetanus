@@ -74,6 +74,10 @@ A dependency-free Rust CPU reference using invented weights matched the independ
 
 [Representation and results](../experiments/engine/t01.md). All seven synthetic tests passed at e8fc081. The independent scalar path covers group sizes 64 and 128, signed codes, scale bytes, row tails and ordered dot products. No training, timing or model comparison has been performed.
 
+### Pinned Qwen3-1.7B GGUF
+
+The [GGUF parity protocol](../experiments/qwen3-reference/protocol.md#pinned-qwen3-17b-gguf-parity--2027-01-01) registers an end-to-end scalar Rust check on the manifest-pinned Q4_K_M file. It compares named activations at three depths and all logits with a separate GGML/PyTorch forward, with calibration and held-out development sequences. The [native llama.cpp control](../experiments/qwen3-reference/runtime/protocol.md) compares its own full and cached execution and reports a descriptive logit comparison. All runs are queued on the physical 8 GiB M2.
+
 ## 2027-01-01 · Apple bindings build time
 
 Enabling only the Foundation and Metal APIs used by the CLI should shorten a clean build. Compare default features at e45d5b7 with restricted features on the same Mac. Run one offline `cargo check --locked --workspace --all-targets` per configuration with a fresh target directory and a populated crate cache. Keep the change only if elapsed time falls and all checks and the Metal doctor pass.

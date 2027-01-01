@@ -173,6 +173,8 @@ mod tests {
             expert_used_count: None,
             expert_shared_count: None,
             data_offset: 0,
+            integer_metadata: Default::default(),
+            float32_metadata: Default::default(),
             tensors: vec![
                 matrix(NAMES[2], 130, 64),
                 matrix("ffn_norm.weight", 64, 1),

@@ -26,3 +26,28 @@ Weights are flat row-major matrices with output rows and input columns, as in `t
 4. Treat the [pinned baseline GGUF](../baseline-models.lock) as a separate Q4_K_M runtime control. Compare any future GGUF runner against the pinned llama.cpp build on identical verified GGUF bytes, token IDs and precision settings. First establish loader and tensor-layout correctness. Compare against the full-precision model separately to measure quantization error. Record manifest verification, physical machine, versions, flags, commit, tokens and system swap-out deltas around every real-model timing run. Keep raw diagnostics and model files local.
 
 The synthetic check covers causal dense Qwen3 without a tokenizer, generation loop, file loader, batched sequences, sliding windows, RoPE scaling, quantization or Metal. It establishes neither checkpoint parity nor performance.
+
+## Pinned Qwen3-1.7B GGUF parity · 2027-01-01
+
+**Hypothesis.** On the physical 8 GiB Apple M2, bounded Rust CPU weight loading completes a 28-layer Qwen3-1.7B pass and matches an independent GGML-dequantized PyTorch CPU graph. Hold the GGUF bytes, token row order, shape, stored normalizer epsilon, RoPE and causal mask fixed. Within each implementation, decode original F32, Q4_K and Q6_K blocks to F32 values, then widen to F64 for the graph. No activation quantization is applied in this pair. The independent implementations use Rust scalar reductions and PyTorch CPU F64 tensor ops, respectively.
+
+The [manifest](../baseline-models.lock) fixes the GGUF revision, size and digest. The header declares 28 layers, hidden width 2048, MLP width 6144, 16 query heads and eight KV heads of width 128, context 40,960, vocabulary 151,936, theta 1,000,000 and F32 RMS epsilon `9.999999974752427e-7`. The GGUF stores the input embeddings as Q4_K and explicit output weights as Q6_K. Load the input rows by token ID and use `output.weight` for the logits. Retain only one transformer layer's weights in Rust at a time, and process the output in tiles of at most 256 rows. The oracle decodes matrix rows in tiles of at most 512. Both commands verify the length and SHA-256 before inference and accept at most 16 input IDs.
+
+For calibration, use `[0, 42, 42]`. For held-out development, use `[151935, 271, 0, 271]`. The first sequence includes a repeated ID. The second includes the highest ID and a non-adjacent repetition. The token IDs are fixed and there is no seed. The same probe records every activation coordinate of each token at blocks 0, 13 and 27 for per-head normalized Q and K before and after RoPE, the projected attention before its residual addition, and the outgoing residual after SwiGLU. It also records the final normalized hidden states and all 151,936 logits at every input position. Sealed evaluation remains closed.
+
+Compare exact keys and shapes, finite values, maximum and RMS absolute errors per matrix, every row's argmax and top-10 overlap, and top-two margins. Stop on any missing or non-finite value, argmax disagreement, incomplete top-10 overlap, or maximum absolute activation or logit error above `1e-8` in calibration. Before executing held-out development, write its per-group tolerance `min(1e-8, max(1e-10, 20 × calibration max absolute error))`, separately for all activations and for logits. Apply the same other pass conditions. In a failure, retain the per-matrix and worst coordinate diagnostics locally.
+
+Run the two programs sequentially in an exclusive physical-Mac slot, with the Rust binary built in the Cargo release profile and the oracle using one PyTorch CPU thread. On each of the four forwards record `vm_stat` snapshots before and after, and process peak RSS from `/usr/bin/time -l`. Stop if either resource measurement is unavailable, if a counter resets or if a process exceeds 1 GiB resident memory. Flag any positive system swap-out delta with its process window and page size. These are numerical and resource observations. They do not measure steady-state performance, full-precision checkpoint parity, native Metal, or task quality.
+
+From a trusted checkout using Python with PyTorch and a trusted GGML 1.4 shared library:
+
+```sh
+cargo build --release --locked -p tetanus-reference --example qwen3_gguf
+/usr/bin/python3 -B experiments/qwen3-reference/run_gguf.py \
+    --model "$TETANUS_MODELS_DIR/qwen3-1.7b.gguf" \
+    --ggml "$(brew --prefix ggml)/lib/libggml-base.dylib" \
+    --rust-exe target/release/examples/qwen3_gguf \
+    --output-dir runs/qwen3-reference
+```
+
+The output directory must be new. Review the per-matrix aggregate results before publication and keep full local outputs and diagnostics under `runs/`. The [native llama.cpp comparison](runtime/protocol.md) applies separate arithmetic and reports descriptive logit metrics.

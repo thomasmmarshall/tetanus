@@ -1,3 +1,7 @@
+//! Bounded little-endian GGUF v3 metadata reader.
+
+#![forbid(unsafe_code)]
+
 use std::collections::{BTreeMap, HashSet};
 use std::io::{self, BufReader, Read, Seek};
 
@@ -8,26 +12,28 @@ const MAX_TENSOR_NAME_BYTES: u64 = 63;
 const STRING: u32 = 8;
 const ARRAY: u32 = 9;
 
-pub(super) struct Header {
-    pub(super) architecture: String,
-    pub(super) block_count: Option<u64>,
-    pub(super) expert_count: Option<u64>,
-    pub(super) expert_used_count: Option<u64>,
-    pub(super) expert_shared_count: Option<u64>,
-    pub(super) data_offset: u64,
-    pub(super) tensors: Vec<Tensor>,
+pub struct Header {
+    pub architecture: String,
+    pub block_count: Option<u64>,
+    pub expert_count: Option<u64>,
+    pub expert_used_count: Option<u64>,
+    pub expert_shared_count: Option<u64>,
+    pub data_offset: u64,
+    pub tensors: Vec<Tensor>,
+    pub integer_metadata: BTreeMap<String, u64>,
+    pub float32_metadata: BTreeMap<String, f32>,
 }
 
-pub(super) struct Tensor {
-    pub(super) name: String,
-    pub(super) dimensions: Vec<u64>,
-    pub(super) dtype: &'static str,
-    pub(super) elements: u64,
-    pub(super) bytes: u64,
-    pub(super) offset: u64,
+pub struct Tensor {
+    pub name: String,
+    pub dimensions: Vec<u64>,
+    pub dtype: &'static str,
+    pub elements: u64,
+    pub bytes: u64,
+    pub offset: u64,
 }
 
-pub(super) fn read(source: impl Read + Seek, file_bytes: u64) -> io::Result<Header> {
+pub fn read(source: impl Read + Seek, file_bytes: u64) -> io::Result<Header> {
     let mut reader = HeaderReader {
         source: BufReader::new(source),
         position: 0,
@@ -50,6 +56,7 @@ pub(super) fn read(source: impl Read + Seek, file_bytes: u64) -> io::Result<Head
 
     let mut architecture = None;
     let mut settings = BTreeMap::new();
+    let mut floats = BTreeMap::new();
     let mut keys = HashSet::new();
     for _ in 0..metadata_count {
         let key = reader.name(MAX_KEY_BYTES)?;
@@ -65,6 +72,8 @@ pub(super) fn read(source: impl Read + Seek, file_bytes: u64) -> io::Result<Head
             return Err(invalid("GGUF alignment must be a uint32"));
         } else if kind == 10 {
             settings.insert(key, reader.u64()?);
+        } else if kind == 6 {
+            floats.insert(key, f32::from_le_bytes(reader.read_bytes()?));
         } else {
             reader.skip_value(kind)?;
         }
@@ -114,6 +123,8 @@ pub(super) fn read(source: impl Read + Seek, file_bytes: u64) -> io::Result<Head
         architecture,
         data_offset,
         tensors,
+        integer_metadata: settings,
+        float32_metadata: floats,
     })
 }
 
