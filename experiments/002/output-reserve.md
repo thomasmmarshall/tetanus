@@ -59,3 +59,37 @@ passed all widths and both initial settings. The trusted local helper
 compiled and bound the revised shim with llama.cpp 1.2.0 and GGML 1.4.0.
 No checkpoint was opened. The header describes the request, while the
 runtime log remains the evidence for actual graph reservation.
+
+## 2027-01-01 physical preflight · smaller reservation, guard stop
+
+The separately admitted no-decode preflight ran once at commit
+`2a064aadd206b2c6f9037c5eb27fe54f248cfd6e`, with `--protocol single-output-v1`
+and the [launch controls](execution.md), on Mac14,2, Apple M2, 8 GiB RAM,
+macOS 27.3.1 (26C91). The registration SHA-256 was
+`6803b4e1ca74607c94211beb37ae53b5a657265c6d2ea1b1b702568436826b90`,
+and the shim SHA-256 was
+`e869709edeb935be8666c7ce280113ed0e530c14f5dd59657e69f45829c3ff33`.
+The shim used llama.cpp 1.2.0 and GGML 1.4.0 with
+`-std=c11 -O2 -Wall -Wextra -Werror -dynamiclib`.
+The Instruct artifact matched the [candidate lock](candidates.lock).
+
+The Instruct worker log recorded output caps of one globally and per sequence.
+All logged graph reservations used one output, including the two 512-token
+reservations. The log recorded 37/37 layers offloaded, 288 MiB MTL0 KV and
+172.01 MiB MTL0 compute. The compute reservation fell by 152.75 MiB from
+324.76 MiB in the original preflight. This is a buffer reservation comparison.
+
+At the first post-load sample, host pressure rose from level 1 to level 2
+and cumulative swap-outs rose from 3,581,836 to 3,583,368 pages. The process
+boundary delta was +1,532 pages at 16,384 bytes per page (23.9375 MiB).
+The first sweep covers the same increase, so its nested delta contributes
+no additional pages. Pressure and swap-outs stayed elevated at both closing
+samples. The load event elapsed 6,284,529,875 ns. The supervised process
+window elapsed 6,342,075,459 ns.
+
+The guard stopped before the first cell. The ledger recorded 0 attempted,
+0 prepared and 324 unexecuted (108 per arm). Thinking did not load. No
+decode, approval or outcomes were produced. The reservation reduction
+did not qualify this launch for generation. Token fit, generation stability,
+throughput and model quality remain unassessed. Raw events and native
+diagnostics remain local.

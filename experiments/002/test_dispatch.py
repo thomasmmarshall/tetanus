@@ -349,10 +349,16 @@ class Dispatch(unittest.TestCase):
 
 
     def test_post_load_pressure_stops_preflight_before_first_cell(self):
+        self._assert_post_load_stop(0)
+
+    def test_post_load_pressure_and_swap_stop_preflight_before_first_cell(self):
+        self._assert_post_load_stop(1532)
+
+    def _assert_post_load_stop(self, swap_delta):
         sha = "a" * 40
         args = Mock(phase="preflight", released_commit=sha, models=None)
         normal = (16384, 7, 1)
-        elevated = (16384, 7, 2)
+        elevated = (16384, 7 + swap_delta, 2)
         sample = Mock(side_effect=[normal, normal, elevated, elevated, elevated])
 
         def simulate(registered, models, library, emit, approved):
@@ -382,6 +388,12 @@ class Dispatch(unittest.TestCase):
         self.assertEqual(self.fake.opened, [self.plan.arms[0].checkpoint])
         self.assertEqual(self.fake.requests, [])
         self.assertFalse(any(e["event"] in {"attempt", "verified"} for e in events))
+        post_load, = (e for e in events if e["event"] == "sample"
+                      and e["scope"] == "instruct/single-step-original")
+        self.assertEqual((post_load["pressure"], post_load["delta"], post_load["increased"]),
+                         (2, swap_delta, swap_delta > 0))
+        self.assertEqual({e["scope"]: e["swap_pages"] for e in events if e["event"] == "window"},
+                         {"sweep/0": swap_delta, "process": swap_delta})
         ledger, = (e for e in events if e["event"] == "ledger")
         self.assertFalse(ledger["completed"])
         self.assertEqual(len(ledger["states"]), 324)
