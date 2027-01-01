@@ -2,6 +2,10 @@
 
 [Prior work](prior-art.md) · [Study 001](../experiments/001/protocol.md) · [Engine plan](engine.md) · [Ternary core](../experiments/engine/ternary.md)
 
+## 2027-01-01 · Study 002 mapped views
+
+[File-backed map accounting](../experiments/002/map-accounting.md) separates logical views, covered file offsets, page-rounded spans and independent copies. The rounded historical totals give a conditional overlap bound and cannot establish residency. Synthetic controls passed.
+
 ## 2027-01-01 · E10 all-layer allocation accounting
 
 The [independent range reconciliation](../experiments/engine/forward/all-layer-high-water.md) checks all 28 layers, retained taps and outputs, reusable scratch, and guards. The traced arena reserves 2,963,472 bytes at capacity three even when only one row is active. Charging only the active logits would miss 1,215,488 bytes. The figures describe logical allocations.
