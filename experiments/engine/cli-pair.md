@@ -87,3 +87,14 @@ before timing. Use a fresh 12-pair order and the same sign test, interval,
 inputs, stops, clocks and power requirement. Report all pairs, swap-outs
 and token agreement. Compare prompt times between runs descriptively
 only, since the earlier revision was measured in a separate session.
+
+## Packed arithmetic and chat prefix reuse
+
+Repeat the battery comparison once on the integrated build. Expect less
+packed-weight decoding overhead per output. Keep the 12 fresh pairs,
+timers, prompts, forced IDs, model hashes, power and memory rules above.
+Require both independent packed Metal controls, conversation recall and
+reset, and both token replays first. Stop on a failed control. Report the
+same total latency ratio, interval, sign test, stage rates and token agreement.
+The replay resets every session, so it cannot measure reuse across turns.
+Treat changes from previous builds as descriptive only.

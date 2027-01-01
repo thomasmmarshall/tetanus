@@ -170,11 +170,28 @@ mod driver {
         model: &mut impl Decoder,
         vocab: &mut impl Vocabulary,
         options: &Options,
+        input: impl BufRead,
+        output: impl Write,
+        interactive: bool,
+    ) -> io::Result<()> {
+        let result = chat_turns(model, vocab, options, input, output, interactive);
+        if result.is_err() {
+            model.reset();
+        }
+        result
+    }
+
+    fn chat_turns(
+        model: &mut impl Decoder,
+        vocab: &mut impl Vocabulary,
+        options: &Options,
         mut input: impl BufRead,
         mut output: impl Write,
         interactive: bool,
     ) -> io::Result<()> {
         let mut history = Vec::new();
+        let mut cached = Vec::new();
+        model.reset();
         if interactive {
             writeln!(
                 output,
@@ -196,6 +213,7 @@ mod driver {
                 "/exit" => break,
                 "/reset" => {
                     history.clear();
+                    cached.clear();
                     model.reset();
                     if interactive {
                         writeln!(output, "History cleared.")?;
@@ -205,6 +223,8 @@ mod driver {
                 _ => {}
             }
             if reserved(user) || user.len() > 1 << 20 {
+                model.reset();
+                cached.clear();
                 writeln!(
                     output,
                     "Message too long or contains reserved chat markup. Try another message."
@@ -218,6 +238,8 @@ mod driver {
                     if reason == "chat history too large"
                         || reason == "chat text contains reserved Qwen syntax" =>
                 {
+                    model.reset();
+                    cached.clear();
                     writeln!(
                         output,
                         "Cannot render this turn. Use /reset or shorten the message."
@@ -228,6 +250,8 @@ mod driver {
                 Err(reason) => return Err(io::Error::other(reason)),
             };
             if prompt.is_empty() || prompt.len() > options.context {
+                model.reset();
+                cached.clear();
                 writeln!(
                     output,
                     "Prompt exceeds the context. Use /reset or shorten the message."
@@ -235,14 +259,22 @@ mod driver {
                 output.flush()?;
                 continue;
             }
-            model.reset();
+            // Re-tokenized text can change even previously visible tokens.
+            // An equal prompt also needs a fresh prefill to produce logits.
+            if prompt.len() <= cached.len() || !prompt.starts_with(&cached) {
+                model.reset();
+                cached.clear();
+            }
             if interactive {
                 write!(output, "Tetanus> ")?;
                 output.flush()?;
             }
-            let mut winner = model.prefill(&prompt).map_err(io::Error::other)?;
+            let mut winner = model
+                .prefill(&prompt[cached.len()..])
+                .map_err(io::Error::other)?;
             let mut reply = String::new();
             let limit = options.generate.min(options.context - prompt.len() + 1);
+            cached = prompt;
             for i in 0..limit {
                 let Some(piece) = vocab.piece(winner).map_err(io::Error::other)? else {
                     break;
@@ -256,13 +288,17 @@ mod driver {
                 }
                 output.flush()?;
                 if i + 1 < limit {
-                    winner = model.step(winner).map_err(io::Error::other)?;
+                    let next = model.step(winner).map_err(io::Error::other)?;
+                    cached.push(winner);
+                    winner = next;
                 }
             }
             vocab.finish().map_err(io::Error::other)?;
             writeln!(output)?;
             output.flush()?;
             if reserved(&reply) {
+                model.reset();
+                cached.clear();
                 writeln!(
                     output,
                     "[Turn omitted from history because the reply contains reserved markup.]"
@@ -348,6 +384,8 @@ mod tests {
     struct Fake {
         calls: Vec<Vec<u32>>,
         histories: Vec<Vec<(String, String)>>,
+        prompts: std::collections::VecDeque<Vec<u32>>,
+        fail_step: bool,
     }
     impl Decoder for Fake {
         fn reset(&mut self) {
@@ -359,13 +397,19 @@ mod tests {
         }
         fn step(&mut self, id: u32) -> Result<u32> {
             self.calls.push(vec![id]);
+            if self.fail_step {
+                return Err("decode failed".into());
+            }
             Ok(id + 1)
         }
     }
     impl Vocabulary for Fake {
         fn prompt(&mut self, h: &[(String, String)], _: &str) -> Result<Vec<u32>> {
             self.histories.push(h.to_vec());
-            Ok(vec![0; h.len() + 1])
+            Ok(self
+                .prompts
+                .pop_front()
+                .unwrap_or_else(|| vec![0; h.len() + 1]))
         }
         fn piece(&mut self, id: u32) -> Result<Option<String>> {
             Ok(match id {
@@ -402,6 +446,70 @@ mod tests {
         );
         assert_eq!(model.calls.iter().filter(|v| **v == [6]).count(), 3);
     }
+    #[test]
+    fn chat_reuses_only_committed_prefix_and_rebuilds_otherwise() {
+        let mut model = Fake::default();
+        let mut vocab = Fake {
+            prompts: [
+                vec![0, 1],
+                vec![0, 1, 6, 7, 20],
+                vec![0, 1, 8, 9],
+                vec![0, 1, 8, 9, 6],
+                vec![0, 1, 8, 9, 6, 7, 30],
+            ]
+            .into(),
+            ..Fake::default()
+        };
+        let mut out = Vec::new();
+        chat(
+            &mut model,
+            &mut vocab,
+            &args("chat --generate 2").unwrap(),
+            &b"first\nsecond\nthird\nfourth\n/reset\nfifth\n"[..],
+            &mut out,
+            false,
+        )
+        .unwrap();
+        assert_eq!(out, b"ab\nab\nab\nab\nab\n");
+        assert_eq!(
+            model.calls,
+            [
+                vec![],
+                vec![0, 1],
+                vec![6],
+                vec![7, 20],
+                vec![6],
+                vec![],
+                vec![0, 1, 8, 9],
+                vec![6],
+                vec![],
+                vec![0, 1, 8, 9, 6],
+                vec![6],
+                vec![],
+                vec![0, 1, 8, 9, 6, 7, 30],
+                vec![6],
+            ]
+        );
+    }
+
+    #[test]
+    fn chat_discards_decoder_state_on_error() {
+        let mut model = Fake {
+            fail_step: true,
+            ..Fake::default()
+        };
+        let result = chat(
+            &mut model,
+            &mut Fake::default(),
+            &args("chat").unwrap(),
+            &b"first\n"[..],
+            Vec::new(),
+            false,
+        );
+        assert_eq!(result.unwrap_err().to_string(), "decode failed");
+        assert_eq!(model.calls, [vec![], vec![0], vec![6], vec![]]);
+    }
+
     #[test]
     fn reserved_turn_does_not_trap_the_conversation() {
         let mut model = Fake::default();

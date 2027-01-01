@@ -46,6 +46,17 @@ remaining synchronized steps through last argmax, zero for a single draw.
 Verification, model loading, reset and JSON output are outside those
 intervals. Flush each line before starting another pass.
 
+
+## Exact token prefix reuse
+
+A rendered prompt that strictly extends the committed token history can skip
+submitting those prefix positions to the decoder. The synthetic control
+compares exact prefill and step inputs across matching, changed, equal-length
+and reset prompts. It fails on a wrong suffix, missing reset or reuse of a
+winner the decoder never consumed. The error control injects a step failure
+and requires a reset before the error returns. This covers controller behavior
+only. Physical latency, hit rate and numerical parity remain unmeasured.
+
 ## Startup correction
 
 The initial installed run at 584ad0e stopped before a reply after sustained

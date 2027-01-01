@@ -252,6 +252,9 @@ The [FP32 calibration plan](../experiments/engine/e07/calibration.md) specifies 
 
 The [native packed tile protocol](../experiments/engine/e07/packed-tile.md) compares Q4_K and Q6_K projections against repeated matvec and independent exact controls. On Apple M2 all 420 tiled outputs matched both controls exactly. Throughput remains unmeasured.
 
+
+[Lane-strided Q4_K and Q6_K projection](../crates/tetanus-cli/src/metal_decode/matvec.metal) reuses packed bytes across 32-column groups and specializes each live tile size while keeping the per-lane F32 addition order. The hypothesis is lower decode and tiled prefill time. Screen against repeated matvec and the independent packed fixture, then compare the fixed-input native replay against the previous shader on the same Mac. Use paired prefill and decode times and stop on a correctness, host telemetry or deadline failure. Physical correctness and timing remain pending. [Prior work](prior-art.md#lane-strided-packed-metal-projection--2027-01-01)
+
 ## 2027-01-01 · E07 bounded causal attention
 
 On the [physical M2 exact screen](../experiments/engine/e07-attention.md#physical-exact-screen-result--2027-01-01), all 459,264 analytic outputs matched. The position-sensitive whole-prompt and chunked outputs agreed bit for bit. The [physical floating-point calibration](../experiments/engine/e07-attention.md#physical-floating-point-calibration--2027-01-01) recorded unchecked errors for 7,828 finite outputs across seven cases. The [portable validator tests](../experiments/engine/e07-attention.md#portable-tests-of-the-exact-validator--2027-01-01) reject planted causal, grouping and output-completeness failures using the same exact fixture. Model parity and performance remain open.
@@ -326,7 +329,7 @@ The [Metal sequence supervisor](../experiments/qwen3-reference/layer_sequence.py
 
 ## 2027-01-01 · Native conversation and replay
 
-The [CLI controls](../experiments/engine/native-chat.md) cover user input, turn history, streamed output, reset and replay with fixed IDs. Verification and loading precede the measured calls.
+The [CLI controls](../experiments/engine/native-chat.md) cover user input, turn history, streamed output, reset and replay with fixed IDs. Verification and loading precede the measured calls. The [prefix reuse control](../experiments/engine/native-chat.md#exact-token-prefix-reuse) checks suffix-only dispatch and cold fallback with synthetic tokens.
 
 ## 2027-01-01 · Three greedy draws
 
@@ -612,3 +615,5 @@ The [native CLI startup check](../experiments/engine/native-chat.md#startup-corr
 The [four-token prompt integration](../experiments/engine/cli-pair.md#four-token-prompt-integration) reuses the exact-screened packed kernels for native CLI prefill.
 
 [Shared-image startup](../experiments/engine/native-chat.md#shared-image-startup) removes duplicate weight storage before repeating the tiled CLI smoke.
+
+[Packed arithmetic and chat prefix reuse](../experiments/engine/cli-pair.md#packed-arithmetic-and-chat-prefix-reuse)

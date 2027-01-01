@@ -44,6 +44,104 @@ static float q6k_weight(device const uchar *block, uint index, float d) {
     return (d * float(scale)) * float(code);
 }
 
+// At width 32, each lane owns one column from each of the eight groups.
+// Read the shared code bytes once per lane and keep the original group order.
+static void q4k_lane_weights(device const uchar *block, uint lane, thread float *values) {
+    const float d = load_f16(block);
+    const float dmin = load_f16(block + 2);
+    const uint4 scales = uint4(block[4], block[5], block[6], block[7]);
+    const uint4 minima = uint4(block[8], block[9], block[10], block[11]);
+    const uint4 tails = uint4(block[12], block[13], block[14], block[15]);
+    const uint4 codes = uint4(block[16 + lane], block[48 + lane],
+                              block[80 + lane], block[112 + lane]);
+    const float4 d0 = d * float4(scales & 63);
+    const float4 m0 = dmin * float4(minima & 63);
+    const float4 d1 = d * float4((tails & 15) | ((scales >> 6) << 4));
+    const float4 m1 = dmin * float4((tails >> 4) | ((minima >> 6) << 4));
+    const float4 low = float4(codes & 15);
+    const float4 high = float4(codes >> 4);
+    const float4 first = d0 * float4(low.x, high.x, low.y, high.y) - m0;
+    const float4 last = d1 * float4(low.z, high.z, low.w, high.w) - m1;
+    values[0] = first.x;
+    values[1] = first.y;
+    values[2] = first.z;
+    values[3] = first.w;
+    values[4] = last.x;
+    values[5] = last.y;
+    values[6] = last.z;
+    values[7] = last.w;
+}
+
+static void q6k_lane_weights(device const uchar *block, uint lane, thread float *values) {
+    const float d = load_f16(block + 208);
+    #pragma clang loop unroll(full)
+    for (uint region = 0; region < 2; ++region) {
+        const uint first = block[64 * region + lane];
+        const uint second = block[64 * region + 32 + lane];
+        const uint high = block[128 + 32 * region + lane];
+        const uint4 low_codes = uint4(first, second, first >> 4, second >> 4) & 15;
+        const uint4 high_codes = (uint4(high) >> uint4(0, 2, 4, 6)) & 3;
+        const int4 codes = int4((high_codes << 4) | low_codes) - 32;
+        device const uchar *scales = block + 192 + 8 * region + lane / 16;
+        const float4 scale = d * float4(as_type<char>(scales[0]), as_type<char>(scales[2]),
+                                        as_type<char>(scales[4]), as_type<char>(scales[6]));
+        const float4 weights = scale * float4(codes);
+        values[4 * region] = weights.x;
+        values[4 * region + 1] = weights.y;
+        values[4 * region + 2] = weights.z;
+        values[4 * region + 3] = weights.w;
+    }
+}
+
+template<bool Q4K, uint Tokens>
+static void packed_row_products(
+    device const uchar *row_bytes,
+    device const float *input,
+    device float *output,
+    uint blocks_per_row,
+    uint output_stride,
+    uint lane,
+    uint width
+) {
+    const uint columns = blocks_per_row * 256;
+    float sums[Tokens] = {};
+    for (uint b = 0; b < blocks_per_row; ++b) {
+        device const uchar *block = row_bytes + ulong(b) * (Q4K ? 144 : 210);
+        if (width == 32) {
+            float weights[8];
+            if (Q4K) {
+                q4k_lane_weights(block, lane, weights);
+            } else {
+                q6k_lane_weights(block, lane, weights);
+            }
+            #pragma clang loop unroll(full)
+            for (uint group = 0; group < 8; ++group) {
+                const uint i = b * 256 + group * 32 + lane;
+                #pragma clang loop unroll(full)
+                for (uint token = 0; token < Tokens; ++token) {
+                    sums[token] += weights[group] * input[ulong(token) * columns + i];
+                }
+            }
+        } else {
+            const float d = load_f16(block + (Q4K ? 0 : 208));
+            const float dmin = Q4K ? load_f16(block + 2) : 0.0f;
+            for (uint i = lane; i < 256; i += width) {
+                const float weight = Q4K ? q4k_weight(block, i, d, dmin) : q6k_weight(block, i, d);
+                #pragma clang loop unroll(full)
+                for (uint token = 0; token < Tokens; ++token) {
+                    sums[token] += weight * input[ulong(token) * columns + b * 256 + i];
+                }
+            }
+        }
+    }
+    for (uint token = 0; token < Tokens; ++token) {
+        const float total = simd_sum(sums[token]);
+        if (lane == 0) {
+            output[ulong(token) * output_stride] = total;
+        }
+    }
+}
+
 kernel void packed_q4k(
     device const uchar *weights [[buffer(0)]],
     device const float *input [[buffer(1)]],
@@ -54,19 +152,9 @@ kernel void packed_q4k(
     uint width [[threads_per_simdgroup]]
 ) {
     device const uchar *row_bytes = weights + ulong(row) * shape.row_stride_bytes;
-    float sum = 0.0f;
-    for (uint b = 0; b < shape.blocks_per_row; ++b) {
-        device const uchar *block = row_bytes + ulong(b) * 144;
-        const float d = load_f16(block);
-        const float dmin = load_f16(block + 2);
-        for (uint i = lane; i < 256; i += width) {
-            sum += q4k_weight(block, i, d, dmin) * input[b * 256 + i];
-        }
-    }
-    const float total = simd_sum(sum);
-    if (lane == 0) {
-        output[row] = total;
-    }
+    packed_row_products<true, 1>(
+        row_bytes, input, output + row, shape.blocks_per_row, 0, lane, width
+    );
 }
 
 kernel void packed_q6k(
@@ -79,18 +167,9 @@ kernel void packed_q6k(
     uint width [[threads_per_simdgroup]]
 ) {
     device const uchar *row_bytes = weights + ulong(row) * shape.row_stride_bytes;
-    float sum = 0.0f;
-    for (uint b = 0; b < shape.blocks_per_row; ++b) {
-        device const uchar *block = row_bytes + ulong(b) * 210;
-        const float d = load_f16(block + 208);
-        for (uint i = lane; i < 256; i += width) {
-            sum += q6k_weight(block, i, d) * input[b * 256 + i];
-        }
-    }
-    const float total = simd_sum(sum);
-    if (lane == 0) {
-        output[row] = total;
-    }
+    packed_row_products<false, 1>(
+        row_bytes, input, output + row, shape.blocks_per_row, 0, lane, width
+    );
 }
 
 kernel void embedding_q4k(
@@ -147,24 +226,20 @@ static void packed_prompt_tile(
     device const uchar *row_bytes = weights + ulong(group.x) * shape.row_stride_bytes;
     device const float *tile_input = input + ulong(token_start) * columns;
 
-    float sums[tile_tokens] = {};
-    for (uint b = 0; b < shape.blocks_per_row; ++b) {
-        device const uchar *block = row_bytes + ulong(b) * (Q4K ? 144 : 210);
-        const float d = load_f16(block + (Q4K ? 0 : 208));
-        const float dmin = Q4K ? load_f16(block + 2) : 0.0f;
-        for (uint i = lane; i < 256; i += width) {
-            const float weight = Q4K ? q4k_weight(block, i, d, dmin) : q6k_weight(block, i, d);
-            for (uint token = 0; token < live_tokens; ++token) {
-                sums[token] += weight * tile_input[ulong(token) * columns + b * 256 + i];
-            }
-        }
-    }
-
-    for (uint token = 0; token < live_tokens; ++token) {
-        const float total = simd_sum(sums[token]);
-        if (lane == 0) {
-            output[ulong(token_start + token) * shape.rows + group.x] = total;
-        }
+    device float *tile_output = output + ulong(token_start) * shape.rows + group.x;
+    switch (live_tokens) {
+        case 1:
+            packed_row_products<Q4K, 1>(row_bytes, tile_input, tile_output, shape.blocks_per_row, shape.rows, lane, width);
+            break;
+        case 2:
+            packed_row_products<Q4K, 2>(row_bytes, tile_input, tile_output, shape.blocks_per_row, shape.rows, lane, width);
+            break;
+        case 3:
+            packed_row_products<Q4K, 3>(row_bytes, tile_input, tile_output, shape.blocks_per_row, shape.rows, lane, width);
+            break;
+        case 4:
+            packed_row_products<Q4K, 4>(row_bytes, tile_input, tile_output, shape.blocks_per_row, shape.rows, lane, width);
+            break;
     }
 }
 
