@@ -24,3 +24,9 @@ cargo test --locked -p tetanus-reference -- --nocapture
 Re-ran on the same host and profiles at `ba473cfa132a7db79e03912531fb3ff0d40337e2`. The full-sequence and four-token oracle errors were `2.6864756363931264e-8` and `2.0357912411395063e-8`, respectively. Argmax, causal prefix agreement and both decode comparisons reproduced the table above.
 
 The original fixture missed finite-magnitude errors because its weights were small. Both new end-to-end numerical tests failed on the original code, returning zero logits for a `1e200` embedding and dropping the contribution from a `-710` gate. The scaled RMS and gated-product implementations passed those tests and the isolated `-800` product test. Zero-valued retry outputs had also masked a retained cache slot. Checking every layer's exact length directly after rollback rejected a deliberate extra-slot mutation. The correct implementation passed that check and reproduced the clean retry logits.
+
+## Mixed-magnitude RMSNorm follow-up
+
+The mixed-magnitude token fixture returned `[0, 0]` on `a4e911a`. The first division had discarded the smaller coordinate before its learned weight could recover a representable value. With the corrected ordering (reference source blob `99c25a845d42e971ec31c1f1ead76929ee7dc6dc`), both public paths produced `[0, sqrt(2)]` within tolerance. The subnormal input with an overflowing gain also passed. The earlier tests covered uniformly large activations, whereas the new guard combines a large and a small coordinate in the same normalization row.
+
+On the same host and profiles, full-sequence and four-token prefix oracle errors were `2.6864755864330903e-8` and `2.035791274446197e-8`. The oracle argmax and exact Rust prefix and cache agreement reproduced the earlier results.

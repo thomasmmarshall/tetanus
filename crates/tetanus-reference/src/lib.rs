@@ -350,11 +350,25 @@ fn rms_norm(input: &[f64], weights: &[f64], epsilon: f64) -> Vec<f64> {
         .iter()
         .fold(root_epsilon, |scale, value| scale.max(value.abs()));
     let scaled_sum: f64 = input.iter().map(|value| (value / scale).powi(2)).sum();
-    let scaled_rms = (scaled_sum / input.len() as f64 + (root_epsilon / scale).powi(2)).sqrt();
+    let rms = scale * (scaled_sum / input.len() as f64 + (root_epsilon / scale).powi(2)).sqrt();
     input
         .iter()
         .zip(weights)
-        .map(|(value, weight)| (value / scale / scaled_rms) * weight)
+        .map(|(value, weight)| {
+            let normalized = value / rms;
+            if normalized.abs() < f64::MIN_POSITIVE && weight.abs() > 1.0 {
+                // Apply the gain before the normalized coordinate loses precision.
+                // If the gain would overflow or be subnormal, multiply the numerator first.
+                let gain = weight / rms;
+                if gain.is_normal() {
+                    value * gain
+                } else {
+                    (value * weight) / rms
+                }
+            } else {
+                normalized * weight
+            }
+        })
         .collect()
 }
 
