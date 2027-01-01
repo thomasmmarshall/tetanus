@@ -74,3 +74,46 @@ fn synthetic_controls_have_exact_finite_scalar_sums() {
     }
     assert_eq!(counts, [126, 126]);
 }
+
+#[test]
+fn embedding_spans_validate_the_full_table_and_every_token_before_dispatch() {
+    let shape = PackedShape::new(PackedFormat::Q6K, 43, 512, 421).unwrap();
+    let offsets = [1, 4];
+    let lengths = [1 + 42 * 421 + 420, 4 + 3 * 512 * 4];
+    assert_eq!(
+        shape.embedding_ranges(&[0, 42, 42], offsets, lengths),
+        Ok([1..lengths[0], 4..lengths[1]])
+    );
+    assert_eq!(
+        shape.embedding_ranges(&[0], offsets, [lengths[0] - 1, lengths[1]]),
+        Err(DecodeError::ShortBinding(0))
+    );
+    assert_eq!(
+        shape.embedding_ranges(&[0, 42, 42], offsets, [lengths[0], lengths[1] - 1]),
+        Err(DecodeError::ShortBinding(1))
+    );
+    assert_eq!(
+        shape.embedding_ranges(&[0, 43, u32::MAX], offsets, lengths),
+        Err(DecodeError::RowOutOfBounds(43))
+    );
+    assert_eq!(
+        shape.embedding_ranges(&[u32::MAX], offsets, lengths),
+        Err(DecodeError::RowOutOfBounds(u32::MAX))
+    );
+    assert_eq!(
+        shape.embedding_ranges(&[], offsets, lengths),
+        Err(DecodeError::InvalidShape)
+    );
+    assert_eq!(
+        shape.embedding_ranges(&[42], [1, 2], lengths),
+        Err(DecodeError::MisalignedBinding(1))
+    );
+    assert_eq!(
+        shape.embedding_ranges(&[42], [usize::MAX, 4], [usize::MAX, lengths[1]]),
+        Err(DecodeError::ShortBinding(0))
+    );
+    assert_eq!(
+        shape.embedding_ranges(&[42], [1, usize::MAX & !3], [lengths[0], usize::MAX]),
+        Err(DecodeError::ShortBinding(1))
+    );
+}

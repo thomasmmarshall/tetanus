@@ -89,6 +89,8 @@ fn rejects_invalid_dimensions_groups_prefix_and_index_overflow() {
 
 #[path = "support/attention_calibration.rs"]
 mod attention_calibration;
+#[path = "support/attention_validation.rs"]
+mod attention_validation;
 
 #[cfg(target_os = "macos")]
 #[path = "support/metal_error.rs"]
@@ -102,7 +104,7 @@ mod physical {
     use objc2_metal::*;
     use tetanus_cli::metal_attention::{AttentionBuffers, BufferBinding, MetalAttention};
 
-    use super::{attention_calibration::*, *};
+    use super::{attention_calibration::*, attention_validation::*, *};
 
     #[link(name = "CoreGraphics", kind = "framework")]
     unsafe extern "C" {}
@@ -237,7 +239,7 @@ mod physical {
                     q.len(),
                 )
             };
-            assert!(out.iter().all(|value: &f32| value.is_finite()));
+            check_output(out, q.len()).expect("complete finite Metal output");
             out.to_vec()
         }
     }
@@ -247,74 +249,31 @@ mod physical {
     fn exact_causal_and_chunked_screen() {
         let gpu = Gpu::new();
         for tokens in [1, 127, 128, 129, 512] {
-            let shape = shape(tokens);
+            let mut fixture = ExactFixture::new(tokens);
+            let shape = fixture.data.shape;
             let q_stride = (shape.query_heads * shape.head_dim) as usize;
-            let kv_stride = (shape.kv_heads * shape.head_dim) as usize;
-            let q: Vec<_> = (0..tokens as usize * q_stride)
-                .map(|i| {
-                    if i.is_multiple_of(shape.head_dim as usize) {
-                        1.0
-                    } else {
-                        0.0
-                    }
-                })
-                .collect();
-            let mut k = vec![0; tokens as usize * kv_stride];
-            let head_row: Vec<_> = (0..kv_stride)
-                .map(|i| {
-                    if i < shape.head_dim as usize {
-                        -0.25
-                    } else {
-                        2.0
-                    }
-                })
-                .collect();
-            let mut v = head_row
-                .iter()
-                .copied()
-                .map(exact_half)
-                .collect::<Vec<_>>()
-                .repeat(tokens as usize);
-            let expected: Vec<f32> = [-0.25, -0.25, 2.0, 2.0]
-                .into_iter()
-                .flat_map(|value| std::iter::repeat_n(value, shape.head_dim as usize))
-                .collect::<Vec<_>>()
-                .repeat(tokens as usize);
-
+            let Case { q, k, v, .. } = &fixture.data;
             println!(
                 "exact {shape:?}, inputs {:016x}",
-                input_fingerprint(shape, &q, &k, &v)
+                input_fingerprint(shape, q, k, v)
             );
-            let whole = gpu.run(shape, &q, &k, &v);
-            assert_eq!(whole, expected);
+            let whole = gpu.run(shape, q, k, v);
+            match_bits(&whole, &fixture.expected).expect("exact analytic outputs");
 
             if tokens > 1 {
-                let split = (tokens as usize / 2).min(128);
-                k[split * kv_stride..].fill(exact_half(-2.0));
-                v[split * kv_stride..].fill(exact_half(16.0));
+                let split = fixture.change_future();
+                let Case { q, k, v, .. } = &fixture.data;
                 println!(
                     "future changed from token {split}, inputs {:016x}",
-                    input_fingerprint(shape, &q, &k, &v)
+                    input_fingerprint(shape, q, k, v)
                 );
-                let future_changed = gpu.run(shape, &q, &k, &v);
-                assert!(
-                    whole[..split * q_stride]
-                        .iter()
-                        .map(|value| value.to_bits())
-                        .eq(future_changed[..split * q_stride]
-                            .iter()
-                            .map(|value| value.to_bits())),
-                    "future K/V affected outputs before token {split} for length {tokens}"
-                );
-                assert!(
-                    future_changed[split * q_stride..]
-                        .iter()
-                        .zip(&whole[split * q_stride..])
-                        .all(|(a, b)| a > b)
+                let future_changed = gpu.run(shape, q, k, v);
+                assert_eq!(
+                    check_future_change(&future_changed, &whole, split * q_stride),
+                    Ok(()),
+                    "causal perturbation at token {split} for length {tokens}"
                 );
 
-                // Use the position-sensitive KV fixture here. Constant values
-                // would give the same result for an incorrectly shortened prefix.
                 for (chunk, rows) in q.chunks(128 * q_stride).enumerate() {
                     let start = chunk * 128;
                     let offset = start * q_stride;
@@ -323,14 +282,10 @@ mod physical {
                         query_start: start as u32,
                         ..shape
                     };
-                    let chunk_output = gpu.run(chunk_shape, rows, &k, &v);
-                    assert!(
-                        chunk_output
-                            .iter()
-                            .map(|value| value.to_bits())
-                            .eq(future_changed[offset..offset + rows.len()]
-                                .iter()
-                                .map(|value| value.to_bits())),
+                    let output = gpu.run(chunk_shape, rows, k, v);
+                    assert_eq!(
+                        match_bits(&output, &future_changed[offset..offset + rows.len()]),
+                        Ok(()),
                         "chunk at token {start} differs from the whole prompt of length {tokens}"
                     );
                 }

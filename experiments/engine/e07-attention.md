@@ -59,3 +59,17 @@ The predeclared Metal calibration test ran on commit `330bdf716838ceed6dae45fbac
 | near-zero | 33 | `8c7f15760befa22d` | 132 | 1.776092817e-08 | 99 | 6.436134940e-09 | Unchecked |
 
 The near-zero F64 fixture guard succeeded on all 132 outputs. E04 retains ownership of any tolerance and disjoint development check. This calibration used no model and reports no timing, peak footprint or energy evidence.
+
+## Portable tests of the exact validator · 2027-01-01
+
+The exact Metal screen and portable tests share the input fixture and output checks. A host test verifies all nine fingerprints from the exact physical screen. Run `cargo test --locked -p tetanus-cli --test metal_attention` for the portable controls.
+
+| Planted output failure | Portable control | Required rejection |
+| --- | --- | --- |
+| A final chunk omits its absolute query start | Compute the tail with the independent F64 explicit-score oracle at positions 128 and 0 on the same 129-token fixture | The reset tail differs at its first element |
+| A query reads one future key | Replace the output at the boundary immediately before the changed KV prefix with the valid output one token later. The two queries are identical | The prefix bit check identifies the first changed element |
+| The perturbation has no effect | Substitute the original whole output for the changed output | The first output at the boundary must increase |
+| Grouping uses interleaved KV heads | Permute the analytically known contiguous head outputs to interleaved order | The first channel of the second query head differs |
+| An output is missing or nonfinite | Truncate the output or plant infinity or the NaN bit pattern used to prefill the Metal output | Reject the length or report the index of the nonfinite element |
+
+These use the previously published synthetic exact inputs. No seed, reserved development or sealed data, floating-point tolerance, or GPU run enters this host screen.

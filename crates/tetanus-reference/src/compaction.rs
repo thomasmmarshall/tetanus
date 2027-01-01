@@ -152,18 +152,23 @@ impl SwiGlu {
         Ok(())
     }
 
-    fn activations(&self, input: &[f64]) -> Result<Vec<f64>, Error> {
+    /// Post-SwiGLU values in intermediate coordinate order, before masking or down projection.
+    pub fn activations(&self, input: &[f64]) -> Result<Vec<f64>, Error> {
         if input.len() != self.hidden {
             return Err(Error::InvalidShape);
         }
         if input.iter().any(|value| !value.is_finite()) {
             return Err(Error::NonFinite);
         }
-        Ok(matvec(&self.gate, input)
+        let values: Vec<_> = matvec(&self.gate, input)
             .into_iter()
             .zip(matvec(&self.up, input))
             .map(|(gate, up)| swiglu(gate, up))
-            .collect())
+            .collect();
+        if values.iter().any(|v| !v.is_finite()) {
+            return Err(Error::NonFinite);
+        }
+        Ok(values)
     }
 
     fn project_down(&self, activations: &[f64]) -> Result<Vec<f64>, Error> {

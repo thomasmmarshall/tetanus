@@ -14,6 +14,10 @@ The [offline schedule and analysis](../experiments/engine/e00/protocol.md) check
 
 [Prior work](prior-art.md#checkout-launcher--2027-01-01). A symlink to [the launcher](../scripts/tetanus) should follow local source changes and stop on build failure. [The regression test](../scripts/test-launcher) builds a synthetic Rust binary, modifies its output and introduces a compile error. Require the expected output on both successful launches, preserved arguments and working directory, default and overridden model paths, then a failing exit with no stale output. Stop at any mismatch. All cases passed locally on macOS with Rust 1.101.0. No inference or performance measurement.
 
+## 2027-01-01 · Study 002 candidate models
+
+[Artifact pins and engine workload](../experiments/002/models.md) cover the matched 4B systems and later capacity comparison. Only repository metadata and static memory arithmetic were checked. No download or inference.
+
 ## 2027-01-01 · Static GGUF inventory
 
 [E02 layout projections](../experiments/engine/layout.md) reuse this directory to count retained rows, down-projection columns, tail padding and scales at both ternary group widths. All 1,584 matrix and group rows reconciled across three verified models and three widths each. Groups of 128 used fewer projected bytes in all nine comparisons.
@@ -23,6 +27,8 @@ The [offline schedule and analysis](../experiments/engine/e00/protocol.md) check
 [E02 execution inventory](../experiments/engine/layout.md#dense-qwen3-execution-inventory) adds packed strides, physical byte reconciliation and per-step logical reads for dense Qwen3. Hand-counted synthetic tied and untied layouts passed, including independent counts for logits and KV state. No pinned model was opened for the execution report validation.
 
 [Pinned E02 reconciliation protocol](../experiments/engine/e02/protocol.md) freezes an independent GGML directory comparison with synthetic negative controls. [The pinned Qwen3 1.7B comparison](../experiments/engine/e02/results.md) matched all 311 tensors and reconciled logical reads of 846,197,888 bytes without logits and 1,101,458,560 bytes with logits. No inference or timing was performed.
+
+[E06 packed views](../experiments/engine/e06/packed-views.md) add checked immutable row access for F32, Q4_K and Q6_K. Synthetic checks cover padded strides, lifetime, malformed descriptors and overlapping physical ranges.
 
 ## 2027-01-01 · Can we remove recall and keep judgement?
 
@@ -84,7 +90,9 @@ The [FP32 calibration plan](../experiments/engine/e07/calibration.md) specifies 
 
 ## 2027-01-01 · E07 bounded causal attention
 
-On the [physical M2 exact screen](../experiments/engine/e07-attention.md#physical-exact-screen-result--2027-01-01), all 459,264 analytic outputs matched. The position-sensitive whole-prompt and chunked outputs agreed bit for bit. The [physical floating-point calibration](../experiments/engine/e07-attention.md#physical-floating-point-calibration--2027-01-01) recorded unchecked errors for 7,828 finite outputs across seven cases. Model parity and performance remain open.
+On the [physical M2 exact screen](../experiments/engine/e07-attention.md#physical-exact-screen-result--2027-01-01), all 459,264 analytic outputs matched. The position-sensitive whole-prompt and chunked outputs agreed bit for bit. The [physical floating-point calibration](../experiments/engine/e07-attention.md#physical-floating-point-calibration--2027-01-01) recorded unchecked errors for 7,828 finite outputs across seven cases. The [portable validator tests](../experiments/engine/e07-attention.md#portable-tests-of-the-exact-validator--2027-01-01) reject planted causal, grouping and output-completeness failures using the same exact fixture. Model parity and performance remain open.
+
+The [Qwen3 Metal RoPE and cache-write protocol](../experiments/engine/e07-rope.md) records the fixed geometry, absolute positions, F32 and F16 trace boundaries, and synthetic host checks. The physical operator screen and model integration remain pending.
 
 ## 2027-01-01 · E05 and E07 validation
 
@@ -94,6 +102,10 @@ On the [physical M2 exact screen](../experiments/engine/e07-attention.md#physica
 
 On the [physical M2 screen](../experiments/engine/ternary-metal.md), packed and expanded Metal kernels each matched all 147 expected outputs exactly. The Q4 and full-layer comparisons remain open. Training stays on hold.
 
+## 2027-01-01 · Packed decode and attention numerical rules
+
+[Preregistered E05 and E07 checks](../experiments/engine/operator-guards.md) separate exact decoding, reduction error and causal attention. The attention tolerance covers only the specified synthetic families. No development inputs or results are included.
+
 ## 2027-01-01 · E07 dense numerical preregistration
 
 The [dense prompt rule](../experiments/engine/e07/dense-guard.md) requires each output to match ordered CPU FMA and pass a separate absolute check scaled by the sum of product magnitudes. Seed 29 remains reserved. This entry records no development results.
@@ -101,6 +113,10 @@ The [dense prompt rule](../experiments/engine/e07/dense-guard.md) requires each 
 ## 2027-01-01 · Research forward passes
 
 The [first feed-forward slice](../experiments/engine/forward/protocol.md) streams valid post-SwiGLU products and projected rows to a callback. Synthetic checks compare intact, masked and physically compact weights against the independent F64 reference. Token inference and time per validated case remain open.
+
+## 2027-01-01 · Qwen3 residual and SwiGLU
+
+[Pointwise Metal protocol](../experiments/engine/pointwise.md) covers residual addition and the gated product for the first forward pass. Compare FP32 results with a separate FP64 formula, including a large multiplier that exposes premature underflow.
 
 ## 2027-01-01 · Dense Qwen3 reference
 
@@ -128,6 +144,13 @@ Full, stepped and uneven-chunk execution matched all captured activation and
 logit rows on the invented GGUF. A fresh replay on a different input also
 matched its full pass. [Protocol](../experiments/qwen3-reference/protocol.md#e04-cached-gguf-replay) · [Results](../experiments/qwen3-reference/results.md#e04-cached-gguf-replay)
 
+## 2027-01-01 · E06 dense Qwen3 descriptor
+
+The [descriptor](model-inspect.md#dense-qwen3-descriptor) validates dense model
+metadata and reports stable tensor indices in layer and role order. Synthetic
+coverage includes tied and untied outputs, reordered tensors, and rejection
+of malformed metadata, orientation and role tables.
+
 ## 2027-01-01 · Apple bindings build time
 
 Enabling only the Foundation and Metal APIs used by the CLI should shorten a clean build. Compare default features at e45d5b7 with restricted features on the same Mac. Run one offline `cargo check --locked --workspace --all-targets` per configuration with a fresh target directory and a populated crate cache. Keep the change only if elapsed time falls and all checks and the Metal doctor pass.
@@ -145,6 +168,10 @@ Test whether disabling debug information and incremental compilation for the Lin
 
 Both runs passed on hosted `ubuntu-latest` runners. The single ordered comparison does not isolate Cargo profile effects from runner variance. The Apple target step took a second longer in the trial.
 
+## 2027-01-01 · Synthetic forward-pass fixture
+
+[Activation tap protocol](../experiments/engine/e16/activation.md) and [Rust API](../crates/tetanus-reference/src/activation.rs). Check prompt-weighted channel scores and dense versus gathered outputs on explicit floating-point inputs.
+
 ## 2027-01-01 · E16 scale provenance
 
 [Candidate contract and counterexamples](../experiments/engine/provenance.md). A down row can mix source groups even at an aligned retained width. Test whether one stored scale can preserve the selected codes before attributing differences to the runtime. Synthetic protocol only.
@@ -154,6 +181,8 @@ Both runs passed on hosted `ubuntu-latest` runners. The single ordered compariso
 The [Phase 2B protocol](../experiments/phase2b/protocol.md) specifies matched-width random, magnitude, activation and differential SwiGLU masks at 5%, 10%, 20%, 25% and 40%. Use Qwen3.5-0.8B for instrumentation and gate the Qwen3-4B comparison on the intact parent's Study 001 pilot. Keep calibration, development and sealed test families separate.
 
 The Rust planner consumes aggregate scores and returns one ordered keep list per layer. Synthetic checks cover width rounding, seeded random masks, score direction and matching rows and columns across the three SwiGLU projections. Physical compaction, model accuracy and model timing remain unmeasured. [Prior work](prior-art.md#phase-2b-structured-swiglu-masks--2027-01-01)
+
+A [synthetic held-out check](../experiments/phase2b/synthetic-activation.md) derives activations from fixed SwiGLU weights and compares matched-width masks. The activation-ranked mask reduced the normalized squared residual from 520 to 122 on matched rows. The shifted rows reversed the comparison, with residuals of 10 for magnitude and 6728 for activation.
 
 ## 2027-01-01 · US model extension
 
@@ -170,6 +199,8 @@ The Rust planner consumes aggregate scores and returns one ordered keep list per
 [Citation and arithmetic preregistration](../experiments/001/citation.md) · The [format diagnostic](../experiments/001/diagnostics-results.md) recovered schema validity but solved zero of 20 pairs. A scripted rehearsal covers 56 synthetic episodes. The [physical M2 run](../experiments/001/citation-results.md) gained one strict pair out of six with the worksheet, with or without citation guidance. Neither absent pair passed.
 
 [Citation telemetry](../experiments/001/citation-telemetry.md) checks the verified manifest entry and execution controls. Synthetic tests cover zero and increasing swap counts, counter failures and aborted runs. No inference or memory measurement.
+
+The [retrospective decision audit](../experiments/001/reasoning-audit.md) found 29 invoice omissions and one receipt omission. Policy wording plus receipt presence determines every decision in these fixtures. The strict gate is unchanged.
 
 The [integrated runner](../experiments/001/citation-runner.md) completed the 56 scripted episodes offline and stopped on an injected backend failure. The subsequent model run completed with no swap-out increase.
 
@@ -197,6 +228,10 @@ On the [physical M2 screen](../experiments/engine/e05/protocol.md#physical-metal
 
 The [E05 floating-point calibration](../experiments/engine/e05/float-results.md) records 152 aggregate rows on the physical M2. Both GPU paths returned exact zeros on the zero-input and exact-cancellation controls. Some near-cancellation cases rounded to zero despite a nonzero F64 reference. Development tolerances remain open.
 
+The [offline packing fault controls](../experiments/engine/e05/float-calibration.md#host-packing-fault-controls) exercised Q4_K scale/minimum high bits and Q6_K high-plane and signed-scale bits through the calibration fixture writer. All four planted faults changed only the targeted probe as expected.
+
+The [E05 embedding lookup](../experiments/engine/e05/embeddings.md) expands selected Q4_K and Q6_K rows in token order into a contiguous F32 GPU buffer. The exact independent GGML screen is queued.
+
 ### E08 · Scratch memory across GPU completion boundaries
 
 The [synthetic protocol](../experiments/engine/e08/protocol.md) compares dedicated offsets with reuse after the last scheduled and pending GPU accesses. The planner charges conversion copies and KV capacity before allocating scratch. Six host correctness tests passed. Reuse reduced simulated scratch by 96.53% and increased median planning time from 995 to 4,543 ns per call. Physical memory use remains unmeasured.
@@ -222,6 +257,10 @@ All ten renderer tests passed on Apple M2 with the locked debug test profile, in
 Compare free and grammar-constrained decoding, independently add policy-neutral arithmetic, and test whether a worked exchange improves verified invoice reads and exact copying. Repeat the strict 20-pair guided inline feasibility gate on fresh development families with only the grammar enabled.
 
 [Measured diagnostics](../experiments/001/diagnostics-results.md) · 104 episodes on the M2. The grammar raised strict schema validity from 0/16 to 16/16 on matched prompts. A worked tool example raised verified invoice read-and-copy success from 0/8 to 8/8. Supplied arithmetic yielded no fully correct pair. The fresh grammar-only feasibility gate stayed at 0/20 against a threshold of 16/20. Evidence was the most frequent field failure. System swap-outs increased. Pruning remains paused.
+
+## 2027-01-01 · Study 002 matched Qwen3 harness
+
+The [offline harness protocol](../experiments/002/harness/protocol.md) pairs development prompts, answer constraints and final budgets across checkpoint-appropriate templates. The synthetic fixtures cover cap transitions, incomplete answers, context accounting and fail-closed receipts. No model execution or model-quality results. [Prior work](prior-art.md#matched-qwen3-reasoning-budget-harness--2027-01-01)
 
 ## 2027-01-01 · Citation aggregate checks
 

@@ -1,0 +1,7 @@
+# E06 checked packed views
+
+**Hypothesis.** A borrowed byte slice and validated GGUF layout suffice to expose packed rows without copying or decoding. Use synthetic labeled rows, byte-distinct padding and hand-counted boundary lengths. Require the exact original row addresses, correct exclusion of padding from row slices, directory order, and early rejection of zero sizes, malformed dimensions and physical overlap. A compile-fail fixture checks that a view cannot outlive its backing bytes. Stop on the first mismatch. No calibration, sealed evaluation, model read, seed or timing is involved.
+
+For N rows and K values per row, the view has `(N − 1) × stride_bytes + row_payload_bytes` bytes starting at an absolute file offset. F32 stores four bytes per value. Q4_K and Q6_K require whole blocks of 256 and store 144 and 210 bytes per block respectively. The explicit-stride constructor accepts interior padding. The GGUF directory constructor uses contiguous rows in GGML order `[K, N]` and treats a rank-one F32 vector as one row. The bulk adapter binds physical directory entries in order and rejects overlapping ranges. A graph-level alias reuses the physical view.
+
+This provides the byte interface for the [E06 descriptor and numeric checks](../tasks.md#e06--does-the-model-binding-preserve-the-graph). The caller supplies the live file bytes and validates their provenance. GPU placement, decoded values and graph-specific tensor roles are outside this interface.

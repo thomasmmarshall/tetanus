@@ -8,6 +8,20 @@ from unittest.mock import patch
 import float_calibration as fixture
 
 
+class FixedWords:
+    def __init__(self, words):
+        self.words = iter(words)
+
+    def next(self):
+        return next(self.words)
+
+
+def flipped(block, offset, bit):
+    changed = bytearray(block)
+    changed[offset] ^= bit
+    return changed
+
+
 class FloatCalibrationTests(unittest.TestCase):
     def test_frozen_schedule_and_splitmix_stream(self):
         cases = list(fixture.descriptors())
@@ -44,6 +58,41 @@ class FloatCalibrationTests(unittest.TestCase):
                 self.assertEqual((blocks[0][4] & 63, blocks[0][5] & 63), (0, 63))
             else:
                 self.assertEqual(struct.unpack_from("<2b", blocks[0], 192), (-128, 127))
+
+    def test_q4_late_scale_and_minimum_high_bits(self):
+        # d=1, all ordinary codes 13, s=45, m=50, dmin=1/2.
+        words = FixedWords([12 << 10] + [13] * 256 + [45] * 8 + [50] * 8 + [11 << 10])
+        packed = fixture.packed_block(words, fixture.Q4K, 2, 0, 1, False)
+
+        def probes(block):
+            d, dmin = struct.unpack_from("<ee", block)
+            # Literal lanes 96 (early group 3) and 128 (late group 4).
+            before = d * (block[7] & 63) * (block[48] >> 4) - dmin * (block[11] & 63)
+            scale = (block[12] & 15) + 16 * (block[4] >> 6)
+            minimum = (block[12] >> 4) + 16 * (block[8] >> 6)
+            return before, d * scale * (block[80] & 15) - dmin * minimum
+
+        self.assertEqual(probes(packed), (560.0, 560.0))
+        self.assertEqual(probes(flipped(packed, 4, 0x80)), (560.0, 144.0))
+        self.assertEqual(probes(flipped(packed, 8, 0x80)), (560.0, 576.0))
+
+    def test_q6_high_plane_and_signed_scale_bits(self):
+        # d=1, ordinary raw codes 45 (= 13 after centering), signed scales -83.
+        words = FixedWords([12 << 10] + [45] * (256 + 16))
+        packed = fixture.packed_block(words, fixture.Q6K, 2, 0, 1, False)
+
+        def probes(block):
+            d, = struct.unpack_from("<e", block, 208)
+            before_scale, = struct.unpack_from("<b", block, 205)
+            scale, = struct.unpack_from("<b", block, 206)
+            # Literal lanes 208 and 224 in the second 128-value region.
+            before_code = (block[80] >> 4) + 16 * ((block[176] >> 4) & 3)
+            code = (block[96] >> 4) + 16 * (block[160] >> 6)
+            return d * before_scale * (before_code - 32), d * scale * (code - 32)
+
+        self.assertEqual(probes(packed), (-1079.0, -1079.0))
+        self.assertEqual(probes(flipped(packed, 160, 0x80)), (-1079.0, 1577.0))
+        self.assertEqual(probes(flipped(packed, 206, 0x80)), (-1079.0, 585.0))
 
     def test_library_is_verified_before_loading(self):
         with tempfile.TemporaryDirectory() as directory:

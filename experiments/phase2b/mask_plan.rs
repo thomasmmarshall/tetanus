@@ -305,6 +305,91 @@ mod tests {
     }
 
     #[test]
+    fn synthetic_activation_and_magnitude_masks_on_held_out_inputs() {
+        const WIDTH: usize = 4;
+        let gate = [[1.0, 0.0, 0.0, 0.0, 0.0]; WIDTH];
+        let up: [[f64; 5]; WIDTH] =
+            std::array::from_fn(|channel| std::array::from_fn(|i| f64::from(i == channel + 1)));
+        let diagonal = [6.0, 5.0, 2.0, 1.0];
+        let project = |row: [f64; WIDTH], kept: &[u32]| -> [f64; WIDTH] {
+            let masked = std::array::from_fn::<_, WIDTH, _>(|i| {
+                if kept.contains(&(i as u32)) {
+                    row[i]
+                } else {
+                    0.0
+                }
+            });
+            std::array::from_fn(|i| diagonal[i] * masked[i])
+        };
+        let activate = |tail: [f64; WIDTH]| -> [f64; WIDTH] {
+            let input = [1.0, tail[0], tail[1], tail[2], tail[3]];
+            let dot =
+                |weights: [f64; 5]| weights.iter().zip(input).map(|(w, x)| w * x).sum::<f64>();
+            std::array::from_fn(|i| {
+                let g = dot(gate[i]);
+                (g / (1.0 + (-g).exp())) * dot(up[i])
+            })
+        };
+        let calibration = [[1.0, -2.0, 5.0, -6.0], [-1.0, 2.0, -5.0, 6.0]].map(activate);
+        let magnitude = std::array::from_fn(|i: usize| {
+            gate[i].iter().chain(&up[i]).map(|w| w * w).sum::<f64>() + diagonal[i] * diagonal[i]
+        });
+        let activation = std::array::from_fn(|i| {
+            calibration.iter().map(|row| row[i].abs()).sum::<f64>() / calibration.len() as f64
+        });
+        let plan = |method: &str, scores: [f64; WIDTH]| {
+            let args = args(&format!("{method} 1 {WIDTH} 50 1"));
+            let options = Options::parse(&args).unwrap();
+            let scores: String = scores
+                .iter()
+                .enumerate()
+                .map(|(i, s)| format!("0\t{i}\t{s}\n"))
+                .collect();
+            plan_masks(&options, scores.as_bytes()).unwrap().remove(0)
+        };
+        let magnitude_mask = plan("magnitude", magnitude);
+        let activation_mask = plan("activation", activation);
+        assert_eq!(magnitude_mask, [0, 1]);
+        assert_eq!(activation_mask, [2, 3]);
+
+        let gain = 1.0 / (1.0 + (-1.0_f64).exp());
+        for (inputs, expected) in [
+            (
+                [[1.0, 1.0, -7.0, -8.0], [-1.0, -1.0, 7.0, 8.0]],
+                [520.0, 122.0],
+            ),
+            (
+                [[7.0, -8.0, 1.0, -1.0], [-7.0, 8.0, -1.0, 1.0]],
+                [10.0, 6728.0],
+            ),
+        ] {
+            let all = [0, 1, 2, 3];
+            for (mask, expected) in [
+                (&all[..], 0.0),
+                (&magnitude_mask, expected[0]),
+                (&activation_mask, expected[1]),
+            ] {
+                let mut residual = 0.0;
+                for row in inputs.map(activate) {
+                    let dense = project(row, &all);
+                    let masked = project(row, mask);
+                    for (i, (dense, masked)) in dense.into_iter().zip(masked).enumerate() {
+                        let observed = (dense - masked).powi(2);
+                        let predicted = if mask.contains(&(i as u32)) {
+                            0.0
+                        } else {
+                            (diagonal[i] * row[i]).powi(2)
+                        };
+                        assert_eq!(observed, predicted);
+                        residual += observed;
+                    }
+                }
+                assert!((residual / (gain * gain) - expected).abs() < 1e-9);
+            }
+        }
+    }
+
+    #[test]
     fn retained_indices_compact_gate_up_rows_and_down_columns() {
         fn dot(left: &[f64], right: &[f64]) -> f64 {
             left.iter().zip(right).map(|(a, b)| a * b).sum()
