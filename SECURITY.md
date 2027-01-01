@@ -1,0 +1,17 @@
+# Security policy
+
+## Supported versions
+
+Tetanus is a research project. Security fixes target the current `main` branch. Older commits are kept for research reproducibility and receive no backports.
+
+## Reporting a vulnerability
+
+Use [GitHub private vulnerability reporting](https://github.com/thomasmmarshall/tetanus/security/advisories/new). Include the Tetanus commit, macOS and hardware details, and the affected model ID and revision or llama.cpp version where relevant. Describe the impact and include the smallest reproducible example using synthetic data. Share sensitive details only through the private report. Keep credentials, private inputs, model weights and raw local traces out of reports.
+
+Maintainers will triage reports privately and coordinate disclosure with the reporter. If the issue belongs to a dependency, coordinate with that project's maintainers before public disclosure. Keep vulnerability details private until maintainers and the reporter agree on publication.
+
+## Model provenance and local execution
+
+- Use [the model lock](experiments/baseline-models.lock) for pinned source revisions, filenames, sizes and SHA-256 hashes. Run `scripts/models fetch` or `scripts/models verify` from the repository root before use. The chat picker checks file sizes only. A matching hash confirms the file matches the manifest. Use model publishers you trust.
+- Chat and inference benchmarks launch `llama-cli` and `llama-bench` from your `PATH` with `--offline`. Use trusted executables and a trusted model directory, including when setting `TETANUS_MODELS_DIR`. The subprocesses run with your account's permissions. Offline mode provides no OS sandbox. Model fetching accesses the network separately.
+- Treat model output as untrusted text. Use synthetic inputs and keep transcripts, raw diagnostics and local traces out of Git. Review aggregate results and any other artifacts before publication.
