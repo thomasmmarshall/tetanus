@@ -1,6 +1,19 @@
 use std::process::Command;
 
 #[test]
+fn layout_rejects_invalid_width_before_opening_a_model() {
+    for width in ["0", "-1", "1.25", "18446744073709551616"] {
+        let result = Command::new(env!("CARGO_BIN_EXE_tetanus"))
+            .args(["layout", "no-such-model", width])
+            .output()
+            .unwrap();
+        assert!(!result.status.success());
+        assert!(result.stdout.is_empty());
+        assert!(String::from_utf8_lossy(&result.stderr).contains("retained width"));
+    }
+}
+
+#[test]
 fn invalid_arguments_fail_before_gpu_access() {
     for args in [vec!["unknown"], vec!["doctor", "extra"]] {
         let result = Command::new(env!("CARGO_BIN_EXE_tetanus"))
