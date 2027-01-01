@@ -35,9 +35,22 @@ Pre-commit checks staged whitespace, rejects unstaged build changes, runs the CI
 
 The Codex review gate on `main` refreshes when the review bot posts or updates a PR comment. Scheduled reconciliation checks for late attestations, and maintainers can refresh a PR manually. Repository policy blocks `pull_request_target`.
 
+## Run from a development checkout
+
+For a CLI that tracks a trusted local checkout, put an absolute symlink on your `PATH`. Run these commands from the repository root. Choose a free destination ahead of any installed copy.
+
+```sh
+mkdir -p "$HOME/.local/bin"
+ln -s "$PWD/scripts/tetanus" "$HOME/.local/bin/tetanus"
+export PATH="$HOME/.local/bin:$PATH"
+command -v tetanus
+```
+
+Keep that PATH setting in your shell configuration. Each launch asks Cargo to build the locked release for this Mac, reusing unchanged artifacts. Build errors stop the launch. The launcher uses this checkout's `models/` by default and respects `TETANUS_MODELS_DIR`. It follows local edits and branch switches. It never pulls from GitHub. Use the standalone install below instead if you want a fixed snapshot.
+
 ## Terminal chat
 
-On macOS, install Rust and llama.cpp with Homebrew. From the repository root, run:
+On macOS, install Rust and llama.cpp with Homebrew. From the repository root, run the following commands. Skip `cargo install` when using the development symlink.
 
 ```sh
 brew install rust llama.cpp
