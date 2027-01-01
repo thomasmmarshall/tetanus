@@ -26,3 +26,8 @@ jobs:
           persist-credentials: false
       - run: rustup component add rustfmt clippy
       - run: scripts/check
+      - name: Check Apple Silicon code even when Mac runners are queued
+        if: runner.os == 'Linux'
+        run: |
+          rustup target add aarch64-apple-darwin
+          cargo check --locked --workspace --all-targets --target aarch64-apple-darwin

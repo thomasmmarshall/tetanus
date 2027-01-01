@@ -11,9 +11,15 @@ verify() {
 while read -r name repo revision filename size digest; do
     file="models/$name.gguf"
     if [ "$1" = fetch ] && [ ! -e "$file" ]; then
-        curl --proto '=https' --proto-redir '=https' -fsSL --retry 4 -C - \
-            "https://huggingface.co/$repo/resolve/$revision/$filename" -o "$file.partial"
-        verify "$file.partial" || { echo "$file.partial failed verification" >&2; exit 1; }
+        for attempt in 1 2 3; do
+            curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 -C - \
+                "https://huggingface.co/$repo/resolve/$revision/$filename" -o "$file.partial" ||
+                echo "Transfer interrupted on attempt $attempt" >&2
+            verify "$file.partial" && break
+            echo "Incomplete or invalid $file.partial on attempt $attempt" >&2
+            [ "$attempt" -lt 3 ] || exit 1
+            sleep "$attempt"
+        done
         mv -n "$file.partial" "$file"
     else
         verify "$file" || { echo "$file missing or corrupt" >&2; exit 1; }

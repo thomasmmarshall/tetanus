@@ -1,0 +1,33 @@
+#!/bin/sh
+# Offline regression: simulate a truncated response followed by a successful resume.
+set -eu
+root=$(mktemp -d)
+trap 'rm -rf "$root"' EXIT
+mkdir -p "$root/scripts" "$root/experiments" "$root/bin"
+cp scripts/models "$root/scripts/"
+cd "$root"
+# Manifest validation runs separately in scripts/check.
+printf '#!/bin/sh\nexit 0\n' > scripts/check-models
+cat > bin/curl <<'MOCK'
+#!/bin/sh
+set -eu
+for last do :; done
+if [ ! -f "$last" ]; then
+    printf GG > "$last"
+    exit 56
+fi
+[ "$(cat "$last")" = GG ] || exit 1
+printf UF >> "$last"
+MOCK
+chmod +x scripts/check-models bin/curl
+export PATH="$root/bin:$PATH"
+digest=$(printf GGUF | shasum -a 256 | cut -d ' ' -f1)
+echo "demo org/repo revision demo.gguf 4 $digest" > experiments/baseline-models.lock
+scripts/models fetch > log 2>&1 || { cat log; exit 1; }
+test ! -e models/demo.gguf.partial
+scripts/models verify > /dev/null
+printf FAKE > models/demo.gguf
+if scripts/models verify > /dev/null 2>&1; then
+    echo 'Same-length corrupt model passed verification' >&2
+    exit 1
+fi
