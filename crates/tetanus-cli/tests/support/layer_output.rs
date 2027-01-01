@@ -33,7 +33,7 @@ fn norm_shape(plan: SequencePlan) -> RmsShape {
 pub struct OutputPipelines {
     device: Retained<ProtocolObject<dyn MTLDevice>>,
     norm: RmsNorm,
-    projection: PackedDecode,
+    pub(crate) projection: PackedDecode,
 }
 
 #[cfg(target_os = "macos")]

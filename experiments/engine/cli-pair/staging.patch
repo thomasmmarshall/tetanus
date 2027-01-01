@@ -1,0 +1,290 @@
+diff --git a/crates/tetanus-cli/src/metal_decode/matvec.metal b/crates/tetanus-cli/src/metal_decode/matvec.metal
+index 014364b..8da3477 100644
+--- a/crates/tetanus-cli/src/metal_decode/matvec.metal
++++ b/crates/tetanus-cli/src/metal_decode/matvec.metal
+@@ -209,6 +209,91 @@ struct PromptDispatchShape {
+     uint reserved;
+ };
+
++// Four SIMD groups consume the same activations for four independent output rows.
++template<bool Q4K, uint Tokens>
++static void packed_prompt_shared(
++    device const uchar *weights,
++    device const float *input,
++    device float *output,
++    constant PromptDispatchShape &shape,
++    uint row,
++    uint lane,
++    uint thread_index,
++    uint thread_count,
++    threadgroup float *staged
++) {
++    constexpr uint staged_blocks = 4;
++    constexpr uint block_columns = 256;
++    const uint columns = shape.blocks_per_row * block_columns;
++    const bool live_row = row < shape.rows;
++    float sums[Tokens] = {};
++    for (uint start = 0; start < shape.blocks_per_row; start += staged_blocks) {
++        const uint blocks = min(staged_blocks, shape.blocks_per_row - start);
++        const uint staged_columns = blocks * block_columns;
++        // Threads in the final partial row tile still stage values and reach both barriers.
++        for (uint i = thread_index; i < Tokens * staged_columns; i += thread_count) {
++            const uint token = i / staged_columns;
++            const uint column = start * block_columns + i % staged_columns;
++            staged[i] = input[ulong(token) * columns + column];
++        }
++        threadgroup_barrier(mem_flags::mem_threadgroup);
++        if (live_row) {
++            device const uchar *row_bytes = weights + ulong(row) * shape.row_stride_bytes;
++            for (uint b = 0; b < blocks; ++b) {
++                device const uchar *block = row_bytes + ulong(start + b) * (Q4K ? 144 : 210);
++                float decoded[8];
++                if (Q4K) {
++                    q4k_lane_weights(block, lane, decoded);
++                } else {
++                    q6k_lane_weights(block, lane, decoded);
++                }
++                #pragma clang loop unroll(full)
++                for (uint group = 0; group < 8; ++group) {
++                    const uint column = b * block_columns + group * 32 + lane;
++                    #pragma clang loop unroll(full)
++                    for (uint token = 0; token < Tokens; ++token) {
++                        sums[token] += decoded[group] * staged[token * staged_columns + column];
++                    }
++                }
++            }
++        }
++        threadgroup_barrier(mem_flags::mem_threadgroup);
++    }
++    if (live_row) {
++        for (uint token = 0; token < Tokens; ++token) {
++            const float total = simd_sum(sums[token]);
++            if (lane == 0) {
++                output[ulong(token) * shape.rows + row] = total;
++            }
++        }
++    }
++}
++
++template<bool Q4K, uint Tokens>
++static void packed_prompt_rows(
++    device const uchar *weights,
++    device const float *input,
++    device float *output,
++    constant PromptDispatchShape &shape,
++    uint row,
++    uint lane,
++    uint width,
++    uint thread_index,
++    uint thread_count,
++    threadgroup float *staged
++) {
++    if (thread_count == width) {
++        packed_row_products<Q4K, Tokens>(
++            weights + ulong(row) * shape.row_stride_bytes, input, output + row,
++            shape.blocks_per_row, shape.rows, lane, width
++        );
++    } else {
++        packed_prompt_shared<Q4K, Tokens>(
++            weights, input, output, shape, row, lane, thread_index, thread_count, staged
++        );
++    }
++}
++
+ template<bool Q4K>
+ static void packed_prompt_tile(
+     device const uchar *weights,
+@@ -217,28 +302,44 @@ static void packed_prompt_tile(
+     constant PromptDispatchShape &shape,
+     uint2 group,
+     uint lane,
+-    uint width
++    uint width,
++    uint thread_index,
++    uint thread_count,
++    threadgroup float *staged
+ ) {
+     constexpr uint tile_tokens = 4;
+     const uint token_start = group.y * tile_tokens;
+     const uint live_tokens = min(tile_tokens, shape.tokens - token_start);
+     const uint columns = shape.blocks_per_row * 256;
+-    device const uchar *row_bytes = weights + ulong(group.x) * shape.row_stride_bytes;
++    const uint rows_per_group = thread_count / width;
++    const uint row = group.x * rows_per_group + thread_index / width;
+     device const float *tile_input = input + ulong(token_start) * columns;
+
+-    device float *tile_output = output + ulong(token_start) * shape.rows + group.x;
++    device float *tile_output = output + ulong(token_start) * shape.rows;
+     switch (live_tokens) {
+         case 1:
+-            packed_row_products<Q4K, 1>(row_bytes, tile_input, tile_output, shape.blocks_per_row, shape.rows, lane, width);
++            packed_prompt_rows<Q4K, 1>(
++                weights, tile_input, tile_output, shape, row, lane, width,
++                thread_index, thread_count, staged
++            );
+             break;
+         case 2:
+-            packed_row_products<Q4K, 2>(row_bytes, tile_input, tile_output, shape.blocks_per_row, shape.rows, lane, width);
++            packed_prompt_rows<Q4K, 2>(
++                weights, tile_input, tile_output, shape, row, lane, width,
++                thread_index, thread_count, staged
++            );
+             break;
+         case 3:
+-            packed_row_products<Q4K, 3>(row_bytes, tile_input, tile_output, shape.blocks_per_row, shape.rows, lane, width);
++            packed_prompt_rows<Q4K, 3>(
++                weights, tile_input, tile_output, shape, row, lane, width,
++                thread_index, thread_count, staged
++            );
+             break;
+         case 4:
+-            packed_row_products<Q4K, 4>(row_bytes, tile_input, tile_output, shape.blocks_per_row, shape.rows, lane, width);
++            packed_prompt_rows<Q4K, 4>(
++                weights, tile_input, tile_output, shape, row, lane, width,
++                thread_index, thread_count, staged
++            );
+             break;
+     }
+ }
+@@ -250,9 +351,15 @@ kernel void packed_prompt_q4k_tile(
+     constant PromptDispatchShape &shape [[buffer(3)]],
+     uint2 group [[threadgroup_position_in_grid]],
+     uint lane [[thread_index_in_simdgroup]],
+-    uint width [[threads_per_simdgroup]]
++    uint width [[threads_per_simdgroup]],
++    uint thread_index [[thread_index_in_threadgroup]],
++    uint2 group_size [[threads_per_threadgroup]],
++    threadgroup float *staged [[threadgroup(0)]]
+ ) {
+-    packed_prompt_tile<true>(weights, input, output, shape, group, lane, width);
++    packed_prompt_tile<true>(
++        weights, input, output, shape, group, lane, width,
++        thread_index, group_size.x, staged
++    );
+ }
+
+ kernel void packed_prompt_q6k_tile(
+@@ -262,7 +369,13 @@ kernel void packed_prompt_q6k_tile(
+     constant PromptDispatchShape &shape [[buffer(3)]],
+     uint2 group [[threadgroup_position_in_grid]],
+     uint lane [[thread_index_in_simdgroup]],
+-    uint width [[threads_per_simdgroup]]
++    uint width [[threads_per_simdgroup]],
++    uint thread_index [[thread_index_in_threadgroup]],
++    uint2 group_size [[threads_per_threadgroup]],
++    threadgroup float *staged [[threadgroup(0)]]
+ ) {
+-    packed_prompt_tile<false>(weights, input, output, shape, group, lane, width);
++    packed_prompt_tile<false>(
++        weights, input, output, shape, group, lane, width,
++        thread_index, group_size.x, staged
++    );
+ }
+diff --git a/crates/tetanus-cli/src/metal_decode/partial.metal b/crates/tetanus-cli/src/metal_decode/partial.metal
+new file mode 100644
+index 0000000..0648aac
+--- /dev/null
++++ b/crates/tetanus-cli/src/metal_decode/partial.metal
+@@ -0,0 +1,102 @@
++// Included after matvec.metal. Keep the same row and buffer ABI as packed_q*K.
++// Each lane accumulates eight unscaled products from a single scale group.
++kernel void partial_q4k(
++    device const uchar *weights [[buffer(0)]],
++    device const float *input [[buffer(1)]],
++    device float *output [[buffer(2)]],
++    constant DispatchShape &shape [[buffer(3)]],
++    uint row [[threadgroup_position_in_grid]],
++    uint lane [[thread_index_in_simdgroup]],
++    uint width [[threads_per_simdgroup]]
++) {
++    device const uchar *row_bytes = weights + ulong(row) * shape.row_stride_bytes;
++    if (width != 32) {
++        packed_row_products<true, 1>(
++            row_bytes, input, output + row, shape.blocks_per_row, 0, lane, width
++        );
++        return;
++    }
++
++    const uint group = lane / 4;
++    const uint first_column = lane % 4;
++    const uint shift = 4 * (group % 2);
++    float sum = 0.0f;
++    for (uint b = 0; b < shape.blocks_per_row; ++b) {
++        device const uchar *block = row_bytes + ulong(b) * 144;
++        device const uchar *codes = block + 16 + (group / 2) * 32;
++        device const float *values = input + ulong(b) * 256 + group * 32;
++        float dot = 0.0f;
++        float input_sum = 0.0f;
++        #pragma clang loop unroll(full)
++        for (uint i = 0; i < 8; ++i) {
++            const uint column = first_column + i * 4;
++            const float x = values[column];
++            const float code = float((codes[column] >> shift) & 15);
++            dot = fma(code, x, dot);
++            input_sum += x;
++        }
++        const uint low = block[8 + group];
++        const uint scale = group < 4
++            ? block[4 + group] & 63
++            : (low & 15) | ((block[group] >> 6) << 4);
++        const uint minimum = group < 4
++            ? low & 63
++            : (low >> 4) | ((block[4 + group] >> 6) << 4);
++        const float scaled = (load_f16(block) * float(scale)) * dot;
++        const float min_scale = load_f16(block + 2) * float(minimum);
++        sum += fma(-min_scale, input_sum, scaled);
++    }
++    const float total = simd_sum(sum);
++    if (lane == 0) {
++        output[row] = total;
++    }
++}
++
++kernel void partial_q6k(
++    device const uchar *weights [[buffer(0)]],
++    device const float *input [[buffer(1)]],
++    device float *output [[buffer(2)]],
++    constant DispatchShape &shape [[buffer(3)]],
++    uint row [[threadgroup_position_in_grid]],
++    uint lane [[thread_index_in_simdgroup]],
++    uint width [[threads_per_simdgroup]]
++) {
++    device const uchar *row_bytes = weights + ulong(row) * shape.row_stride_bytes;
++    if (width != 32) {
++        packed_row_products<false, 1>(
++            row_bytes, input, output + row, shape.blocks_per_row, 0, lane, width
++        );
++        return;
++    }
++
++    const uint group = lane / 2;
++    const uint region = group / 8;
++    const uint packed_group = (group % 8) / 2;
++    const uint column_half = (group % 2) * 16;
++    const uint first_column = column_half + lane % 2;
++    const uint low_shift = 4 * (packed_group / 2);
++    const uint high_shift = 2 * packed_group;
++    float sum = 0.0f;
++    for (uint b = 0; b < shape.blocks_per_row; ++b) {
++        device const uchar *block = row_bytes + ulong(b) * 210;
++        device const uchar *low_codes = block + 64 * region + (packed_group % 2) * 32;
++        device const uchar *high_codes = block + 128 + 32 * region;
++        device const float *values = input + ulong(b) * 256 + group * 16;
++        float dot = 0.0f;
++        #pragma clang loop unroll(full)
++        for (uint i = 0; i < 8; ++i) {
++            const uint offset = i * 2;
++            const uint column = first_column + offset;
++            const uint low = (low_codes[column] >> low_shift) & 15;
++            const uint high = (high_codes[column] >> high_shift) & 3;
++            const float code = float(int((high << 4) | low) - 32);
++            dot = fma(code, values[lane % 2 + offset], dot);
++        }
++        const int scale = int(as_type<char>(block[192 + group]));
++        sum = fma(load_f16(block + 208) * float(scale), dot, sum);
++    }
++    const float total = simd_sum(sum);
++    if (lane == 0) {
++        output[row] = total;
++    }
++}

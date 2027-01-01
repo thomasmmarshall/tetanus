@@ -84,11 +84,21 @@ fn check(
 #[test]
 #[ignore = "requires exclusive physical Apple Silicon Metal access"]
 fn serial_packed_prompt_matches_independent_scalar_control() {
+    verify_serial(PackedDecode::new);
+}
+
+#[test]
+#[ignore = "requires exclusive physical Apple Silicon Metal access"]
+fn partial_packed_prompt_matches_independent_scalar_control() {
+    verify_serial(PackedDecode::for_session);
+}
+
+fn verify_serial(build: fn(&Device) -> Result<PackedDecode, DecodeError>) {
     objc2::rc::autoreleasepool(|_| {
         let device = MTLCreateSystemDefaultDevice().expect("physical Metal device required");
         eprintln!("Metal device: {}", device.name());
         let queue = device.newCommandQueue().unwrap();
-        let decode = PackedDecode::new(&device).expect("compile packed matvec shaders");
+        let decode = build(&device).expect("compile packed matvec shaders");
         let mut compared = 0;
         for format in [PackedFormat::Q4K, PackedFormat::Q6K] {
             for tokens in TOKEN_COUNTS {
@@ -139,8 +149,12 @@ fn tiled_packed_prompt_matches_serial_and_independent_scalar_control() {
                 tiled.thread_execution_width(format),
                 decode.thread_execution_width(format)
             );
-            for tokens in TOKEN_COUNTS {
-                let case = PromptFixture::new(format, tokens);
+            for (tokens, rows) in TOKEN_COUNTS
+                .into_iter()
+                .map(|n| (n, 7))
+                .chain([(4, 8), (8, 8)])
+            {
+                let case = PromptFixture::with_rows(format, tokens, rows);
                 let serial = check(
                     &case,
                     &device,
@@ -186,7 +200,7 @@ fn tiled_packed_prompt_matches_serial_and_independent_scalar_control() {
                 compared += case.expected.len();
             }
         }
-        assert_eq!(compared, 420);
+        assert_eq!(compared, 612);
         eprintln!("exact tiled prompt outputs matched to serial and scalar control: {compared}");
     });
 }

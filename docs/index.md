@@ -623,3 +623,5 @@ The [four-token prompt integration](../experiments/engine/cli-pair.md#four-token
 [Spaced startup control](../experiments/engine/native-chat.md#spaced-startup-control)
 
 [M2 projection diagnosis and raw controls](../experiments/engine/cli-pair/projection.md)
+
+[Native session kernel selection](../experiments/engine/cli-pair/candidates.md)

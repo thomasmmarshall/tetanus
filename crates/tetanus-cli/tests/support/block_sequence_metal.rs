@@ -18,7 +18,7 @@ use super::{SequencePlan, validate};
 pub struct SequencePipelines {
     device: Retained<ProtocolObject<dyn MTLDevice>>,
     norm: RmsNorm,
-    projection: PackedDecode,
+    pub(crate) projection: PackedDecode,
     pub prompt_tile: Option<decode::PackedPromptTile>,
     rope: MetalRope,
     key_tap: Option<MetalRopeKeyTap>,

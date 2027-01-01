@@ -186,6 +186,11 @@ impl MetalSession {
             });
         }
         let mut blocks = SequencePipelines::new(&device).map_err(io::Error::other)?;
+        let mut output = layer_output::OutputPipelines::new(&device).map_err(io::Error::other)?;
+        let packed = tetanus_cli::metal_decode::PackedDecode::for_session(&device)
+            .map_err(io::Error::other)?;
+        blocks.projection = packed.clone();
+        output.projection = packed;
         blocks.prompt_tile = Some(
             tetanus_cli::metal_decode::PackedPromptTile::new(&device).map_err(io::Error::other)?,
         );
@@ -197,7 +202,7 @@ impl MetalSession {
                 .ok_or_else(|| io::Error::other("no Metal queue"))?,
             embeddings: PackedEmbeddings::new(&device).map_err(io::Error::other)?,
             blocks,
-            output: layer_output::OutputPipelines::new(&device).map_err(io::Error::other)?,
+            output,
             layers,
             gain: Parameter::new(image, &weights.final_gain)?,
             head: Parameter::new(image, &weights.output_weight)?,
