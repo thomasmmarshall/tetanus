@@ -19,6 +19,10 @@ impl Model {
             io::ErrorKind::NotFound => "missing".into(),
             _ => error.to_string(),
         })?;
+        self.check_metadata(metadata)
+    }
+
+    pub(super) fn check_metadata(&self, metadata: fs::Metadata) -> Result<(), String> {
         if !metadata.is_file() {
             return Err("not a file".into());
         }
@@ -80,7 +84,7 @@ fn list_models() -> Result<(), String> {
     Ok(())
 }
 
-fn find_model(id: &str) -> Result<Model, String> {
+pub(super) fn find_model(id: &str) -> Result<Model, String> {
     for model in locked_models() {
         let model = model?;
         if model.id == id {
