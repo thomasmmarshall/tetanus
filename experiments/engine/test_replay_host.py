@@ -45,8 +45,10 @@ class ReplayTests(unittest.TestCase):
                    terminal=self.rows[-1]["edge"] == "finish", error=first, terminal_error=final,
                    page_bytes=PAGE, swap_bytes=self.swap, flagged=self.swap > 0)))
 
-    def run_replay(self, *, mode="memory", worker="completed", deadline=None):
+    def run_replay(self, *, mode="memory", worker="completed", deadline=None, policy=None):
         args = [str(self.path), "--mode", mode, "--status", worker]
+        if policy is not None:
+            args += ["--policy", policy]
         if deadline is not None:
             args += ["--deadline-ns", str(deadline)]
         with contextlib.redirect_stdout(io.StringIO()) as stream:
@@ -199,6 +201,54 @@ class ReplayTests(unittest.TestCase):
         self.write("000002-finish.json", json.dumps(row))
         self.status(first="critical memory pressure", final="critical memory pressure")
         self.assertEqual(self.run_replay()["reason"], "monitor-error-without-observation")
+
+    def test_v2_performance_allows_flagged_swap_below_cap(self):
+        self.pair("start", 0)
+        self.pair("finish", S, 1024 * PAGES_PER_MIB - 1)
+        self.status()
+        v2 = self.run_replay(mode="performance", policy="v2")
+        self.assertEqual(v2["classification"], "valid")
+        self.assertEqual(v2["policy"], "v2")
+        self.assertTrue(v2["performance_target_missed"])
+        self.assertEqual(self.run_replay(mode="performance")["reason"], "unrecorded-observed-stop")
+        self.assertEqual(self.run_replay(mode="research", policy="v2")["classification"], "valid")
+
+    def test_v2_cap_equality_stop_has_exact_bytes_and_terminal_rate(self):
+        cap_bytes = 1024 * 2**20
+        cap_pages = 1024 * PAGES_PER_MIB
+        self.pair("start", 0)
+        self.pair("forced", S, cap_pages - 1)
+        reason = f"v2 cumulative swap limit reached: {cap_bytes} bytes"
+        self.pair("forced", 2 * S, cap_pages, error=reason)
+        self.pair("finish", 2 * S + S // 2, cap_pages + 2)
+        self.status(first=reason)
+        for mode in ("memory", "research", "correctness", "production", "performance"):
+            with self.subTest(mode=mode):
+                result = self.run_replay(policy="v2", mode=mode, worker="stopped")
+                self.assertEqual(result["first_host_stop"]["rule"], "v2-cumulative-swap")
+                self.assertEqual(result["swap_rates"][-1], {
+                    "from_sample": 3, "to_sample": 4, "swap_bytes": 2 * PAGE, "elapsed_ns": S // 2,
+                })
+        bad = f"v2 cumulative swap limit reached: {cap_bytes - PAGE} bytes"
+        self.write("000003-forced.json", json.dumps(dict(self.rows[2], error=bad)))
+        self.status(first=bad)
+        self.assertEqual(self.run_replay(policy="v2")["reason"], "recorded-stop-byte-mismatch")
+
+    def test_rates_exclude_terminal_discontinuity_or_missing_pair(self):
+        self.pair("start", 0)
+        self.pair("forced", S, 4, pressure=4, error="critical memory pressure")
+        self.pair("finish", 2 * S, 2)
+        self.status(first="critical memory pressure")
+        checked = self.run_replay(policy="v2", worker="stopped")
+        expected = [{"from_sample": 1, "to_sample": 2, "swap_bytes": 4 * PAGE, "elapsed_ns": S}]
+        self.assertEqual(checked["swap_rates"], expected)
+        row = self.rows[-1].copy()
+        row.pop("completed_ns")
+        row.pop("pressure_level")
+        row["error"] = "probe command failed"
+        self.write("000003-finish.json", json.dumps(row))
+        self.status(first="critical memory pressure", final="probe command failed")
+        self.assertEqual(self.run_replay(policy="v2", worker="stopped")["swap_rates"], expected)
 
     def test_early_poll_and_incomplete_success_claim(self):
         self.pair("start", 0)
