@@ -113,7 +113,7 @@ The [FP32 calibration plan](../experiments/engine/e07/calibration.md) specifies 
 
 ## 2027-01-01 · E07 four-token packed prefill
 
-The [native packed tile protocol](../experiments/engine/e07/packed-tile.md) compares Q4_K and Q6_K projections against repeated matvec and independent exact controls. Host checks reuse the serial fixtures. The physical tile screen and performance remain open.
+The [native packed tile protocol](../experiments/engine/e07/packed-tile.md) compares Q4_K and Q6_K projections against repeated matvec and independent exact controls. On Apple M2 all 420 tiled outputs matched both controls exactly. Throughput remains unmeasured.
 
 ## 2027-01-01 · E07 bounded causal attention
 
@@ -287,7 +287,7 @@ The [offline packing fault controls](../experiments/engine/e05/float-calibration
 
 The [E05 embedding lookup](../experiments/engine/e05/embeddings.md) expands selected Q4_K and Q6_K rows in token order into a contiguous F32 GPU buffer. All 25,600 selected values matched independent GGML results bit for bit on the physical M2.
 
-The [serial packed prefill control](../experiments/engine/e05/serial-prefill.md) applies the same packed projection to each token row in one compute encoder. It fixes the layout and exact synthetic tail cases for comparison with a tiled kernel.
+The [serial packed prefill control](../experiments/engine/e05/serial-prefill.md) applies the same packed projection to each token row in one compute encoder. All 420 synthetic outputs matched the independent scalar control exactly on Apple M2, including partial token tiles.
 
 ### Qwen3 FP32 Metal RMSNorm
 
