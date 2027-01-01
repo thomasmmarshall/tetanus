@@ -430,6 +430,68 @@ mod tests {
     }
 
     #[test]
+    fn a_fatal_final_snapshot_is_preserved_in_a_complete_receipt() {
+        thread_local! {
+            static PROBES: Cell<usize> = const { Cell::new(0) };
+            static FINAL_FIELDS: Cell<(u64, u64)> = const { Cell::new((PAGE_SIZE, 1)) };
+        }
+        for (page, pressure, expected_error) in [
+            (PAGE_SIZE, 4, "critical phase memory pressure"),
+            (4096, 1, "phase page size changed from 16384 to 4096"),
+        ] {
+            PROBES.set(0);
+            FINAL_FIELDS.set((page, pressure));
+            let fixture = Fixture::new();
+            let mut log = begin(&fixture, || {
+                let ordinal = PROBES.get() + 1;
+                PROBES.set(ordinal);
+                let mut sample = healthy()?;
+                if ordinal == 23 {
+                    (sample.page_bytes, sample.pressure_level) = FINAL_FIELDS.get();
+                }
+                Ok(sample)
+            });
+
+            log.record("baseline", None, None, || 0).unwrap();
+            log.record("verified_source", None, None, || 0).unwrap();
+            for (schedule, chunks) in [&[3][..], &[1, 1, 1], &[1, 2], &[2, 1]]
+                .into_iter()
+                .enumerate()
+            {
+                log.record("uploaded", Some(schedule), None, || 17).unwrap();
+                let mut end = 0;
+                for size in chunks {
+                    end += size;
+                    log.record("completed", Some(schedule), Some(end), || 17)
+                        .unwrap();
+                }
+                log.record("released", Some(schedule), None, || 0).unwrap();
+                log.record("serialized", Some(schedule), None, || 0)
+                    .unwrap();
+            }
+            assert_eq!(PROBES.get(), 22);
+            let prefix = fixture.contents();
+            assert_eq!(prefix.lines().count(), 23);
+
+            let error = log.record("final", None, None, || 29).unwrap_err();
+            assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+            assert_eq!(error.to_string(), expected_error);
+            let complete = fixture.contents();
+            let final_row = complete.strip_prefix(&prefix).unwrap();
+            assert_eq!(complete.lines().count(), 24);
+            assert!(final_row.ends_with('\n'));
+            assert!(final_row.starts_with(r#"{"seq":22,"#));
+            assert!(final_row.contains(r#""schedule":null,"chunk_end":null,"phase":"final""#));
+            assert!(final_row.contains(&format!(r#""pressure_level":{pressure},"#)));
+            assert!(final_row.contains(r#""metal_current_allocated_bytes":29}"#));
+
+            assert!(log.record("final", None, None, || panic!()).is_err());
+            assert_eq!(PROBES.get(), 23);
+            assert_eq!(fixture.contents(), complete);
+        }
+    }
+
+    #[test]
     fn a_write_failure_stops_later_sampling() {
         let fixture = Fixture::new();
         let mut log = begin(&fixture, healthy);
