@@ -23,7 +23,8 @@ class Collection(unittest.TestCase):
                 cls.first = folder
             identity = dict(workload=name, request=int(request))
             timing = dict(**identity, status="ok", elapsed_ns=100, page_size=16384,
-                          peak_rss_bytes=4000, swap_before_pages=int(index > 0),
+                          peak_rss_bytes=4000, phys_footprint_bytes=2000,
+                          peak_phys_footprint_bytes=3000, swap_before_pages=int(index > 0),
                           swap_after_pages=1)
             env = dict(**identity, before_ns=index * 200 + 1, after_ns=index * 200 + 150,
                        thermal_before="nominal", thermal_after="fair",
@@ -52,6 +53,8 @@ class Collection(unittest.TestCase):
             ("requests.jsonl", 1, "page_size", 4096),
             ("requests.jsonl", 2, "elapsed_ns", 200),
             ("requests.jsonl", 1, "peak_rss_bytes", 100),
+            ("requests.jsonl", 1, "peak_phys_footprint_bytes", 2500),
+            ("requests.jsonl", 0, "phys_footprint_bytes", 3001),
             ("requests.jsonl", 1, "status", "failed"),
             ("environment.jsonl", 1, "process_id", 9),
             ("environment.jsonl", 1, "before_ns", 1),
@@ -70,6 +73,11 @@ class Collection(unittest.TestCase):
                     collect.collect(self.root)
             finally:
                 path.write_text(original)
+
+    def test_extra_arm(self):
+        with tempfile.TemporaryDirectory(dir=self.root):
+            with self.assertRaises(ValueError):
+                collect.collect(self.root)
 
     def test_missing_or_duplicate(self):
         path = self.first / "requests.jsonl"

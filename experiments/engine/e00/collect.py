@@ -51,6 +51,10 @@ def collect(root):
     writer = csv.writer(stream, lineterminator="\n")
     writer.writerow(calibrate.FIELDS)
     page_size = None
+    expected_arms = {"-".join(key[:3]) for key in calibrate.schedule()}
+    observed_arms = {entry.name for entry in root.iterdir() if entry.is_dir()}
+    if observed_arms != expected_arms:
+        raise ValueError("expected only the 40 scheduled arm directories")
     previous_end = 0
     processes = set()
     contracts = {name: contract(name) for name in ("pp512", "tg128")}
@@ -59,7 +63,7 @@ def collect(root):
         timings = records(folder / "requests.jsonl")
         environment = records(folder / "environment.jsonl")
         pid = None
-        peak = 0
+        peak = peak_physical = 0
         for key, timing, env in zip(requests, timings, environment):
             workload, _, _, request = key
             for row in (timing, env):
@@ -76,6 +80,8 @@ def collect(root):
             if current != pid:
                 raise ValueError(f"{key}: process changed within arm")
             peak = integer(timing, "peak_rss_bytes", max(1, peak))
+            physical = integer(timing, "phys_footprint_bytes")
+            peak_physical = integer(timing, "peak_phys_footprint_bytes", max(physical, peak_physical))
             size = integer(timing, "page_size")
             if size & (size - 1) or page_size not in (None, size):
                 raise ValueError(f"{key}: inconsistent page size")
