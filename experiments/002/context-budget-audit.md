@@ -10,4 +10,16 @@ The independent input is the per-arm histogram of untruncated prepared prompt le
 
 The checked-in preparation path renders the whole user message and generation prefix, including the Thinking opener where applicable. The native tokenizer first determines the needed output capacity, allocates that exact capacity and checks that the second call fills it. Preparation rejects a prompt and reserve that exceed the context. Verify that the inventory source revision uses this path and counts its complete token tuple when attributing the histogram.
 
-Five synthetic controls passed with `python3 -B experiments/002/test_context_budget_audit.py`. The inventory result is pending.
+Five synthetic controls passed with `python3 -B experiments/002/test_context_budget_audit.py`.
+
+## Inventory cross-check
+
+The [published histogram](prompt-lengths.json) matched the inventory producer's canonical SHA-256 `2181d0a0222c1ed496828cc4e5639020878ca00f21b8bbde8e40aa6d1d117278`. The independent validator compared all 324 histogram counts, per-arm maxima and both overflow counts with the aggregate summary from [the inventory run](inventory.md#2027-01-01-physical-vocabulary-inventory) at `c86e6dbd7edc6de04d027d6699bd2b3fef04d525`. The producer verified that the three arms covered the same 108 cases and counted the entire prepared prompt token tuple, including the Thinking opener. The native tokenizer takes the full rendered prompt and requires the complete token array.
+
+| Arm | Cells | Maximum prompt | Reserve | Maximum required | Headroom at 1,024 | Headroom at 2,048 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Instruct | 108 | 201 | 16 | 217 | 807 | 1,831 |
+| Thinking-128 | 108 | 203 | 145 | 348 | 676 | 1,700 |
+| Thinking-512 | 108 | 203 | 529 | 732 | 292 | 1,316 |
+
+All 324 cells fit within 1,024 positions without prompt truncation under the registered token reserves. The smallest margin was 292 positions. Both reduced capacities had zero overflow cells. The arithmetic audit used the vocabulary-only inventory. Physical context allocation has its own [memory readiness checks](allocation.md).
