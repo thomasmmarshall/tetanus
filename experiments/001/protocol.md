@@ -1,6 +1,6 @@
 # 001 · The missing receipt
 
-**Draft protocol** · No runs yet. Freeze model revision, prompts, resource limits and sample size after a development pilot and before opening the test set.
+**Draft protocol** · [Development pilot and diagnostics](pilot.md). Freeze model revision, prompts, resource limits and sample size after a development pilot and before opening the test set.
 
 ## Worked pair
 
