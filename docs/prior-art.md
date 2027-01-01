@@ -963,3 +963,12 @@ and `site:x.com simdgroup_matrix Apple GEMM`. The
 use SIMD matrices on dense inputs. Here each group unpacks a stripe of eight
 GGUF rows once for sixteen tokens. See also the ggml dispatcher above.
 No direct paper or indexed X comparison identified. Native X unavailable.
+
+### Narrow Q6_K output unpack · 2027-01-01
+
+Searched `site:github.com ggml metal q6_K mul_mv uchar4 quantize q6_K bandwidth`,
+`site:arxiv.org Apple GPU GEMV quantization vectorized load` and
+`site:x.com q6_K Metal SIMD matvec`. The [ggml discussion](https://github.com/ggml-org/llama.cpp/issues/5197)
+covers block matrix organisation. Test narrower intermediate codes and
+row count on the fixed head with the same F32 reduction. No directly
+matching indexed X result or paper surfaced. Native X unavailable.
