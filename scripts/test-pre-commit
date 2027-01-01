@@ -44,6 +44,7 @@ set -- scripts/tetanus scripts/test-launcher scripts/test-mask-doc scripts/test-
     experiments/001/citation_report.py experiments/001/test_citation_report.py \
     experiments/002/recall/fixtures.py experiments/002/recall/test_fixtures.py experiments/002/recall/choices.tsv \
     experiments/001/pilot.py experiments/001/report.py experiments/001/test_pilot.py \
+    experiments/engine/cli-pair/llama_replay.cpp experiments/engine/cli-pair/test_llama_replay.cpp \
     experiments/engine/e01/adapter.m experiments/engine/e01/adapter.py experiments/engine/e01/test_adapter.py \
     experiments/engine/e01/check_replay.py experiments/engine/e01/replay.json \
     experiments/engine/e01/test_replay.py \
