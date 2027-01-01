@@ -11,7 +11,7 @@ git init -q
 git config --local core.excludesFile /dev/null
 set -- scripts/test-mask-doc scripts/test-pre-commit .github/workflows/codex-reviews.yml \
     experiments/001/pilot.py experiments/001/report.py experiments/001/test_pilot.py \
-    experiments/phase2b/mask_plan.rs experiments/phase2b/protocol.md
+    experiments/phase2b/example.sh experiments/phase2b/mask_plan.rs experiments/phase2b/protocol.md
 retired='scripts/retired check'
 for input in "$@" "$retired" \
     .githooks/pre-commit .githooks/pre-push Cargo.lock Cargo.toml \

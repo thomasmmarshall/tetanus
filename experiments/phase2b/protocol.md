@@ -51,20 +51,12 @@ Keep aggregate scores, the mask and command, achieved counts, model and runtime 
 
 ## Mask planner interface
 
-The standalone Rust planner operates on per-neuron aggregate scores. It has no model loader or attribution collector. Run this synthetic example from the repository root:
+The standalone Rust planner operates on per-neuron aggregate scores. It has no model loader or attribution collector. Run the synthetic example from the repository root.
 
 ```sh
-(
-    set -eu
-    mask_build=$(mktemp -d)
-    trap 'rm -rf "$mask_build"' EXIT
-    rustc --edition 2024 -D warnings experiments/phase2b/mask_plan.rs -o "$mask_build/mask-plan"
-    "$mask_build/mask-plan" random 1 4 25 1 17
-    printf '0\t0\t4\t0\n0\t1\t8\t8\n0\t2\t5\t8\n0\t3\t5\t1\n' |
-        "$mask_build/mask-plan" differential 1 4 50 1
-)
+sh experiments/phase2b/example.sh
 ```
 
-For a scored model, substitute the model dimensions and the chosen cut and alignment, and redirect standard input from the local TSV file. Keep build output in the private temporary directory.
+For a scored model, adapt the script's invocations to use the model dimensions and chosen cut and alignment, and redirect standard input from the local TSV file. Keep build output in the private temporary directory.
 
 Arguments in order are method, layer count, original width, requested percent cut, retained-width alignment and a seed for the random arm. Random uses SplitMix64 with Fisher–Yates shuffling and consumes no score input. The three score-based methods require headerless TSV rows in ascending zero-based layer and neuron order, with exactly one row per original channel. Columns are layer, neuron and one finite nonnegative aggregate for magnitude or activation, or layer, neuron, Fᵢ and Rᵢ for differential. Use decimal values at enough precision to round-trip the recorded f64 scores. Output starts with a versioned metadata comment and then has one TSV row per layer with its original index followed by the retained indices. Run `scripts/check` for the synthetic checks, including matching gate/up/down slices and verifying a fixed-seed mask.
