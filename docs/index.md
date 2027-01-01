@@ -2,6 +2,10 @@
 
 [Prior work](prior-art.md) · [Study 001](../experiments/001/protocol.md)
 
+## 2027-01-01 · Static GGUF inventory
+
+[tetanus inspect](model-inspect.md) accounts for tensor elements and payload bytes on all six manifest files. The 2,723 tensor descriptors agree with GGML's reference reader on names, dimensions, types, byte counts and file offsets. The pinned files declare no routed expert counts. A synthetic fixture covers stacked expert accounting.
+
 ## 2027-01-01 · Can we remove recall and keep judgement?
 
 **Design entry.** A reasoning core could be a subset of existing weights or a transferable behaviour that a different network learns. Only the first would support a claim of physical extraction. Neither implies that reasoning is independent of all learned knowledge.
@@ -51,6 +55,10 @@ The [download manifest](../experiments/baseline-models.lock) fixes three Q4_K_M 
 [Hardware measurements](../experiments/000/results.md) show 84.51 GB/s logical matrix throughput on the GPU for 256 MiB. The file-read comparison did not isolate SSD traffic. [Warm inference measurements](../experiments/baseline/results.md) show full layer offload on all three models. System swap-outs rose during 4B execution. Start with 1.7B for harness integration, then retain the 4B parent for the planned quality study with memory monitoring. Speed alone cannot select the best model.
 
 ![Warm prompt and decode throughput](../experiments/baseline/throughput.svg)
+
+## 2027-01-01 · Dense Qwen3 reference
+
+A dependency-free Rust CPU reference using invented weights matched the independent PyTorch oracle within `2.69e-8` maximum absolute logit error. Full-sequence, prefix and cached decode agreed exactly on the fixture. The [synthetic results](../experiments/qwen3-reference/results.md) and [Qwen3-1.7B parity plan](../experiments/qwen3-reference/protocol.md) document the scope and the checks still needed for model weights. The review follow-up exercised large and mixed-magnitude activations, a strongly negative SwiGLU gate and exact per-layer cache rollback. The oracle and decode comparisons met the same tolerances.
 
 ## 2027-01-01 · Apple bindings build time
 

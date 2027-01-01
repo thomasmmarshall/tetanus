@@ -84,6 +84,24 @@ fn model_inventory_does_not_require_weights_or_an_engine() {
     }
 }
 
+#[test]
+fn inspect_reports_unknown_and_unavailable_manifest_models() {
+    for (id, error) in [
+        ("../qwen3-4b.gguf", "unknown model"),
+        ("qwen3-4b", "missing"),
+    ] {
+        let result = Command::new(env!("CARGO_BIN_EXE_tetanus"))
+            .args(["inspect", id])
+            .env("TETANUS_MODELS_DIR", "missing model directory")
+            .current_dir(env!("CARGO_MANIFEST_DIR"))
+            .output()
+            .unwrap();
+        assert!(!result.status.success());
+        assert!(result.stdout.is_empty());
+        assert!(String::from_utf8_lossy(&result.stderr).contains(error));
+    }
+}
+
 #[cfg(unix)]
 #[test]
 fn chat_requires_a_terminal() {
