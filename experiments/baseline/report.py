@@ -9,10 +9,17 @@ DATA = ROOT / 'm2'
 rows = []
 for line in (ROOT.parent / 'baseline-models.lock').read_text().splitlines():
     name, _, _, _, size, _ = line.split()
-    # This figure is the original three-model series. Later cohorts have separate reports.
-    if name not in {'qwen3-4b', 'qwen3-1.7b', 'qwen3.5-0.8b'}:
-        continue
     samples = json.loads((DATA / f'{name}.json').read_text())
+    if any(item['model_filename'] != f'models/{name}.gguf' or
+           item['build_commit'] != '7b923e60a' for item in samples):
+        raise ValueError(f'unexpected artifact or build for {name}')
+    if name == 'muse-glimmer-30b':
+        # The separate four-token CPU probe is never a warm Metal data point.
+        item, = samples
+        duration, = item['samples_ns']
+        if (item['n_prompt'], item['n_gen'], item['n_gpu_layers'], item['devices']) != (0, 4, 0, 'none') or duration <= 0 or not math.isclose(4e9 / duration, item['avg_ts'], abs_tol=1e-6):
+            raise ValueError('invalid Muse capacity probe')
+        continue
     if len(samples) != 2:
         raise ValueError(f'{name} requires prompt and generation runs')
     means = []

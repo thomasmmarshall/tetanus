@@ -55,3 +55,5 @@ The [download manifest](../experiments/baseline-models.lock) fixes three Q4_K_M 
 ## 2027-01-01 · US model extension
 
 [Protocol](../experiments/baseline/us-protocol.md) · [Pinned files](../experiments/baseline-models.lock). Test IBM Granite and Google Gemma with the original warm Metal workloads. Meta Muse Glimmer exceeds physical memory even at IQ2_XXS, so use a separate bounded CPU mapping test.
+
+[Measured extension](../experiments/baseline/results.md#us-extension--2027-01-01). Granite and Gemma sustained 31.53 and 40.96 decode tokens/s. Gemma had variable prompt speed and increased system swap-outs. Muse completed a separate CPU capacity probe at 0.0474 tokens/s. No task accuracy was measured.
