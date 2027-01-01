@@ -10,6 +10,10 @@ We build the experiments and the inference engine together. The experiments tell
 
 [Research log](docs/index.md) · [Engine design](docs/engine.md) · [Run locally](docs/running.md) · [Prior work](docs/prior-art.md)
 
+## Chat on Apple Silicon
+
+With the [CLI and pinned Qwen3 1.7B weights installed](docs/running.md#terminal-chat), run `tetanus chat` or choose **Tetanus · Qwen3 1.7B (Metal)** in the `tetanus` picker. Ask a follow-up, type `/reset` for a new conversation or `/exit` to quit. Rust and Metal perform inference locally. A vocabulary-only helper handles tokenization and text decoding.
+
 ## One invoice, two answers
 
 A supplier bills for 13 units at £86.83 each. The order authorises all 13, but the receipt confirms only 12. The invoice, order and receipt stay fixed. Change one policy clause and the correct payment changes.
@@ -61,7 +65,7 @@ A researcher testing thousands of variations of a prompt might need a few interm
 | Do smaller representations always help? | At equal byte budgets, [mixed two- and four-bit weights](experiments/engine/budget/protocol.md) beat uniform three-bit weights in four synthetic comparisons, lost four and tied four. Packing overhead matters. |
 | Can we trust the GPU arithmetic? | Physical M2 tests cover [packed decode](experiments/engine/e05/float-results.md), [prompt projection](experiments/engine/e07/calibration.md) and [causal attention](experiments/engine/e07-attention.md). The reports separate exact checks from measured floating-point errors. |
 
-Terminal chat and baseline benchmarks use **llama.cpp**. The custom engine is under development. Its [first performance milestone](docs/engine.md) is a numerically correct Qwen3 1.7B session reaching 90% of matched llama.cpp throughput on both prompt processing and generation.
+The picker also offers llama.cpp as a separate inference backend. See the [replay controls](experiments/engine/native-chat.md) for matched prompts and forced tokens. Its [first performance milestone](docs/engine.md) is a numerically correct Qwen3 1.7B session reaching 90% of matched llama.cpp throughput on both prompt processing and generation.
 
 The long-term target is **100× more correct decisions per joule** at matched quality, including the cost of tools. We have yet to demonstrate either target.
 

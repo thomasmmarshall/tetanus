@@ -9,6 +9,7 @@ name = "tetanus"
 path = "src/main.rs"
 
 [dependencies]
+tetanus-engine = { path = "../tetanus-engine" }
 tetanus-gguf = { path = "../tetanus-gguf" }
 
 [target.'cfg(unix)'.dependencies]
@@ -34,5 +35,4 @@ features = [
 ]
 
 [dev-dependencies]
-tetanus-engine = { path = "../tetanus-engine" }
 tetanus-reference = { path = "../tetanus-reference" }

@@ -1,10 +1,7 @@
-use std::fs::{File, OpenOptions};
-use std::io::{self, Cursor, Write};
-use std::process::{Command, Stdio};
+use std::fs::OpenOptions;
+use std::io::{Cursor, Write};
 
 use super::{Tap, invalid, run};
-
-const MANIFEST: &str = include_str!("../../../../../experiments/baseline-models.lock");
 
 #[test]
 #[ignore = "requires explicit release and a physical Mac correctness slot"]
@@ -43,49 +40,6 @@ fn pinned_first_token() -> Result<(), Box<dyn std::error::Error>> {
 
 pub(in crate::inspect) fn verified_model()
 -> Result<(Vec<u8>, &'static str), Box<dyn std::error::Error>> {
-    let model = crate::inference::find_model("qwen3-1.7b")?;
-    let digest = MANIFEST
-        .lines()
-        .find_map(|line| {
-            let fields: Vec<_> = line.split_whitespace().collect();
-            match fields.as_slice() {
-                ["qwen3-1.7b", _, _, _, _, digest] => Some(*digest),
-                _ => None,
-            }
-        })
-        .ok_or_else(|| invalid("missing pinned Qwen3 manifest digest"))?;
-    let source = File::open(&model.path)?;
-    model.check_metadata(source.metadata()?)?;
-    let mut bytes = Vec::new();
-    bytes.try_reserve_exact(usize::try_from(model.expected_size)?)?;
-    io::copy(
-        &mut io::Read::take(source, model.expected_size + 1),
-        &mut bytes,
-    )?;
-    if bytes.len() as u64 != model.expected_size {
-        return Err(invalid("opened file length differs from manifest").into());
-    }
-    let mut hash = Command::new("/usr/bin/shasum")
-        .args(["-a", "256"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()?;
-    let input = hash
-        .stdin
-        .take()
-        .ok_or_else(|| invalid("missing SHA-256 subprocess input"))?;
-    let write_result = (&input).write_all(&bytes);
-    drop(input);
-    let result = hash.wait_with_output()?;
-    write_result?;
-    if !result.status.success()
-        || std::str::from_utf8(&result.stdout)?
-            .split_whitespace()
-            .next()
-            != Some(digest)
-    {
-        return Err(invalid("decoded bytes do not match pinned SHA-256").into());
-    }
-
+    let (_, bytes, digest) = crate::inference::verified_qwen()?;
     Ok((bytes, digest))
 }

@@ -314,6 +314,10 @@ The [rollout supervisor](../experiments/qwen3-reference/greedy_rollout.py) verif
 
 The [Metal sequence supervisor](../experiments/qwen3-reference/layer_sequence.py) verifies the archived F64 calibration trace and receipt before dispatching one worker for `[0, 42, 42]`. The four schedules must agree within Metal. Comparisons against the three reference positions remain Unchecked. The [integrated worker protocol](../experiments/qwen3-reference/full-sequence.md) stopped before comparison after a 72.25 MiB increase in system swap-outs. The worker exited 0 and the supervisor exited 1.
 
+## 2027-01-01 · Native conversation and replay
+
+The [CLI controls](../experiments/engine/native-chat.md) cover user input, turn history, streamed output, reset and replay with fixed IDs. Verification and loading precede the measured calls.
+
 ## 2027-01-01 · Three greedy draws
 
 The [greedy feedback protocol](../experiments/qwen3-reference/greedy-rollout.md) selects from all 151,936 raw F32 scores and checks the winner against an independent F64 prefix before each append. On M2 the three draws 74592, 25 and 576 matched the frozen reference. Both feedback steps ran with retained KV and zero additional system swap. Numerical parity remains Unchecked.

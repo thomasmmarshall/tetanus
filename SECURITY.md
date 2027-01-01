@@ -28,6 +28,18 @@ Use verified checkpoints from a trusted model directory. The adapter loads the v
 
 The vocabulary-only inspection loads the same trusted native library into Python and parses the verified GGUF metadata and vocabulary. It selects no device and skips model tensors and context allocation. Keep the same checkout, toolchain, dependency and file trust boundaries for this inspection.
 
+## Native inference and replay
+
+The native picker option, `tetanus chat` and `tetanus replay` require the
+pinned Qwen3 1.7B checkpoint. They feed the loaded bytes to
+`/usr/bin/shasum -a 256` and compare the digest and size with the embedded
+manifest before passing those bytes to the Metal engine. Keep the file and
+its directory trusted and stable. Chat retains the conversation in memory
+and sends it to the local vocabulary helper on each turn. Reset discards
+the active history without guaranteeing memory erasure. Native chat filters
+terminal control characters other than tabs and newlines. Treat generated
+text as untrusted. Replay consumes IDs directly and prints IDs and timings.
+
 ## Model provenance and local execution
 
 The optional `scripts/tetanus` development symlink builds and runs the local checkout with your privileges on each invocation. Trust the working tree, including uncommitted changes, its parent directories, build configuration, dependencies, toolchain and environment. Review updates before launching. Avoid using this checkout for untrusted pull requests.
