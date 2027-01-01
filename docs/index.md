@@ -8,7 +8,7 @@ The [synthetic byte ledger](../experiments/engine/forward/activation-bytes.md) c
 
 ## 2027-01-01 · Joined first block
 
-[Joined CPU and Metal first block](../experiments/qwen3-reference/joined-zero.md) registers nine position-zero diagnostics.
+[Joined CPU and Metal first block](../experiments/qwen3-reference/joined-zero.md) completed nine pinned M2 diagnostics. Two V cache differences reached four attention coordinates. Parity remains Unchecked.
 
 ## 2027-01-01 · Pre-commit index lookups
 
