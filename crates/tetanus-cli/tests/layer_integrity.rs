@@ -16,8 +16,8 @@ pub mod sequence;
 pub mod sequence_key;
 
 use block::KV;
-use layer_integrity::{check_chunk, snapshot, verify_prefix};
-use layer_layout::{LAYERS, LayerLayout};
+use layer_integrity::{check_chunk, check_last_chunk, snapshot, verify_prefix};
+use layer_layout::{LAYERS, LayerLayout, VOCAB};
 use sequence::{PARTITIONS, SequencePlan};
 
 fn arena(layout: &LayerLayout) -> Vec<u8> {
@@ -29,6 +29,11 @@ fn arena(layout: &LayerLayout) -> Vec<u8> {
 }
 
 fn write_mock_chunk(layout: &LayerLayout, plan: SequencePlan, data: &mut [u8]) {
+    write_mock_non_logits(layout, plan, data);
+    data[layout.logits()].fill(0);
+}
+
+fn write_mock_non_logits(layout: &LayerLayout, plan: SequencePlan, data: &mut [u8]) {
     let sizes = layer_schema::spans(plan, true);
     let write = plan.rope().cache_write_bytes();
     for layer in 0..LAYERS {
@@ -42,7 +47,6 @@ fn write_mock_chunk(layout: &LayerLayout, plan: SequencePlan, data: &mut [u8]) {
         }
     }
     data[layout.final_norm()].fill(0);
-    data[layout.logits()].fill(0);
 
     // Genuine rotated K and V rows are distinguishable across positions.
     // The encoded fixture values 1, 2 and 3 are exact in both precisions.
@@ -188,4 +192,80 @@ fn rejects_changed_retained_bytes_and_malformed_snapshot_lengths() {
     assert!(snapshot(&layout, 4, &data).is_err());
     assert!(snapshot(&layout, 1, &data[..data.len() - 1]).is_err());
     assert!(check_chunk(&layout, SequencePlan::new(1, 1, 3).unwrap(), &data).is_err());
+}
+
+#[test]
+fn last_only_preserves_poisoned_logit_prefix_across_all_partitions() {
+    let row_bytes = VOCAB * size_of::<f32>();
+    for partition in PARTITIONS {
+        let full = LayerLayout::new(SequencePlan::new(3, 0, 3).unwrap(), true).unwrap();
+        let mut data = arena(&full);
+        let logits = full.full_logits();
+        let last_start = logits.start + 2 * row_bytes;
+        let mut saved = Vec::new();
+        let mut start = 0;
+        for &tokens in partition {
+            let plan = SequencePlan::new(tokens, start, 3).unwrap();
+            let layout = LayerLayout::new(plan, true).unwrap();
+            write_mock_non_logits(&layout, plan, &mut data);
+            let end = plan.positions().end;
+            if end == 3 {
+                // A missing final write must fail even with all other outputs ready.
+                assert!(
+                    check_last_chunk(&layout, plan, &data)
+                        .unwrap_err()
+                        .contains("last logits")
+                );
+                data[last_start..logits.end].fill(0);
+                data[logits.end - 4..logits.end].fill(0xff);
+                assert!(
+                    check_last_chunk(&layout, plan, &data)
+                        .unwrap_err()
+                        .contains("last logits")
+                );
+                data[logits.end - 4..logits.end].fill(0);
+            } else {
+                // One altered byte is enough to invalidate an unwritten row.
+                data[logits.end - 1] ^= 1;
+                assert!(
+                    check_last_chunk(&layout, plan, &data)
+                        .unwrap_err()
+                        .contains("last logits")
+                );
+                data[logits.end - 1] ^= 1;
+            }
+            assert_eq!(check_last_chunk(&layout, plan, &data), Ok(()));
+            assert_eq!(verify_prefix(&layout, start, &data, &saved), Ok(()));
+            for index in [logits.start, last_start - 1] {
+                data[index] ^= 1;
+                assert!(
+                    check_last_chunk(&layout, plan, &data)
+                        .unwrap_err()
+                        .contains("logits prefix")
+                );
+                data[index] ^= 1;
+            }
+            let final_norm = layout.final_norm().start;
+            data[final_norm..final_norm + 4].fill(0xff);
+            assert!(
+                check_last_chunk(&layout, plan, &data)
+                    .unwrap_err()
+                    .contains("final_norm")
+            );
+            data[final_norm..final_norm + 4].fill(0);
+
+            drop(saved);
+            saved = snapshot(&layout, end, &data).unwrap();
+            assert_eq!(saved.len(), end * 792_064);
+            let logits_prefix = end.min(2) * row_bytes;
+            let saved_logits = &saved[saved.len() - end * row_bytes..];
+            assert!(
+                saved_logits[..logits_prefix]
+                    .iter()
+                    .all(|&byte| byte == 0xff)
+            );
+            start = end;
+        }
+        assert_eq!(start, 3);
+    }
 }
