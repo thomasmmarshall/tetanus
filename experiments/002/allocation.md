@@ -60,3 +60,40 @@ Run `python3 -B experiments/002/test_diagnose.py`. Four tests passed with
 scripted resources, covering ordered entry and teardown, a mismatched
 acknowledgement, malformed and missing messages, and fail-closed pressure,
 swap and sample errors at all seven edges. No model was opened.
+
+## 2027-01-01 physical result · stopped at the loaded barrier
+
+One separately admitted diagnostic ran at
+`edc773322907f3d058c53d91576fbcf8d8cdeadf` with
+`--protocol instruct-allocation-v1` on Mac14,2, Apple M2, 8 GiB RAM,
+macOS 27.3.1 (26C91). The registration SHA-256 was
+`6803b4e1ca74607c94211beb37ae53b5a657265c6d2ea1b1b702568436826b90`.
+The shim SHA-256 was
+`2eaade64777b3820d149c0f3f8a0d0e9ebf2b974097e0a0a421bb4244c6f24a5`.
+The shim used Apple clang 21.0.0 (clang-2100.3.34.2), llama.cpp 1.2.0
+and GGML 1.4.0 with `-std=c11 -O2 -Wall -Wextra -Werror -dynamiclib`.
+The verified Instruct Q4_K_M artifact is pinned in
+[candidates.lock](candidates.lock). The native load reported 37/37 layers
+offloaded.
+
+| Sample | Pressure level | Child peak RSS (bytes) | Elapsed (ns) |
+| --- | ---: | ---: | ---: |
+| Before spawn | 1 | | |
+| Spawn | 1 | 27,164,672 | 69,447,167 |
+| Verified | 1 | 29,327,360 | 1,559,749,083 |
+| Loaded | 2 | 1,836,400,640 | 6,586,338,333 |
+| After join | 2 | | |
+
+All five samples recorded 3,583,368 cumulative swap-out pages at
+16,384 bytes per page. The whole supervised window lasted 6,624,544,334 ns
+and its swap-out delta was zero. The first abnormal pressure sample was
+at the loaded barrier, after a normal sample at verification. The parent
+withheld the loaded acknowledgement, killed and joined the worker, and
+recorded exit code -9. The worker reached no context allocation, token
+preparation or decode. No approval or outcomes were produced.
+
+The observed interval supports the boundary prediction. The sampled host
+counters and child RSS high-water mark do not attribute pressure to a
+particular process or allocation, and forced exit does not establish
+graceful teardown. The result does not qualify the preflight or authorize
+generation. Raw events and native diagnostics remain local.
