@@ -1,0 +1,19 @@
+# Study 002 · Offline development assembly
+
+Before testing, expect the two independent generators to supply 108 distinct development prompts across nine families. Check exact family membership, every variant, capability, key and permitted vocabulary. Score each contrast only when both finals are correct. Compare a scripted perfect answer sequence against planted mistakes, a cutoff and missing or duplicated records. Stop on any roster or scoring discrepancy. The unit for deduction is a family. The unit for factual recall and recovery is a subject. No model, timing, sealed generation or new invoice gate.
+
+The matched harness uses a common constrained final-answer vocabulary per capability. A closed vocabulary is a recognition aid. It differs from unrestricted word generation, even if every correct answer is representable. Use exact constrained labels, with any word-task whitespace handling applied by a future adapter before building a receipt. Do not count interrupted or incomplete answers as changes. Report unscorable pairs alongside observed changes. Preserve all pairs in the correctness denominator.
+
+## Query sensitivity
+
+Group the distracted and missing prompts by identical archive text within family, across subjects. Count a pair only if both answers are correct. A rule that ignores the question can get 12/24 individual responses yet zero of the 12 pairs. The integration report includes that paired score for each shortcut, using the actual direct response for recall reuse. The generator’s marginal ceiling alone cannot detect this distinction. Always answering missing passes the missing arm alone. Interpret that count alongside query sensitivity.
+
+## Interfaces and limits
+
+Compile the [Rust generator](deduction/study.rs) in a private temporary directory. Call [evaluate](development.py) with the trusted binary path, registered arms, settings and an injected backend. The bridge requests only the development split from both generators. It joins by ID and fixes the family, capability, edit type and designated depth independently of export order. The public grammar for deduction has four labels. Word tasks use [public choices](recall/choices.tsv). Exact answers stay in the scorer. All members of a contrast share the same grammar. No answer-dependent renderer receives the key.
+
+The 24 logic prompts give six original-versus-decisive, six original-versus-irrelevant and six original-versus-distractor comparisons. The 84 word prompts give 12 subjects with two factual questions and five evidence variants each. Report both paraphrases together, distracted with reordered, distracted with replaced, inline alone and missing alone. All required responses must be correct. Group change counts include only pairs with two complete responses. Preserve the [logic](deduction/protocol.md) and [word](recall/protocol.md) proposals separately. Do not pool their denominators or use either to change the original invoice threshold.
+
+Run `python3 -B experiments/002/test_development.py` from the root. The scripted positive control deliberately looks up the key by prompt. A second control cuts off the decisive answer despite an apparent correct label and replaces one distracted answer. The expected losses are one pair each for decisive edits, position, value and query sensitivity. Test receipts use invented costs. This checks assembly only. It does not validate a tokenizer, assign live budgets, prove model fit or estimate accuracy.
+
+A future live adapter must pin the prompt and key export hashes, case and arm order, checkpoint and template identities, sampler and numeric limits, and must validate token-level boundaries before any run. Use the [matched harness](harness/protocol.md) for phase accounting. The development assembly runs in deterministic roster order and exercises no sealed cases.

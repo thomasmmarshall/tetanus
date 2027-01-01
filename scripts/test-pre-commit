@@ -11,6 +11,7 @@ git init -q
 git config --local core.excludesFile /dev/null
 set -- scripts/tetanus scripts/test-launcher scripts/test-mask-doc scripts/test-pre-commit .github/workflows/codex-reviews.yml \
     experiments/001/citation_adapter.py experiments/001/test_citation_adapter.py \
+    experiments/002/development.py experiments/002/test_development.py \
     experiments/001/citation_runner.py experiments/001/test_citation_runner.py \
     experiments/001/citation.py experiments/001/test_citation.py \
     experiments/001/diagnostics.py experiments/001/diagnostics_report.py experiments/001/test_diagnostics.py \
@@ -94,7 +95,7 @@ git restore --source=HEAD --worktree -- .gitignore "$retired"
 cp .git/index "$GIT_INDEX_FILE"
 mkdir -p crates/sample/src
 for input in crates/sample/src/local.rs scripts/extra-test experiments/001/local.py \
-    experiments/002/deduction/local.rs experiments/002/harness/local.py experiments/phase2b/local.rs; do
+    experiments/002/local.py experiments/002/deduction/local.rs experiments/002/harness/local.py experiments/phase2b/local.rs; do
     touch "$input"
     if "$hook" > "$fixture/hook.log" 2>&1; then
         echo "Pre-commit accepted an untracked check input at $input" >&2
