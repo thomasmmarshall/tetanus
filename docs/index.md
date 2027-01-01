@@ -125,6 +125,8 @@ On the [physical M2 screen](../experiments/engine/ternary-metal.md), packed and 
 
 The [dense prompt rule](../experiments/engine/e07/dense-guard.md) requires each output to match ordered CPU FMA and pass a separate absolute check scaled by the sum of product magnitudes. Seed 29 remains reserved. This entry records no development results.
 
+The host implementation exercises the ordered FP32 and compensated FP64 checks independently using hand-written controls for rounding, cancellation, invalid arithmetic and output tails. Seed 29 remains ungenerated. [Host controls](../experiments/engine/e07/dense-guard.md#host-implementation-and-controls)
+
 ## 2027-01-01 · Research forward passes
 
 The [first feed-forward slice](../experiments/engine/forward/protocol.md) streams valid post-SwiGLU products and projected rows to a callback. Synthetic checks compare intact, masked and physically compact weights against the independent F64 reference. Token inference and time per validated case remain open.
