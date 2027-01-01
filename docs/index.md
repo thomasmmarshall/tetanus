@@ -62,7 +62,7 @@ A dependency-free Rust CPU reference using invented weights matched the independ
 
 ## 2027-01-01 · T01 scalar ternary reference
 
-[Representation and queued checks](../experiments/engine/t01.md). The independent scalar path describes group sizes 64 and 128, signed codes, scale bytes, row tails and ordered dot products. The synthetic fixtures await execution. No training, timing or model comparison has been performed.
+[Representation and results](../experiments/engine/t01.md). All seven synthetic tests passed at e8fc081. The independent scalar path covers group sizes 64 and 128, signed codes, scale bytes, row tails and ordered dot products. No training, timing or model comparison has been performed.
 
 ## 2027-01-01 · Apple bindings build time
 
