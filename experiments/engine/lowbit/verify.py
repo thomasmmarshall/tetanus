@@ -63,9 +63,36 @@ def representation(weights, arm):
     for weight in weights:
         magnitude = min(levels, key=lambda level: abs(abs(weight) - level * scale))
         sign = 2 ** (bits - 1) if magnitude and weight < 0 else 0
-        wanted_codes.append(sign + magnitude)
+        wanted_codes.append(2 if bits == 2 and sign else sign + magnitude)
         distances.append((abs(weight) - magnitude * scale) ** 2)
     return scale, wanted_codes, math.fsum(distances)
+
+
+def decode_level(code, bits):
+    if bits == 2:
+        if code == 3:
+            raise ValueError("reserved T01 ternary code")
+        return (0, 1, -1)[code]
+    sign, magnitude = divmod(code, 8)
+    if sign and not magnitude:
+        raise ValueError("reserved four-bit negative zero")
+    return -magnitude if sign else magnitude
+
+
+def check_t01_fixture(binary):
+    # Row with [0, +0.5, -0.5, -0.5], 60 zeroes and a second group's -0.25.
+    # Each code block comes before its little-endian binary16 scale.
+    expected = bytes.fromhex("a4" + "00" * 15 + "0038"
+                             + "02" + "00" * 15 + "0034")
+    actual = subprocess.check_output([binary, "--t01-fixture"], text=True)
+    assert bytes.fromhex(actual) == expected
+    assert [decode_level(code, 2) for code in (0, 1, 2)] == [0, 1, -1]
+    try:
+        decode_level(3, 2)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("decoder accepted reserved T01 code")
 
 
 def check_row(record):
@@ -112,13 +139,13 @@ def check_row(record):
             for coordinate in range(width):
                 code = packed % 2**bits
                 packed //= 2**bits
+                level = decode_level(code, bits)
                 if coordinate >= len(group):
                     assert code == 0
                     padding += 1
                     continue
                 assert code == wanted_codes[coordinate], (code, wanted_codes[coordinate])
-                sign, magnitude = divmod(code, 2 ** (bits - 1))
-                errors.append(abs(group[coordinate] - (-1)**sign * magnitude * scale))
+                errors.append(abs(group[coordinate] - level * scale))
             offset += size + 2
             scale_bytes += 2
             code_bytes += size
@@ -141,6 +168,7 @@ def check_row(record):
 
 def main():
     binary, = sys.argv[1:]
+    check_t01_fixture(binary)
     raw = subprocess.check_output([binary, "--payloads"], text=True)
     lines = raw.splitlines()
     aggregate = "".join(line.rsplit(",", 1)[0] + "\n" for line in lines)

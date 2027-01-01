@@ -71,7 +71,11 @@ fn quantize(weights: &[f64], halves: &[f64], scale: usize, bits: usize) -> Group
             }
             sse += (weight.abs() - f64::from(magnitude) * step).powi(2);
             let sign = u8::from(weight < 0.0 && magnitude > 0) << (bits - 1);
-            magnitude as u8 | sign
+            if bits == 2 && sign != 0 {
+                2
+            } else {
+                magnitude as u8 | sign
+            }
         })
         .collect();
     Group {
@@ -184,8 +188,22 @@ fn pack(groups: &[Group], groups_per_row: usize, width: usize, mixed: bool) -> V
 }
 
 fn main() {
-    let include_payload = std::env::args().skip(1).eq(["--payloads"]);
+    let mut args = std::env::args().skip(1);
+    let command = args.next();
+    assert!(args.next().is_none());
+    let include_payload = command.as_deref() == Some("--payloads");
     let halves = half_values();
+    if command.as_deref() == Some("--t01-fixture") {
+        let mut first = [0.0; 64];
+        first[..4].copy_from_slice(&[0.0, 0.5, -0.5, -0.5]);
+        let groups = [fit(&first, &halves), fit(&[-0.25], &halves)];
+        for byte in pack(&groups, 2, 64, false) {
+            print!("{byte:02x}");
+        }
+        println!();
+        return;
+    }
+    assert!(command.is_none() || include_payload);
     let suffix = if include_payload { ",payload_hex" } else { "" };
     println!(
         "family,rows,cols,group,arm,upgrades,code_bytes,scale_bytes,bitmap_bytes,padding_slots,payload_bytes,bits_per_weight,sse,source_energy,relative_l2,max_abs{suffix}"
@@ -221,7 +239,11 @@ fn main() {
                         .zip(&chunks)
                         .flat_map(|(group, weights)| {
                             group.codes.iter().zip(*weights).map(|(&code, &weight)| {
-                                let magnitude = code & ((1 << (group.bits - 1)) - 1);
+                                let magnitude = if group.bits == 2 {
+                                    u8::from(code != 0)
+                                } else {
+                                    code & 7
+                                };
                                 (weight.abs() - f64::from(magnitude) * halves[group.scale]).abs()
                             })
                         })

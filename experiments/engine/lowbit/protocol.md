@@ -8,7 +8,7 @@ Use three deterministic synthetic weight families and the same weights for every
 
 Split each row into contiguous groups of 64 or 128, keeping only logical weights in the fit. All scales are finite nonnegative IEEE binary16 rounded to nearest with ties to even. The code minimizes pointwise absolute distance at the stored scale and breaks ties toward zero. For a zero scale, use all zero codes.
 
-- **Ternary mean.** The scale is mean(|x|) within the logical group. Use T01 codes and layout.
+- **Ternary mean.** The scale is mean(|x|) within the logical group. Use T01 codes and layout: 00 = 0, 01 = +1, 10 = −1, and 11 is reserved.
 - **Ternary fit.** Sort magnitudes descending. For each prefix of length k, find the binary16 scale nearest the prefix mean. Score by the squared reconstruction loss at that scale after nearest-code selection. Keep the scale with least loss, breaking ties toward the smaller scale. Include scale zero. At any fixed scale nearest ternary assignment selects a magnitude prefix. For a fixed prefix the unconstrained scale optimum is its mean, so searching the rounded optima and reassigning codes covers a global minimum over stored scales.
 - **Symmetric four-bit control.** Scale = max(|x|)/7. Use levels −7 through +7, with magnitude in low three bits and sign in the high bit of each nibble. Reject negative zero. This is a synthetic control with per-group scales and zero point zero.
 - **Mixed.** Start from fitted ternary. Compute each group's raw SSE reduction from switching to four-bit at the same group width. Upgrade at most floor(total groups/4) groups with strictly positive reductions, largest first. Break ties by row-major group order. Each upgrade costs G/4 extra bytes at the same G. This is a weight-only allocation scored on the same matrix it encodes.
@@ -29,7 +29,7 @@ Run one fixed grid of 72 comparisons. Stop before interpreting any comparison if
 
 [Aggregate CSV](results.csv) · [Rust encoder](study.rs) · [Independent Python verifier](verify.py) · [Prior work](../../../docs/prior-art.md#synthetic-grouped-low-bit-reconstruction--2027-01-01)
 
-The verifier independently derives the expected scale and codes, decodes the actual byte stream, checks spare bits and tail codes, and recalculates the ledger and all metrics. It agreed on all 72 records.
+The verifier independently derives the expected scale and codes, decodes the actual byte stream, checks spare bits and tail codes, and recalculates the ledger and all metrics. It agreed on all 72 records. A fixed 65-column T01 byte fixture checks signs, the zero tail, and the little-endian scale after each code block. The verifier rejects the reserved ternary code even in padding.
 
 For K = 128 and group width 64, each cell gives the payload bytes and relative L2 error for the same matrix.
 
