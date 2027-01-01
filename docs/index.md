@@ -370,6 +370,8 @@ Compare free and grammar-constrained decoding, independently add policy-neutral 
 
 ## 2027-01-01 · Study 002 checkpoint and token preflight
 
+The optional Darwin verification mode bypasses read caching during the checkpoint hash and restores it before native loading. Synthetic controls cover descriptor continuity and failure handling. Physical memory effects are unmeasured. [Prior work](prior-art.md#darwin-checkpoint-verification-cache-control--2027-01-01)
+
 The [preflight protocol](../experiments/002/preflight/protocol.md) checks both fixed-mode checkpoint identities, native single-user prompt boundaries, exact final choice paths and context reserves. Synthetic controls exercise rejection paths. Native preflight is pending. [Prior work](prior-art.md#fixed-mode-checkpoint-and-token-preflight--2027-01-01)
 
 ## 2027-01-01 · Study 002 output reservation

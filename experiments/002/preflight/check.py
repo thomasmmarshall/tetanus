@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from dataclasses import dataclass
+import fcntl
 import hashlib
 import os
 from pathlib import Path
 import re
 import stat
+import sys
 from typing import BinaryIO, Iterator, Protocol
 
 from harness.matched import Checkpoint, Request
@@ -83,18 +85,31 @@ class VerifiedCheckpoint:
 
 
 @contextmanager
-def verify_checkpoint(checkpoint: Checkpoint, models_root: Path) -> Iterator[VerifiedCheckpoint]:
-    """Verify the open model stream and keep it available for native loading."""
+def verify_checkpoint(
+    checkpoint: Checkpoint, models_root: Path, *, uncached: bool = False,
+) -> Iterator[VerifiedCheckpoint]:
+    """Verify the open stream, optionally disabling Darwin caching during hashing."""
+    if uncached and sys.platform != "darwin":
+        raise RuntimeError("uncached checkpoint verification requires Darwin")
     pin = _pin(checkpoint)
     flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
     with os.fdopen(os.open(Path(models_root) / pin.filename, flags), "rb") as model:
-        before = os.fstat(model.fileno())
+        fd = model.fileno()
+        before = os.fstat(fd)
         if not stat.S_ISREG(before.st_mode) or before.st_size != pin.size:
             raise ValueError("checkpoint must be a regular file of the locked byte length")
         digest = hashlib.sha256()
-        for block in iter(lambda: model.read(1024 * 1024), b""):
-            digest.update(block)
-        after = os.fstat(model.fileno())
+        # XNU defines F_NOCACHE as 48. Python may omit the constant.
+        command = getattr(fcntl, "F_NOCACHE", 48)
+        if uncached and fcntl.fcntl(fd, command, 1) != 0:
+            raise OSError("could not disable checkpoint read caching")
+        try:
+            for block in iter(lambda: model.read(1024 * 1024), b""):
+                digest.update(block)
+        finally:
+            if uncached and fcntl.fcntl(fd, command, 0) != 0:
+                raise OSError("could not restore checkpoint read caching")
+        after = os.fstat(fd)
         if (before.st_size, before.st_mtime_ns, before.st_ctime_ns) != (
             after.st_size, after.st_mtime_ns, after.st_ctime_ns
         ) or digest.hexdigest() != pin.sha256:
