@@ -5,6 +5,8 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   issue_comment:
     types: [created, edited, deleted]
+  schedule:
+    - cron: "17,47 * * * *"
   workflow_dispatch:
     inputs:
       pull_request:
@@ -20,6 +22,7 @@ jobs:
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'pull_request_target' ||
       github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'schedule' ||
       (github.event.issue.pull_request && github.event.comment.user.id == 199175422))
     concurrency:
       group: codex-reviews-${{ github.event.pull_request.number || github.event.issue.number || inputs.pull_request }}

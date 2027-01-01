@@ -130,6 +130,34 @@ class ReviewGateTest(unittest.TestCase):
                 self.assertEqual([call[6] for call in statuses], expected_states)
                 self.assertTrue(all(call[0] == f"repos/owner/repo/statuses/{HEAD}" for call in statuses))
 
+    def test_scheduled_refresh_publishes_late_reaction_without_churning_success(self):
+        pull = {"number": 42, "state": "open", "base": {"ref": "main"}, "head": {"sha": HEAD}}
+        security = {**review(unresolved=None), "has_any_findings": None}
+        summary = {**comment(review(), security), "updated_at": "2027-01-01T14:19:47Z"}
+        reaction = {
+            "content": "+1",
+            "user": {"id": BOT_ID, "login": BOT_LOGIN},
+            "created_at": "2027-01-01T15:02:00Z",
+        }
+        pending = {"context": "Codex reviews", "state": "pending", "description": AWAITING_ATTESTATION}
+        success = {**pending, "state": "success"}
+        env = {
+            "GITHUB_EVENT_NAME": "schedule",
+            "GITHUB_REPOSITORY": "owner/repo",
+            "GITHUB_SERVER_URL": "https://github.example",
+            "GITHUB_RUN_ID": "123",
+        }
+        for expected in (False, True):
+            initial = [[[pull]], pull, {"statuses": [pending if expected else success]}]
+            if expected:
+                initial += [[[summary]], [[reaction]], [[summary]], {"statuses": [pending]}, pull, {}]
+            with self.subTest(expected=expected), patch.dict(os.environ, env), patch(
+                "codex_review_gate.github_api", side_effect=initial
+            ) as api:
+                main()
+            writes = [call.args for call in api.call_args_list if "--method" in call.args]
+            self.assertEqual([args[6] for args in writes], ["state=success"] if expected else [])
+
     def test_gate_only_targets_open_pull_requests_to_main(self):
         pull = {"state": "open", "base": {"ref": "main"}, "head": {"sha": HEAD}}
         self.assertEqual(pull_head(pull), HEAD)

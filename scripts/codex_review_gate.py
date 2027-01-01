@@ -106,22 +106,24 @@ def pull_head(pull):
     return sha
 
 
-def main():
-    event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
-    if "inputs" in event:
-        # The workflow_dispatch event payload serializes inputs as strings.
-        number = event["inputs"]["pull_request"]
-    else:
-        number = (event.get("pull_request") or event["issue"])["number"]
-    if not re.fullmatch(r"[1-9][0-9]*", str(number)):
-        raise ValueError("Invalid pull request number")
-    repo = os.environ["GITHUB_REPOSITORY"]
+def reconcile(repo, number, scheduled=False):
     pull_url = f"repos/{repo}/pulls/{number}"
     head = pull_head(github_api(pull_url))
     if head is None:
         return
 
     status_url = f"repos/{repo}/statuses/{head}"
+    def awaiting_attestation():
+        statuses = github_api(f"repos/{repo}/commits/{head}/status")
+        return any(
+            status["context"] == STATUS_CONTEXT
+            and status["state"] == "pending"
+            and status["description"] == AWAITING_ATTESTATION
+            for status in statuses["statuses"]
+        )
+
+    if scheduled and not awaiting_attestation():
+        return
     run_url = f'{os.environ["GITHUB_SERVER_URL"]}/{repo}/actions/runs/{os.environ["GITHUB_RUN_ID"]}'
 
     def publish(state, description):
@@ -135,7 +137,8 @@ def main():
         )
 
     # Invalidate a previous result if fetching the current review summary fails.
-    publish("pending", "Checking current Codex reviews")
+    if not scheduled:
+        publish("pending", "Checking current Codex reviews")
     def issue_items(kind):
         pages = github_api(
             f"repos/{repo}/issues/{number}/{kind}?per_page=100", "--paginate", "--slurp"
@@ -146,7 +149,7 @@ def main():
     if description == AWAITING_ATTESTATION:
         # The bot can add its reaction after the summary edit that triggered
         # this run. GitHub has no Actions event for reaction creation.
-        for attempt in range(7):
+        for attempt in range(1 if scheduled else 7):
             if attempt:
                 time.sleep(5)
             reactions = list(issue_items("reactions"))
@@ -155,8 +158,31 @@ def main():
                 break
     # The status belongs only to the head actually inspected. A synchronize
     # event schedules its own evaluation if the PR moved while we read comments.
+    if scheduled and (state != "success" or not awaiting_attestation()):
+        return
     if pull_head(github_api(pull_url)) == head:
         publish(state, description)
+
+
+def main():
+    repo = os.environ["GITHUB_REPOSITORY"]
+    if os.environ.get("GITHUB_EVENT_NAME") == "schedule":
+        pages = github_api(
+            f"repos/{repo}/pulls?state=open&base=main&per_page=100", "--paginate", "--slurp"
+        )
+        for page in pages:
+            for pull in page:
+                reconcile(repo, pull["number"], scheduled=True)
+        return
+
+    event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
+    if "inputs" in event:
+        number = event["inputs"]["pull_request"]
+    else:
+        number = (event.get("pull_request") or event["issue"])["number"]
+    if not re.fullmatch(r"[1-9][0-9]*", str(number)):
+        raise ValueError("Invalid pull request number")
+    reconcile(repo, number)
 
 
 if __name__ == "__main__":
