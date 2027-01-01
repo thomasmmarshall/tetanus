@@ -20,8 +20,8 @@ from sessions import Channel, Session, validate_runtime
 from supervisor import Monitor, host_sample
 
 
-PHASES = ("spawn", "verified", "loaded", "allocated", "freed", "unloaded", "closed")
-PROTOCOL = "instruct-allocation-v1"
+PHASES = ("spawn", "verified", "backend", "loaded", "allocated", "freed", "unloaded", "closed")
+PROTOCOL = "instruct-cache-v1"
 
 
 def probe(channel, models, library, artifact, controls):
@@ -34,11 +34,11 @@ def probe(channel, models, library, artifact, controls):
         edge("spawn")
         runtime = RuntimeSettings(controls["context_limit"], controls["batch_size"],
                                   controls["threads"], controls["metal"])
-        with verify_checkpoint(Checkpoint.INSTRUCT_2507, models) as verified:
+        with verify_checkpoint(Checkpoint.INSTRUCT_2507, models, uncached=True) as verified:
             if verified.artifact_id != artifact:
                 raise ValueError("wrong Instruct identity")
             edge("verified")
-            with open_model(library, verified, runtime) as model:
+            with open_model(library, verified, runtime, after_backend=lambda: edge("backend")) as model:
                 edge("loaded")
                 with model.open_context(runtime.context_limit, controls["seed"]):
                     validate_runtime(model.effective_settings, controls)

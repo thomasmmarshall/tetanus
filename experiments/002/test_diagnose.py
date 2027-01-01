@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 import diagnose as d
+from live import native
 
 
 class Diagnostic(unittest.TestCase):
@@ -26,7 +27,7 @@ class Diagnostic(unittest.TestCase):
                 self.assertEqual(self.events[-1]["edge"], d.PHASES[i])
 
     def test_order_and_exit(self):
-        self.scenario([(16384, 4, 1)] * 8)
+        self.scenario([(16384, 4, 1)] * (len(d.PHASES) + 1))
         self.assertEqual([x.args[0] for x in self.session.pipe.send.call_args_list],
                          [("continue", name) for name in d.PHASES])
         self.session.process.join.assert_called_once()
@@ -44,19 +45,36 @@ class Diagnostic(unittest.TestCase):
             yield instance
             trace.append("exit " + name)
 
+        def load(library, verified, runtime, *, after_backend):
+            after_backend()
+            return scoped("model", model)
+
         channel = Mock()
         channel.send.side_effect = lambda message: trace.append(message[1])
         channel.recv.side_effect = [("continue", step) for step in d.PHASES]
         model = Mock(spec=["open_context", "effective_settings"])
         model.open_context.return_value = scoped("context", object())
-        with (patch.object(d, "verify_checkpoint", return_value=scoped("file", Mock(artifact_id="a"))),
-              patch.object(d, "open_model", return_value=scoped("model", model)),
+        with (patch.object(d, "verify_checkpoint", autospec=True, return_value=scoped("file", Mock(artifact_id="a"))) as verify,
+              patch.object(d, "open_model", side_effect=load),
               patch.object(d, "validate_runtime") as validate):
             d.probe(channel, None, None, "a", d.read_registration()["settings"])
+        verify.assert_called_once_with(d.Checkpoint.INSTRUCT_2507, None, uncached=True)
         validate.assert_called_once()
-        self.assertEqual(trace, ["spawn", "enter file", "verified", "enter model", "loaded",
+        self.assertEqual(trace, ["spawn", "enter file", "verified", "backend", "enter model", "loaded",
                                  "enter context", "allocated", "exit context", "freed",
                                  "exit model", "unloaded", "exit file", "closed"])
+
+    def test_backend_stop_precedes_native_load_and_releases_lock(self):
+        lib = Mock()
+        barrier = Mock(side_effect=RuntimeError("pressure"))
+        with patch.object(native, "_bind", return_value=lib):
+            for _ in range(2):
+                with self.assertRaisesRegex(RuntimeError, "pressure"):
+                    with native.open_model(None, None, None, after_backend=barrier):
+                        self.fail("load was not stopped")
+        self.assertEqual(lib.study_backend_init.call_count, 2)
+        self.assertEqual(lib.study_backend_free.call_count, 2)
+        lib.study_model_open.assert_not_called()
 
     def test_wrong_ack_cannot_start_verification(self):
         channel = Mock()

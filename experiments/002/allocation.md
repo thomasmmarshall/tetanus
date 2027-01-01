@@ -8,7 +8,44 @@ before allocating the empty context. An earlier or later change or a clean
 exit does not support this prediction. This probe is diagnostic only.
 It cannot authorize generation or complete either checkpoint preflight.
 
-## Controlled protocol
+## Instruct-cache-v1 amendment · 2027-01-01
+
+The previous protocol first observed warning pressure after native load
+and before context creation. This separate diagnostic tests whether avoiding
+file-cache warming during full verification permits normal pressure at load.
+Compare the first bad edge, absolute swap counters and child peak RSS with
+the original result. A warning or any counter increase by the loaded edge
+does not support the hypothesis. A clean load alone cannot establish
+causation or generation readiness.
+
+Use the original controls and stops below with two changes. Request
+Darwin `F_NOCACHE` only on the newly opened verification descriptor during
+the entire SHA-256 read. Restore ordinary caching on that same descriptor
+before verification completes and before the native backend sees it.
+Fail on either toggle error. Neither host policy nor mmap prefetch changes.
+A successful toggle cannot establish that no pages were cached.
+
+Also sample an eighth edge named `backend` between `verified` and `loaded`.
+This separates shim binding and backend initialization from the native
+model-open call, which includes device lookup, mmap and model checks.
+The added synchronization changes timing. Use this exact command at the
+separately granted new revision, once only.
+
+```sh
+python3 -B experiments/002/diagnose.py --protocol instruct-cache-v1 --models "$MODELS" --released-commit "$SHA" --mac-slot-granted
+```
+
+The 180-second deadline includes normal teardown and final telemetry for
+success. Emergency cleanup can overrun it. Keep the five-minute slot
+exclusive until the process exits. No approval or generation path is
+available. A clean diagnostic would justify proposing a separate matched
+preflight under review. Stop and retain the observed prefix on failure.
+
+Five synthetic diagnostic tests cover all eight edges, the cache request,
+and failure before model open with backend cleanup. File-level toggle and
+failure handling are checked separately in the checkpoint suite.
+
+## Historical instruct-allocation-v1 protocol at edc7733
 
 Require one new direct grant for the exact merged SHA in a fresh private
 checkout on the same 8 GiB M2. Keep builds, hooks and other model activity

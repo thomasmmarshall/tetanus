@@ -220,7 +220,7 @@ class _Session:
 
 
 @contextmanager
-def open_model(library_path, verified, settings):
+def open_model(library_path, verified, settings, *, after_backend=None):
     """Load exactly the verified open artifact, and release it once the block ends."""
     if not _BACKEND.acquire(blocking=False):
         raise RuntimeError("only one native model session per process")
@@ -228,6 +228,8 @@ def open_model(library_path, verified, settings):
         lib = _bind(library_path)
         lib.study_backend_init()
         try:
+            if after_backend is not None:
+                after_backend()
             stream = verified.model_file
             stream.seek(0)
             model = lib.study_model_open(stream.fileno(), settings.metal)
