@@ -33,6 +33,7 @@ set -- scripts/tetanus scripts/test-launcher scripts/test-mask-doc scripts/test-
     experiments/002/live/native.py experiments/002/live/shim.c experiments/002/live/protocol.md \
     experiments/002/candidates.lock experiments/002/preflight/check.py \
     experiments/002/preflight/test_check.py \
+    experiments/engine/replay_host.py experiments/engine/test_replay_host.py \
     experiments/engine/swap_monitor.py experiments/engine/test_swap_monitor.py \
     experiments/engine/e00/supervise.py experiments/engine/e00/test_supervise.py \
     experiments/engine/e00/collect.py experiments/engine/e00/test_collect.py \

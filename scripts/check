@@ -19,6 +19,7 @@ scripts/test-download
 scripts/test-launcher
 scripts/test-report
 scripts/test-pre-commit
+python3 -B experiments/engine/test_replay_host.py
 python3 -B experiments/engine/test_swap_monitor.py
 python3 -B experiments/engine/e00/test_collect.py
 python3 -B experiments/engine/e00/test_supervise.py

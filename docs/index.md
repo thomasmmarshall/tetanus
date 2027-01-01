@@ -84,6 +84,10 @@ Hypothesis. Listing required entries once keeps Git process count independent of
 
 With Git 2.54.0 (Apple Git-157) on arm64 macOS, Git Trace2 command events on the 70-path list at `cc40546` gave 71 clean and 70 late-missing invocations before batching, then 2 and 1. The late missing path was `experiments/qwen3-reference/test_run_gguf.py`. Run `scripts/test-pre-commit` to check both counts and the failure paths. The fixture keeps traces only in its disposable directory.
 
+## 2027-01-01 · Offline host receipt replay
+
+The [offline replay](../experiments/engine/host-replay.md) compares HostProbe receipts with their raw paired output and independently checks the recorded history against the prospective policy. Synthetic tests include valid, stopped and tampered controls.
+
 ## 2027-01-01 · Combined-tree CI incident
 
 [Combined-tree checks](combined-main-ci.md) trace an Apple lint failure that passed through separate PR checks. The procedure covers known interacting PRs in an isolated checkout and records the remaining base-update race.
