@@ -14,6 +14,10 @@ The [offline schedule and analysis](../experiments/engine/e00/protocol.md) check
 
 [Prior work](prior-art.md#checkout-launcher--2027-01-01). A symlink to [the launcher](../scripts/tetanus) should follow local source changes and stop on build failure. [The regression test](../scripts/test-launcher) builds a synthetic Rust binary, modifies its output and introduces a compile error. Require the expected output on both successful launches, preserved arguments and working directory, default and overridden model paths, then a failing exit with no stale output. Stop at any mismatch. All cases passed locally on macOS with Rust 1.101.0. No inference or performance measurement.
 
+## 2027-01-01 · Study 002 candidate models
+
+[Artifact pins and engine workload](../experiments/002/models.md) cover the matched 4B systems and later capacity comparison. Only repository metadata and static memory arithmetic were checked. No download or inference.
+
 ## 2027-01-01 · Static GGUF inventory
 
 [E02 layout projections](../experiments/engine/layout.md) reuse this directory to count retained rows, down-projection columns, tail padding and scales at both ternary group widths. All 1,584 matrix and group rows reconciled across three verified models and three widths each. Groups of 128 used fewer projected bytes in all nine comparisons.
