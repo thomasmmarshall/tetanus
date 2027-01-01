@@ -141,6 +141,10 @@ Planning only. Start with Qwen3 1.7B and distinguish runtime gains, physical wei
 
 The [synthetic protocol](../experiments/engine/e08/protocol.md) compares dedicated offsets with reuse after the last scheduled and pending GPU accesses. The planner charges conversion copies and KV capacity before allocating scratch. Six host correctness tests passed. Reuse reduced simulated scratch by 96.53% and increased median planning time from 995 to 4,543 ns per call. Physical memory use remains unmeasured.
 
+### E16 · Synthetic SwiGLU compaction
+
+The [synthetic protocol](../experiments/engine/e16/protocol.md) fixes intermediate coordinates and compares physically compact f64 projections against a dense activation mask. Fixtures cover unchanged, group removal, ragged, seeded and reordered selections. All five fixtures passed. The separate packed ternary fixture reduced its down-projection payload from 108 to 72 bytes and preserved group scales, tail padding and projection outputs. Incompatible groups were rejected. Model correctness and runtime cost remain unmeasured. [Prior work](prior-art.md#synthetic-swiglu-compaction--2027-01-01)
+
 ## 2027-01-01 · Inline terminal Markdown
 
 Hypothesis: bounded line parsing can style mixed LLM output without altering copied source or stalling the prompt. Compare synthetic UTF-8 replies in styled and plain modes, including one-byte reads. Require byte equality after removing renderer escapes, expected style spans, prompt visibility before the next read and bounded pending text. Stop on any mismatch. No model, seed, calibration or performance measurement. [Search](prior-art.md#inline-terminal-markdown--2027-01-01)
