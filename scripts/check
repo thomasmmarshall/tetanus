@@ -26,6 +26,7 @@ python3 -B experiments/engine/e00/test_calibrate.py
 python3 -B experiments/engine/test_host_probe.py
 python3 -B experiments/engine/e05/test_float_calibration.py
 python3 -B experiments/engine/test_phase_v1.py
+python3 -B experiments/engine/test_phase_report.py
 python3 -B experiments/002/recall/test_fixtures.py
 python3 -B experiments/001/test_pilot.py
 python3 -B experiments/001/test_citation_telemetry.py
@@ -33,6 +34,7 @@ python3 -B experiments/001/test_diagnostics.py
 python3 -B experiments/002/test_context_budget_audit.py
 python3 -B experiments/002/test_outcomes.py
 python3 -B experiments/002/test_dispatch.py
+python3 -B experiments/002/test_memory.py
 python3 -B experiments/002/test_diagnose.py
 python3 -B experiments/002/test_inventory.py
 python3 -B experiments/002/test_map_accounting.py
@@ -59,6 +61,7 @@ python3 -B experiments/qwen3-reference/test_block_sequence.py
 python3 -B experiments/qwen3-reference/test_attention_replay.py
 python3 -B experiments/qwen3-reference/test_all_layers.py
 python3 -B experiments/qwen3-reference/test_layer_sequence.py
+python3 -B experiments/qwen3-reference/test_sequence_observation.py
 python3 -B experiments/qwen3-reference/runtime/test_control.py
 python3 -B experiments/engine/e01/test_replay.py
 python3 -B experiments/engine/e01/test_adapter.py

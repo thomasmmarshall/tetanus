@@ -1,5 +1,8 @@
 //! Research execution over stored F32 rows. The scalar oracle is test-only.
 
+mod greedy;
+pub use greedy::{TokenFilter, greedy};
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum Error {
     Shape,

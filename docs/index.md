@@ -10,6 +10,10 @@ The [Metal observer](../crates/tetanus-cli/src/inspect/metal_zero/all_layers.rs)
 
 The [conditional retention ledger](../experiments/engine/forward/sequence-residency-scenarios.md) adds 1,104,423,184 bytes for each hypothetical earlier schedule whose immutable buffers and arena remain live. It preserves the separate host archive and supervisor boundaries. System swap telemetry cannot establish residency of those bundles.
 
+## 2027-01-01 · E10 host greedy draws
+
+The [Rust selector](../crates/tetanus-engine/src/greedy.rs) matched all 12 synthetic [Study 002 winners](../experiments/002/live/replay.json). For a 151,936-element F32 row, choose the lowest token ID attaining the maximum eligible score. Reasoning excludes 151643 and 151645. An explicit nonempty allowed list replaces those exclusions. Reject malformed IDs and any nonfinite eligible score, including a losing one. The [tests](../crates/tetanus-engine/tests/greedy.rs) cover signed-zero ties, ignored nonfinite exclusions and row widths. No tokenizer, controller, model or timing run.
+
 ## 2027-01-01 · Shared host probe
 
 The [synchronous sampler](../experiments/engine/host-probe.md) records raw counters before monitor decisions and captures a final pair after a latched stop. Synthetic checks cover cancellation, stale samples, counter resets and a shared timeout budget. No physical observation.
@@ -58,6 +62,10 @@ The [offline comparison helper](../experiments/qwen3-reference/layer-compare.md)
 
 [Offline attention replay](../experiments/qwen3-reference/attention-replay.md) finds that differences in stored F16 values dominate the attention difference at positions 1 and 2. Native score, softmax and accumulation errors remain jointly unresolved.
 
+## 2027-01-01 · Offline phase receipt reduction
+
+The [phase-v1 report](../experiments/engine/phase-report.md) preserves validated absolute samples and reconciles swap changes across and outside schedule boundaries. Synthetic controls cover both pool modes, independent identity pins, rejected stops, and inconsistent completion. No runtime samples were used.
+
 ## 2027-01-01 · Pre-commit index lookups
 
 Hypothesis. Listing required entries once keeps Git process count independent of the number of required files. In the [synthetic hook fixture](../scripts/test-pre-commit), compare a clean alternate index and an ignored staged deletion of a late required input on the parent and candidate. Count Git ls-files processes, including the separate untracked scan. Require two on success and one on missing input. Stop on a changed diagnostic, acceptance mismatch or excess count. Preserve the per-file cases. No timing, model, seed or hardware measurement.
@@ -83,6 +91,12 @@ The [offline schedule and analysis](../experiments/engine/e00/protocol.md) check
 ## 2027-01-01 · Development launcher
 
 [Prior work](prior-art.md#checkout-launcher--2027-01-01). A symlink to [the launcher](../scripts/tetanus) should follow local source changes and stop on build failure. [The regression test](../scripts/test-launcher) builds a synthetic Rust binary, modifies its output and introduces a compile error. Require the expected output on both successful launches, preserved arguments and working directory, default and overridden model paths, then a failing exit with no stale output. Stop at any mismatch. All cases passed locally on macOS with Rust 1.101.0. No inference or performance measurement.
+
+## 2027-01-01 · Prospective 4B memory diagnostic
+
+[Monitored Instruct allocation](../experiments/002/memory.md) preregisters a
+single empty context with bounded warning and swap exposure. No generation,
+performance comparison or change to historical readiness.
 
 ## 2027-01-01 · Empty-context capacity diagnostic
 
@@ -258,6 +272,10 @@ On the physical 8 GiB M2, the layerwise Rust reference matched an independent GG
 ## 2027-01-01 · Qwen3 all-layer Metal supervisor
 
 The [single-token supervisor](../experiments/qwen3-reference/all_layers.py) verifies archived CPU and F64 rows before requesting the [all-layer control](../experiments/qwen3-reference/joined-layers.md). It records swap and memory pressure around one worker invocation. Residuals at layers 0, 13 and 27, final normalization and full logits are diagnostics only. The 28-layer M2 capture and both archived controls ranked token 74592 first. Numerical parity remains Unchecked.
+
+## 2027-01-01 · Prospective three-token observation supervisor
+
+The [observation supervisor](../experiments/qwen3-reference/sequence_observation.py) monitors pressure and system swap from baseline through teardown, flags any increase and checks the phase log against the worker before comparing outputs. This implementation covers synthetic controls only. The historical zero-swap failure stands. No physical observation or acceptance result is recorded here.
 
 ## 2027-01-01 · Three-token all-layer supervisor
 

@@ -10,6 +10,7 @@ set -- .github/workflows/codex-reviews.yml .githooks/pre-commit .githooks/pre-pu
     experiments/002/context_budget_audit.py experiments/002/test_context_budget_audit.py \
     experiments/002/outcomes.py experiments/002/test_outcomes.py \
     experiments/002/supervisor.py experiments/002/test_dispatch.py \
+    experiments/002/memory.py experiments/002/test_memory.py experiments/002/memory.md \
     experiments/002/diagnose.py experiments/002/test_diagnose.py experiments/002/allocation.md \
     experiments/002/map_accounting.py experiments/002/test_map_accounting.py experiments/002/map-accounting.md \
     experiments/002/inventory.py experiments/002/test_inventory.py experiments/002/inventory.md \
@@ -41,6 +42,7 @@ set -- .github/workflows/codex-reviews.yml .githooks/pre-commit .githooks/pre-pu
     experiments/engine/e01/adapter.m experiments/engine/e01/adapter.py experiments/engine/e01/test_adapter.py \
     experiments/engine/e01/check_replay.py experiments/engine/e01/replay.json \
     experiments/engine/e01/test_replay.py \
+    experiments/engine/phase_report.py experiments/engine/test_phase_report.py \
     experiments/engine/phase_v1.py experiments/engine/test_phase_v1.py \
     experiments/engine/e17_cost.rs experiments/engine/e17-cost.tsv \
     experiments/002/deduction/study.rs experiments/002/deduction/oracle.rs \
@@ -59,6 +61,7 @@ set -- .github/workflows/codex-reviews.yml .githooks/pre-commit .githooks/pre-pu
     experiments/qwen3-reference/attention_replay.py experiments/qwen3-reference/test_attention_replay.py \
     experiments/qwen3-reference/all_layers.py experiments/qwen3-reference/test_all_layers.py \
     experiments/qwen3-reference/layer_sequence.py experiments/qwen3-reference/test_layer_sequence.py \
+    experiments/qwen3-reference/sequence_observation.py experiments/qwen3-reference/test_sequence_observation.py \
     experiments/qwen3-reference/run_gguf.py experiments/qwen3-reference/test_gguf_oracle.py \
     experiments/qwen3-reference/test_run_gguf.py
 # Required paths above are literal ASCII filenames. Git quotes unusual names

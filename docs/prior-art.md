@@ -1,22 +1,16 @@
 # Prior work · 2027-01-01
 
-## E10 per-chunk failure ordering · 2027-01-01
+## Phase-scoped memory writer · 2027-01-01
 
-Searched `Metal command buffer error waitUntilCompleted autoreleasepool GPU
-resource lifetime Metal validation test github`, `site:arxiv.org fault
-injection resource lifetime GPU asynchronous error propagation`, and
-`site:x.com Metal waitUntilCompleted autoreleasepool error GPU memory
-lifetime`. [Apple's wait documentation](https://developer.apple.com/documentation/metal/mtlcommandbuffer/waituntilcompleted%28%29)
-defines the completion boundary. [MNN's Metal backend](https://github.com/alibaba/MNN/blob/master/source/backend/metal/MetalBackend.mm)
-joins completion handlers before accessing live state and reports command
-errors. This fixture injects submit, sample and validation failures into
-the same control flow used by the all-layer executor. No directly
-matching paper or indexed X discussion surfaced. Native X search was
-unavailable. Novelty remains open.
+Searched “Perfetto clock snapshots correlate timestamps trace process monotonic counter memory stats sample duration”, “site:github.com phase JSONL telemetry process RSS monotonic memory timestamp benchmark” and “site:x.com perfetto memory counter clock snapshot tracing profiling”. [Perfetto clock snapshots](https://perfetto.dev/docs/concepts/clock-sync) align separate clock domains. Its [counter and slice tracks](https://perfetto.dev/docs/analysis/perfetto-sql-getting-started) represent samples and intervals. The phase-v1 writer brackets each sequential host and device snapshot with writer-relative monotonic timestamps and flushes a local JSONL row before deciding whether captured telemetry requires stopping. The intervals remain local to the worker's clock and have no cross-process alignment. Indexed X returned no directly relevant result. Direct X search was unavailable. Novelty remains open.
 
 ## E10 chunked allocation lifetimes · 2027-01-01
 
 Searched `arxiv Sarathi chunked prefill KV cache partition memory github vllm chunked prefill activation memory`, `github vllm discussions chunked prefill peak activation memory cache logits`, and `site:x.com chunked prefill activation memory KV cache Sarathi vLLM`. [Sarathi](https://arxiv.org/abs/2308.16369) splits prefill and preallocates KV capacity. [vLLM's configuration documentation](https://github.com/vllm-project/vllm/blob/main/docs/configuration/optimization.md) covers prefill chunking and scheduler limits. The repository discussion search surfaced the configuration guide rather than a directly relevant snapshot-lifetime discussion. This ledger keeps a fixed three-position arena and accounts for host copies used to validate the retained prefix between chunks. Indexed X had no directly relevant result and native search was unavailable. Novelty remains open.
+
+## Phase-v1 receipt reduction · 2027-01-01
+
+Searched `MLPerf power synchronization measurement telemetry phase timestamps SPEC peak memory boundaries github process memory phase sampling` and `site:x.com phase memory profiling process footprint Metal timestamp telemetry Apple Silicon`. The [MLPerf Inference measurement policy](https://github.com/mlcommons/inference_policies/blob/master/power_measurement.adoc) aligns independently recorded measurement windows with workload timestamps. This report instead checks externally pinned identity fields and reconciles cumulative memory telemetry over a fixed offline sequence of boundaries. Indexed X results had no close match and native X search was inaccessible. Novelty remains open.
 
 ## Prospective Mac memory and phase telemetry · 2027-01-01
 
@@ -135,6 +129,10 @@ Searched `site:arxiv.org KV cache sequence length PagedAttention memory inferenc
 ## Physical microbatch and graph reservation · 2027-01-01
 
 Searched `site:arxiv.org chunked prefill Sarathi serving LLM`, `site:github.com/ggml-org/llama.cpp/discussions microbatch ubatch memory compute buffer n_batch n_ubatch` and `site:x.com llama.cpp n_ubatch memory footprint`. [SARATHI](https://arxiv.org/abs/2308.16369) studies prompt scheduling. The [batch terminology discussion](https://github.com/ggml-org/llama.cpp/discussions/10260) and [pinned native implementation](https://github.com/ggml-org/llama.cpp/blob/7b923e60a/src/llama-context.cpp) distinguish the logical submission limit from physical graph capacity. Here a single empty Instruct context isolates a capacity request under fixed host guards. No useful indexed X result appeared and native X was unavailable. Novelty remains open.
+
+## Host greedy selection · 2027-01-01
+
+Searched `site:arxiv.org constrained decoding token masks greedy language models`, `site:github.com ggml-org llama.cpp greedy sampler argmax tie issue`, `site:discuss.pytorch.org argmax first occurrence ties` and `site:x.com greedy sampling ties logits argmax`. [Constrained decoding with finite automata](https://arxiv.org/abs/2607.07026) considers structured generation. [llama.cpp sampling](https://github.com/ggml-org/llama.cpp/blob/master/src/llama-sampler.cpp) implements greedy draws. [PyTorch discussion](https://discuss.pytorch.org/t/best-way-to-obtain-first-occurance-in-a-tensor/45039) addresses first occurrence. The closest control is [Study 002](../experiments/002/live/shim.c). The portable Rust path checks its registered IDs and winners directly without a model or controller. No relevant indexed X post surfaced. Native X search unavailable. Novelty remains open.
 
 ## Host sampling lifecycle · 2027-01-01
 
@@ -653,6 +651,20 @@ Searched `site:arxiv.org numerical precision reproducibility LLM inference logit
 
 Searched `ggml Metal tensor buffer offset view arena alias lifetime layer cache per layer llama.cpp retrieval github neural network memory planning`, `TVM tensor alias storage planning lifetime buffer management static memory planner neural networks USMP arxiv`, `ggml metal ggml_metal_get_buffer_id tensor view offset ggml-metal-ops github` and `site:x.com llama.cpp Metal KV cache swapped layer buffer offset`. [GGML Metal's binding code](https://github.com/ggml-org/ggml/blob/master/src/ggml-metal/ggml-metal-ops.cpp) selects backing buffer and view offset. A [llama.cpp discussion](https://github.com/ggml-org/llama.cpp/issues/5623) illustrates why the backing buffer alone cannot identify a tensor. [TVM's unified static memory planning](https://github.com/apache/tvm-rfcs/blob/main/rfcs/0009_Unified_Static_Memory_Planning.md) addresses allocation and lifetimes. This control checks caller-assembled bindings against the existing fixed layout's layer and chunk after ordinary sequence validation. Indexed X returned no usable match. Native X was unavailable. Novelty remains open.
 
+## Prospective 4B allocation under monitored pressure · 2027-01-01
+
+Searched `site:github.com macOS vm_stat swapouts memory pressure monitor`,
+`site:github.com discussions macos swap inference memory pressure mlx`,
+`site:x.com macos vm_stat swapouts pressure` and
+`arxiv apple silicon inference memory pressure swapping`.
+[Check_MK](https://github.com/ThomasKaiser/Check_MK/blob/master/agents/check_mk_agent.macosx)
+covers host monitoring. [Ollama issue 16030](https://github.com/ollama/ollama/issues/16030)
+discusses inference under memory pressure. [BaseRT](https://arxiv.org/abs/2607.19438)
+addresses Apple inference on different hardware. None establishes a safe
+swap budget for our M2. Here we test a prospective operational policy at
+specific allocation barriers and during blocked reads. No relevant indexed
+X result surfaced. Novelty remains open.
+
 ## Study 002 tokenizer and termination parity · 2027-01-01
 
 Searched `site:github.com ggml llama.cpp test-tokenizer huggingface`,
@@ -693,6 +705,20 @@ inform the distinction between completing work and releasing resources.
 Here one device supplies allocation samples on both sides of the Rust upload
 owners' scope. No direct indexed X result was available and native X was
 inaccessible. Novelty remains open.
+
+## E10 per-chunk failure ordering · 2027-01-01
+
+Searched `Metal command buffer error waitUntilCompleted autoreleasepool GPU
+resource lifetime Metal validation test github`, `site:arxiv.org fault
+injection resource lifetime GPU asynchronous error propagation`, and
+`site:x.com Metal waitUntilCompleted autoreleasepool error GPU memory
+lifetime`. [Apple's wait documentation](https://developer.apple.com/documentation/metal/mtlcommandbuffer/waituntilcompleted%28%29)
+defines the completion boundary. [MNN's Metal backend](https://github.com/alibaba/MNN/blob/master/source/backend/metal/MetalBackend.mm)
+joins completion handlers before accessing live state and reports command
+errors. This fixture injects submit, sample and validation failures into
+the same control flow used by the all-layer executor. No directly
+matching paper or indexed X discussion surfaced. Native X search was
+unavailable. Novelty remains open.
 
 ## E10 all-layer sequence adapter · 2027-01-01
 
