@@ -94,6 +94,10 @@ On the [physical M2 exact screen](../experiments/engine/e07-attention.md#physica
 
 On the [physical M2 screen](../experiments/engine/ternary-metal.md), packed and expanded Metal kernels each matched all 147 expected outputs exactly. The Q4 and full-layer comparisons remain open. Training stays on hold.
 
+## 2027-01-01 · Packed decode and attention numerical rules
+
+[Preregistered E05 and E07 checks](../experiments/engine/operator-guards.md) separate exact decoding, reduction error and causal attention. The attention tolerance covers only the specified synthetic families. No development inputs or results are included.
+
 ## 2027-01-01 · E07 dense numerical preregistration
 
 The [dense prompt rule](../experiments/engine/e07/dense-guard.md) requires each output to match ordered CPU FMA and pass a separate absolute check scaled by the sum of product magnitudes. Seed 29 remains reserved. This entry records no development results.
