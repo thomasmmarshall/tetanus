@@ -665,6 +665,18 @@ Searched `site:arxiv.org numerical precision reproducibility LLM inference logit
 
 Searched `ggml Metal tensor buffer offset view arena alias lifetime layer cache per layer llama.cpp retrieval github neural network memory planning`, `TVM tensor alias storage planning lifetime buffer management static memory planner neural networks USMP arxiv`, `ggml metal ggml_metal_get_buffer_id tensor view offset ggml-metal-ops github` and `site:x.com llama.cpp Metal KV cache swapped layer buffer offset`. [GGML Metal's binding code](https://github.com/ggml-org/ggml/blob/master/src/ggml-metal/ggml-metal-ops.cpp) selects backing buffer and view offset. A [llama.cpp discussion](https://github.com/ggml-org/llama.cpp/issues/5623) illustrates why the backing buffer alone cannot identify a tensor. [TVM's unified static memory planning](https://github.com/apache/tvm-rfcs/blob/main/rfcs/0009_Unified_Static_Memory_Planning.md) addresses allocation and lifetimes. This control checks caller-assembled bindings against the existing fixed layout's layer and chunk after ordinary sequence validation. Indexed X returned no usable match. Native X was unavailable. Novelty remains open.
 
+## Final aligned 4B capacity · 2027-01-01
+
+Searched `site:github.com ggml llama.cpp n_ctx_seq padding 256 n_ubatch`,
+`site:github.com/ggml-org/llama.cpp/discussions context padding n_ctx 256`,
+`site:x.com llama.cpp KV cache padding n_ctx` and
+`arxiv PagedAttention memory KV cache fragmentation`.
+[PagedAttention](https://arxiv.org/abs/2309.06180) covers KV memory
+management. The [pinned context constructor](https://github.com/ggml-org/llama.cpp/blob/7b923e60a/src/llama-context.cpp#L363-L451)
+caps causal batches and rounds context to 256. Our control uses the
+smallest aligned capacity covering the existing fixed token inventory.
+No directly relevant discussion or indexed X post surfaced. Novelty open.
+
 ## Prospective 4B allocation under monitored pressure · 2027-01-01
 
 Searched `site:github.com macOS vm_stat swapouts memory pressure monitor`,

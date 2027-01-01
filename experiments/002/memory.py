@@ -14,7 +14,8 @@ from host_probe import HostProbe
 from swap_monitor import Monitor
 
 
-PROTOCOL = "instruct-memory-v1"
+PROTOCOL = "instruct-memory768-v1"
+CONTEXT = 768
 POLL = 0.1
 LIMIT_NS = 180_000_000_000
 
@@ -118,9 +119,9 @@ def measure(models, library, artifact, controls, emit):
     left, right = socket.socketpair()
     parent, child = ObservedChannel(left, host), Channel(right)
     process = multiprocessing.get_context("spawn").Process(
-        target=diagnose.probe, args=(child, models, library, artifact, controls))
+        target=diagnose.probe, args=(child, models, library, artifact, controls, CONTEXT))
     run_worker(process, parent, child, host, emit, deadline / 1e9)
 
 
 if __name__ == "__main__":
-    diagnose.main(PROTOCOL, measure)
+    diagnose.main(PROTOCOL, measure, CONTEXT)

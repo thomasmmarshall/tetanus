@@ -37,6 +37,11 @@ class Diagnostic(unittest.TestCase):
             self.session.pipe.send.assert_not_called()
 
     def test_real_barrier_order_without_decode(self):
+        for capacity in (1024, 768):
+            with self.subTest(capacity=capacity):
+                self.check_barriers(capacity)
+
+    def check_barriers(self, capacity):
         trace = []
 
         @contextmanager
@@ -46,7 +51,7 @@ class Diagnostic(unittest.TestCase):
             trace.append("exit " + name)
 
         def load(library, verified, runtime, *, after_backend):
-            self.assertEqual((runtime.context_limit, runtime.batch, runtime.microbatch), (1024, 512, 64))
+            self.assertEqual((runtime.context_limit, runtime.batch, runtime.microbatch), (capacity, 512, 64))
             after_backend()
             return scoped("model", model)
 
@@ -59,11 +64,11 @@ class Diagnostic(unittest.TestCase):
               patch.object(d, "open_model", side_effect=load),
               patch.object(d, "validate_runtime") as validate):
             registered = d.read_registration()["settings"]
-            d.probe(channel, None, None, "a", registered)
+            d.probe(channel, None, None, "a", registered, capacity)
         self.assertEqual(registered["context_limit"], 2048)
-        model.open_context.assert_called_once_with(1024, registered["seed"])
+        model.open_context.assert_called_once_with(capacity, registered["seed"])
         verify.assert_called_once_with(d.Checkpoint.INSTRUCT_2507, None, uncached=True)
-        validate.assert_called_once_with(model.effective_settings, dict(registered, context_limit=1024),
+        validate.assert_called_once_with(model.effective_settings, dict(registered, context_limit=capacity),
                                          diagnostic_microbatch=64)
         self.assertEqual(trace, ["spawn", "enter file", "verified", "backend", "enter model", "loaded",
                                  "enter context", "allocated", "exit context", "freed",

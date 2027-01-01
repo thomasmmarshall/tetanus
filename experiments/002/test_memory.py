@@ -1,4 +1,6 @@
 """No checkpoint, hardware sampler or native library is needed."""
+import hashlib
+import json
 import multiprocessing
 import socket
 import time
@@ -29,6 +31,12 @@ def fake_worker(pipe, *_):
     pipe.close()
 
 
+def capacity_worker(pipe, models, library, artifact, controls, context):
+    if context != 768:
+        raise ValueError("wrong context passed to memory worker")
+    fake_worker(pipe)
+
+
 def stalled(pipe):
     pipe.recv()
 
@@ -53,6 +61,24 @@ class Memory(unittest.TestCase):
         parent, child = m.ObservedChannel(left, self.host), Channel(right)
         process = multiprocessing.get_context("spawn").Process(target=target, args=(child,))
         m.run_worker(process, parent, child, self.host, self.events.append, time.monotonic() + 10)
+
+    def test_last_aligned_capacity(self):
+        path = m.Path(__file__).with_name("prompt-lengths.json")
+        histogram = json.loads(path.read_bytes())
+        canonical = json.dumps(histogram, sort_keys=True, separators=(",", ":")).encode()
+        self.assertEqual(hashlib.sha256(canonical).hexdigest(),
+                         "2181d0a0222c1ed496828cc4e5639020878ca00f21b8bbde8e40aa6d1d117278")
+        maxima = []
+        for arm, thought in (("instruct", 0), ("thinking-128", 128), ("thinking-512", 512)):
+            costs = [int(length) + thought + int(thought > 0) + 16
+                     for length, count in histogram[arm].items() for _ in range(count)]
+            self.assertEqual(len(costs), 108)
+            self.assertTrue(all(cost <= m.CONTEXT for cost in costs))
+            maxima.append(max(costs))
+        self.assertEqual(maxima, [217, 348, 732])
+        self.assertEqual(m.CONTEXT, ((max(maxima) + 255) // 256) * 256)
+        self.assertEqual(m.PROTOCOL, "instruct-memory768-v1")
+        self.assertEqual(m.diagnose.DIAGNOSTIC_CONTEXT, 1024)
 
     def test_real_policy_synthetic_host(self):
         # No hardware probes. Trigger the rolling limit exactly at the first forced edge.
@@ -79,7 +105,7 @@ class Memory(unittest.TestCase):
 
     def test_memory_class_retains_flagged_swap(self):
         with TemporaryDirectory() as tmp, patch("host_probe._capture", synthetic_capture(4096)), \
-                patch.object(m.diagnose, "probe", fake_worker):
+                patch.object(m.diagnose, "probe", capacity_worker):
             m.measure(None, m.Path(tmp) / "synthetic", None, {}, self.events.append)
         self.assertEqual(self.events[-1], dict(event="memory", swap_bytes=64 << 20, flagged=True))
 
