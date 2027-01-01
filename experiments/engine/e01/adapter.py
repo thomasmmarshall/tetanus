@@ -170,6 +170,17 @@ def finish_outer_swap(bracket, workload, request):
         bracket["outer_swap_error"] = str(error)
 
 
+def require_outer_swap(bracket, observed):
+    if "outer_swap_error" in bracket:
+        raise ValueError(f"outer swap sampling failed: {bracket['outer_swap_error']}")
+    if "outer_swap_after_pages" not in bracket:
+        raise ValueError("missing outer swap bracket")
+    if (bracket["outer_swap_page_size"] != observed["page_size"] or
+            bracket["outer_swap_before_pages"] > observed["swap_before_pages"] or
+            bracket["outer_swap_after_pages"] < observed["swap_after_pages"]):
+        raise ValueError("outer swap bracket does not encompass native counters")
+
+
 def capture(args):
     manifest = read_json(MANIFEST)
     spec = manifest["workloads"][args.workload]
@@ -209,6 +220,7 @@ def capture(args):
                                 for current in range(args.requests):
                                     observed = {}
                                     if current:
+                                        outer_swap = {}
                                         before, page_size = swap_sample()
                                         outer_swap = dict(outer_swap_before_pages=before, outer_swap_page_size=page_size)
                                     gate.write(b"g")
@@ -217,6 +229,7 @@ def capture(args):
                                     retain_completed(observed, environment_log, args.workload,
                                                      metrics, environment)
                                     finish_outer_swap(outer_swap, args.workload, current)
+                                    require_outer_swap(outer_swap, observed)
                                     logs = re.split(r"^E01 REQUEST (\d+)\s*$",
                                                     (args.directory / "adapter.log").read_text(), flags=re.M)
                                     if logs[2 * current + 1] != str(current):
