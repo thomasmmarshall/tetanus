@@ -4,7 +4,7 @@
 
 ## 2027-01-01 · E10 all-layer allocation accounting
 
-The [independent range reconciliation](../experiments/engine/forward/all-layer-high-water.md) checks all 28 layers, retained taps and outputs, reusable scratch, and guards. The traced arena reserves 2,963,472 bytes at capacity three even when only one row is active. Charging only the active logits would miss 1,215,488 bytes. The figures describe logical allocations.
+The [independent range reconciliation](../experiments/engine/forward/all-layer-high-water.md) checks all 28 layers, retained taps and outputs, reusable scratch, and guards. The traced arena reserves 2,963,472 bytes at capacity three even when only one row is active. Charging only the active logits would miss 1,215,488 bytes. The figures describe logical allocations. A source-level adapter check places its logical peak at completed readback, with the temporary guard image released before immutable uploads.
 
 ## 2027-01-01 · Activation summary payload
 

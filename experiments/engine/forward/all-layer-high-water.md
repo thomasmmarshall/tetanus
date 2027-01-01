@@ -108,3 +108,38 @@ copies are created later. These are planned logical sizes, excluding allocator
 capacity, runtime and pipeline allocations, and serialization overhead. E02
 establishes the static source payloads. This work does not verify the realized
 upload order or measure physical footprint.
+
+### Adapter source reconciliation
+
+The [adapter reviewed at `13592eb`](https://github.com/thomasmmarshall/tetanus/blob/13592eba372c977f2d39884d32d27478945fcc78/crates/tetanus-cli/src/inspect/metal_zero/all_layers.rs) uploads the arena from a temporary guard image. The upload helper
+allocates a tracked shared Metal buffer and copies the borrowed byte slice
+synchronously. The temporary image's lifetime ends at that statement, before
+the embedding upload and before any layer or output weight copies. The
+adapter borrows the checkpoint from the [worker](https://github.com/thomasmmarshall/tetanus/blob/13592eba372c977f2d39884d32d27478945fcc78/crates/tetanus-cli/src/inspect/joined_zero.rs),
+which keeps one verified source vector through the adapter call.
+
+After successful command completion, readback borrows the full shared arena
+and checks the guards, inactive tails and retained taps in place. It collects five owned F32
+vectors directly from the active byte ranges. The vectors hold three residual
+rows, final normalization, and logits. Their combined 640,512-byte payload
+coexists with the arena and immutable buffers before the adapter returns.
+The adapter returns the vectors to its caller. The worker retains the verified
+checkpoint vector and formats the same five vectors directly into a buffered
+writer after the adapter returns. It creates no second set of owned F32 rows.
+The worker's checkpoint and output payload at this stage is 1,283,079,776
+bytes, excluding the writer and any driver-retained resources.
+
+| Logical bytes | Guard upload | Encoding | Completed readback |
+| --- | ---: | ---: | ---: |
+| Resident checkpoint vector | 1282439264 | 1282439264 | 1282439264 |
+| Temporary guard image | 2963472 | 0 | 0 |
+| Owned F32 output rows | 0 | 0 | 640512 |
+| Immutable Metal-buffer payload | 0 | 1101458560 | 1101458560 |
+| Shared arena | 2963472 | 2963472 | 2963472 |
+| Total with shared arena charged once | 1288366208 | 2386861296 | 2387501808 |
+
+The adapter's source-level high-water is 2,387,501,808 logical bytes at the
+end of readback. The earlier 2,389,824,768-byte upload bound remains a
+conservative planning figure. Descriptor and validation metadata, realized allocator capacity, driver and
+pipeline allocations, serialization overhead, and physical footprint remain
+outside the payload calculation.
