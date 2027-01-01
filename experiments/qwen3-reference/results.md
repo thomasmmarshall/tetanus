@@ -30,3 +30,23 @@ The original fixture missed finite-magnitude errors because its weights were sma
 The mixed-magnitude token fixture returned `[0, 0]` on `a4e911a`. The first division had discarded the smaller coordinate before its learned weight could recover a representable value. With the corrected ordering (reference source blob `99c25a845d42e971ec31c1f1ead76929ee7dc6dc`), both public paths produced `[0, sqrt(2)]` within tolerance. The subnormal input with an overflowing gain also passed. The earlier tests covered uniformly large activations, whereas the new guard combines a large and a small coordinate in the same normalization row.
 
 On the same host and profiles, full-sequence and four-token prefix oracle errors were `2.6864755864330903e-8` and `2.035791274446197e-8`. The oracle argmax and exact Rust prefix and cache agreement reproduced the earlier results.
+
+## Pinned Qwen3-1.7B GGUF · 2027-01-01
+
+The scalar Rust reference and independent GGML/PyTorch CPU graph both completed all 28 layers in the [registered protocol](protocol.md#pinned-qwen3-17b-gguf-parity--2027-01-01). They agreed on all seven argmax IDs and all seven top-10 sets. The two sequences together covered 229,376 activation coordinates and 1,063,552 logits. [Per-matrix aggregates, worst indices and ranking margins](gguf-aggregates.json) preserve the numeric comparison.
+
+| Fixture | Maximum activation error | Largest matrix RMS activation error | Maximum logit error | RMS logit error | Activation limit | Logit limit |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Calibration `[0, 42, 42]` | `7.28e-12` | `2.62e-13` | `8.53e-14` | `1.43e-14` | `1e-8` | `1e-8` |
+| Held-out development `[151935, 271, 0, 271]` | `2.36e-11` | `3.32e-13` | `1.16e-13` | `2.30e-14` | `1.46e-10` | `1e-10` |
+
+Both largest activation differences were in block 13's outgoing residual. Both largest matrix RMS errors were in block 27's outgoing residual. The held-out limits were frozen after calibration, before either program processed the second input. The smallest Rust top-two logit margin was 0.1732 on the held-out final position.
+
+Both programs verified the same 1,282,439,264-byte `Qwen3-1.7B-Q4_K_M.gguf` from `ggml-org/Qwen3-1.7B-GGUF` at revision `daeb8e2d528a760970442092f6bf1e55c3b659eb` with SHA-256 `d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5`. The physical Mac was an Apple M2 (Mac14,2, arm64) with 8 GiB RAM on macOS 27.3.1 (26C91). Source revision `b2c521c2e9e70134089613294bf4c3fa05354044` used Rust 1.101.0 with the locked default Cargo release profile. The oracle used Apple system Python 3.9.6, PyTorch 2.0.1 with one CPU thread and Homebrew `libggml-base` 1.4.0. Fixed token IDs required no seed.
+
+| Fixture | Rust peak RSS | Oracle peak RSS | Rust system swap-out delta | Oracle system swap-out delta |
+| --- | ---: | ---: | ---: | ---: |
+| Calibration | 412.0 MiB | 275.3 MiB | 0 pages | 0 pages |
+| Held-out development | 413.8 MiB | 290.0 MiB | 0 pages | 0 pages |
+
+Each process window includes manifest verification. System page size was 16 KiB. The [pinned llama.cpp CPU control](runtime/results.md) also matched all seven top choices, with a four-of-five top-five intersection on each Rust row. This experiment validates short-sequence numerics and memory use with one quantized checkpoint. Full-precision parity, long contexts, real-model Rust cached decode, speed and task quality remain open.

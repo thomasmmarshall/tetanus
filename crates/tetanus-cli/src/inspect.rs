@@ -1,4 +1,3 @@
-mod gguf;
 mod layout;
 
 use std::collections::BTreeMap;
@@ -6,7 +5,7 @@ use std::fs::File;
 use std::io::{self, Write};
 
 use crate::inference::find_model;
-use gguf::{Header, Tensor};
+use tetanus_gguf::{self as gguf, Header, Tensor};
 
 pub(super) fn run(id: &str) -> Result<(), String> {
     let (file_bytes, header) = open_header(id)?;

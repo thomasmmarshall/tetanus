@@ -1,12 +1,14 @@
-//! Dependency-free scalar CPU references for Qwen3 and packed ternary matrices.
+//! Scalar CPU references for dense Qwen3 and packed ternary matrices.
 //!
-//! The dense, tied-embedding Qwen3 reference uses f64, in-memory weights and unpadded token IDs.
-//! It implements full causal attention with unscaled, split-half RoPE.
+//! The in-memory Qwen3 model uses tied embeddings. The GGUF path streams the pinned
+//! Qwen3-1.7B fixture, which stores a separate output projection. Both Qwen3 paths
+//! use f64 arithmetic and full causal attention with unscaled, split-half RoPE.
 
 #![forbid(unsafe_code)]
 
 use std::fmt;
 
+pub mod gguf;
 pub mod ternary;
 
 #[derive(Clone, Copy, Debug)]
@@ -78,9 +80,8 @@ impl fmt::Display for Error {
 impl std::error::Error for Error {}
 
 pub struct Model {
-    config: Config,
+    forward: Forward,
     weights: Weights,
-    inverse_frequencies: Vec<f64>,
 }
 
 impl Model {
@@ -144,30 +145,19 @@ impl Model {
             }
         }
 
-        let inverse_frequencies = (0..head_dim / 2)
-            .map(|pair| rope_theta.powf(-((2 * pair) as f64) / head_dim as f64))
-            .collect();
         Ok(Self {
-            config,
+            forward: Forward::new(config),
             weights,
-            inverse_frequencies,
         })
     }
 
     /// One vocabulary-sized row of logits per input position. An empty input yields no rows.
     pub fn full_sequence(&self, tokens: &[usize]) -> Result<Vec<Vec<f64>>, Error> {
-        self.check_tokens(tokens, 0)?;
+        self.forward.check_tokens(tokens, 0)?;
         let mut states: Vec<_> = tokens.iter().map(|&token| self.embedding(token)).collect();
 
         for layer in &self.weights.layers {
-            let (queries, kv): (Vec<_>, Vec<_>) = states
-                .iter()
-                .enumerate()
-                .map(|(position, state)| self.project(layer, state, position))
-                .unzip();
-            for (position, (state, query)) in states.iter_mut().zip(queries).enumerate() {
-                self.finish_layer(layer, state, &query, &kv[..=position]);
-            }
+            self.forward.apply_layer(layer, &mut states, None);
         }
 
         states.iter().map(|state| self.logits(state)).collect()
@@ -182,6 +172,52 @@ impl Model {
         }
     }
 
+    fn embedding(&self, token: usize) -> Vec<f64> {
+        let hidden = self.forward.config.hidden;
+        self.weights.embedding[token * hidden..(token + 1) * hidden].to_vec()
+    }
+
+    fn logits(&self, state: &[f64]) -> Result<Vec<f64>, Error> {
+        let normalized = self.forward.final_norm(state, &self.weights.final_norm);
+        let logits = matvec(&self.weights.embedding, &normalized);
+        if logits.iter().any(|value| !value.is_finite()) {
+            return Err(Error::NonFiniteLogits);
+        }
+        Ok(logits)
+    }
+}
+
+struct Forward {
+    config: Config,
+    inverse_frequencies: Vec<f64>,
+}
+
+#[derive(Default)]
+struct LayerCapture {
+    query_norm: Vec<Vec<f64>>,
+    key_norm: Vec<Vec<f64>>,
+    query_rope: Vec<Vec<f64>>,
+    key_rope: Vec<Vec<f64>>,
+    attention: Vec<Vec<f64>>,
+    residual: Vec<Vec<f64>>,
+}
+
+impl Forward {
+    fn new(config: Config) -> Self {
+        let Config {
+            head_dim,
+            rope_theta,
+            ..
+        } = config;
+        let inverse_frequencies = (0..head_dim / 2)
+            .map(|pair| rope_theta.powf(-((2 * pair) as f64) / head_dim as f64))
+            .collect();
+        Self {
+            config,
+            inverse_frequencies,
+        }
+    }
+
     fn check_tokens(&self, tokens: &[usize], offset: usize) -> Result<(), Error> {
         if tokens.len() > self.config.max_positions - offset {
             return Err(Error::ContextExceeded);
@@ -192,9 +228,26 @@ impl Model {
         Ok(())
     }
 
-    fn embedding(&self, token: usize) -> Vec<f64> {
-        let hidden = self.config.hidden;
-        self.weights.embedding[token * hidden..(token + 1) * hidden].to_vec()
+    fn apply_layer(
+        &self,
+        layer: &LayerWeights,
+        states: &mut [Vec<f64>],
+        mut capture: Option<&mut LayerCapture>,
+    ) {
+        let (queries, kv): (Vec<_>, Vec<_>) = states
+            .iter()
+            .enumerate()
+            .map(|(position, state)| self.project(layer, state, position, capture.as_deref_mut()))
+            .unzip();
+        for (position, (state, query)) in states.iter_mut().zip(queries).enumerate() {
+            self.finish_layer(
+                layer,
+                state,
+                &query,
+                &kv[..=position],
+                capture.as_deref_mut(),
+            );
+        }
     }
 
     fn project(
@@ -202,19 +255,35 @@ impl Model {
         layer: &LayerWeights,
         state: &[f64],
         position: usize,
+        mut capture: Option<&mut LayerCapture>,
     ) -> (Vec<f64>, KeyValue) {
         let normalized = rms_norm(state, &layer.attention_norm, self.config.rms_epsilon);
         let mut query = matvec(&layer.query, &normalized);
         let mut key = matvec(&layer.key, &normalized);
-        self.normalize_and_rotate(&mut query, &layer.query_norm, position);
-        self.normalize_and_rotate(&mut key, &layer.key_norm, position);
+        self.normalize_heads(&mut query, &layer.query_norm);
+        self.normalize_heads(&mut key, &layer.key_norm);
+        if let Some(capture) = capture.as_deref_mut() {
+            capture.query_norm.push(query.clone());
+            capture.key_norm.push(key.clone());
+        }
+        self.rotate_heads(&mut query, position);
+        self.rotate_heads(&mut key, position);
+        if let Some(capture) = capture {
+            capture.query_rope.push(query.clone());
+            capture.key_rope.push(key.clone());
+        }
         let value = matvec(&layer.value, &normalized);
         (query, KeyValue { key, value })
     }
 
-    fn normalize_and_rotate(&self, projection: &mut [f64], scale: &[f64], position: usize) {
+    fn normalize_heads(&self, projection: &mut [f64], scale: &[f64]) {
         for head in projection.chunks_exact_mut(self.config.head_dim) {
             head.copy_from_slice(&rms_norm(head, scale, self.config.rms_epsilon));
+        }
+    }
+
+    fn rotate_heads(&self, projection: &mut [f64], position: usize) {
+        for head in projection.chunks_exact_mut(self.config.head_dim) {
             let (left, right) = head.split_at_mut(self.config.head_dim / 2);
             for ((left, right), frequency) in
                 left.iter_mut().zip(right).zip(&self.inverse_frequencies)
@@ -231,6 +300,7 @@ impl Model {
         state: &mut [f64],
         query: &[f64],
         kv: &[KeyValue],
+        mut capture: Option<&mut LayerCapture>,
     ) {
         let dim = self.config.head_dim;
         let group_size = self.config.query_heads / self.config.kv_heads;
@@ -256,22 +326,24 @@ impl Model {
             }
         }
 
-        add_assign(state, matvec(&layer.output, &attended));
+        let projected_attention = matvec(&layer.output, &attended);
+        if let Some(capture) = capture.as_deref_mut() {
+            capture.attention.push(projected_attention.clone());
+        }
+        add_assign(state, projected_attention);
         let normalized = rms_norm(state, &layer.mlp_norm, self.config.rms_epsilon);
         let mut gated = matvec(&layer.gate, &normalized);
         for (gate, up) in gated.iter_mut().zip(matvec(&layer.up, &normalized)) {
             *gate = swiglu(*gate, up);
         }
         add_assign(state, matvec(&layer.down, &gated));
+        if let Some(capture) = capture {
+            capture.residual.push(state.to_vec());
+        }
     }
 
-    fn logits(&self, state: &[f64]) -> Result<Vec<f64>, Error> {
-        let normalized = rms_norm(state, &self.weights.final_norm, self.config.rms_epsilon);
-        let logits = matvec(&self.weights.embedding, &normalized);
-        if logits.iter().any(|value| !value.is_finite()) {
-            return Err(Error::NonFiniteLogits);
-        }
-        Ok(logits)
+    fn final_norm(&self, state: &[f64], weights: &[f64]) -> Vec<f64> {
+        rms_norm(state, weights, self.config.rms_epsilon)
     }
 }
 
@@ -294,15 +366,20 @@ impl Decoder<'_> {
 
     /// Append a chunk and return its logits. A rejected chunk leaves the prefix intact.
     pub fn append(&mut self, tokens: &[usize]) -> Result<Vec<Vec<f64>>, Error> {
-        self.model.check_tokens(tokens, self.position)?;
+        self.model.forward.check_tokens(tokens, self.position)?;
         let mut result = Vec::with_capacity(tokens.len());
 
         for (offset, &token) in tokens.iter().enumerate() {
             let mut state = self.model.embedding(token);
             for (layer, cache) in self.model.weights.layers.iter().zip(&mut self.layers) {
-                let (query, kv) = self.model.project(layer, &state, self.position + offset);
+                let (query, kv) =
+                    self.model
+                        .forward
+                        .project(layer, &state, self.position + offset, None);
                 cache.push(kv);
-                self.model.finish_layer(layer, &mut state, &query, cache);
+                self.model
+                    .forward
+                    .finish_layer(layer, &mut state, &query, cache, None);
             }
             match self.model.logits(&state) {
                 Ok(logits) => result.push(logits),
