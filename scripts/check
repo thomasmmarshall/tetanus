@@ -52,6 +52,7 @@ PYTHONPATH=experiments/002 python3 -B -m live.test_replay
 python3 -B experiments/002/preflight/test_check.py
 python3 -B experiments/engine/e02/test_reconcile.py
 python3 -B experiments/qwen3-reference/test_gguf_oracle.py
+python3 -B experiments/qwen3-reference/test_greedy_oracle.py
 python3 -B experiments/qwen3-reference/test_run_gguf.py
 python3 -B experiments/qwen3-reference/test_first_token.py
 python3 -B experiments/qwen3-reference/test_layer_compare.py
