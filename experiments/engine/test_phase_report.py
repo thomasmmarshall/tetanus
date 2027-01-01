@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 from phase_report import main, reduce_receipt
-from test_phase_v1 import encode, receipt
+from test_phase_v1 import encode, receipt, rollout
 
 
 def pins(header):
@@ -51,6 +51,28 @@ class PhaseReportTests(unittest.TestCase):
                     "total": page * (22 + 4 * extra),
                 })
                 self.assertEqual(actual[-1]["swap_change_from_baseline_bytes"], page * (len(rows) - 1))
+
+    def test_rollout_requires_explicit_cli_schema(self):
+        header, rows = rollout()
+        for row in rows:
+            row["swapouts_pages"] += row["seq"]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "phase.jsonl"
+            path.write_bytes(encode(header, rows))
+            args = [str(path), "--commit", header["commit"], "--pid", "42",
+                    "--registry-id", "receipt-only", "--page-bytes", "16384",
+                    "--pool", "false", "--status", "completed"]
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(main(args), 1)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(main(args + ["--schema", "phase-rollout-v1"]), 0)
+            report = json.loads(out.getvalue())
+            self.assertEqual(len(report["rows"]), 9)
+            self.assertEqual(report["swap_bytes"], {
+                "baseline_to_verified_source": 16384, "by_schedule": [6 * 16384],
+                "last_serialized_to_final": 16384, "total": 8 * 16384,
+            })
 
     def test_cli_returns_only_classification_on_failure(self):
         header, rows = receipt()

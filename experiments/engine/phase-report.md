@@ -54,3 +54,31 @@ Run `python3 -B experiments/engine/test_phase_report.py` for synthetic coverage.
 Both tests passed, including both pool modes, previous and uploaded deltas,
 rising peak despite a drop, exact swap decomposition, incomplete input,
 identity mismatch and critical-pressure completion mismatch.
+
+## Three-step rollout control
+
+The fixed-input four-schedule observation and a single greedy rollout must
+never validate as each other. Before using new receipts, test both directions
+of that substitution, relabeling, missing steps, reordered positions and an
+unexpected pool. Require exact schedule and swap segment agreement on a
+synthetic positive control. Stop at the first mismatch.
+
+Use `phase_v1.validate_rollout(raw)` for `phase-rollout-v1`. For offline
+reduction add `--schema phase-rollout-v1` to the command above. Omitting
+the option still requires the original `phase-v1`. Select the schema from
+the reviewed protocol, never by inspecting the receipt.
+
+Keep the [same fields and counter rules](memory-policy.md) with
+`schedules=[[1,1,1]]` and `pool=false`. Require exactly nine samples. These are the
+baseline, verified source, one upload, three completions with cumulative
+ends 1, 2 and 3, release, serialization and final. The only schedule index
+is zero. Its swap interval runs from verified source through serialization.
+A completion follows a successful wait and status check, before guards
+and selection. Serialization follows flushing output and dropping the
+owned rows. There is no pool drain. Preserve setup and teardown changes separately.
+
+A receipt verifies boundary order only. Check the actual token prefix
+independently at each position. Start with token 0, feed back the first
+two selections and record the third without another forward pass. Compare
+logits only for identical prefixes. After a greedy disagreement, distinguish
+the selection difference from later differences on divergent inputs.

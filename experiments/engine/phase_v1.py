@@ -6,6 +6,7 @@ import re
 
 U64_MAX = (1 << 64) - 1
 SCHEDULES = ((3,), (1, 1, 1), (1, 2), (2, 1))
+ROLLOUT = ((1, 1, 1),)
 HEADER_KEYS = {"schema", "commit", "pid", "registry_id", "page_bytes", "schedules", "pool"}
 UNSIGNED_ROW_KEYS = {
     "seq", "begin_ns", "end_ns", "phys_footprint_bytes",
@@ -53,19 +54,19 @@ def _uint(value):
     return type(value) is int and 0 <= value <= U64_MAX
 
 
-def _schedules_match(value):
+def _schedules_match(value, expected):
     return (
         isinstance(value, list)
         and all(isinstance(chunk_sizes, list) for chunk_sizes in value)
         and all(_uint(size) for chunk_sizes in value for size in chunk_sizes)
-        and tuple(map(tuple, value)) == SCHEDULES
+        and tuple(map(tuple, value)) == expected
     )
 
 
-def _expected_phases(pool):
+def _expected_phases(pool, schedules):
     yield "baseline", None, None
     yield "verified_source", None, None
-    for schedule, chunks in enumerate(SCHEDULES):
+    for schedule, chunks in enumerate(schedules):
         yield "uploaded", schedule, None
         chunk_end = 0
         for chunk_size in chunks:
@@ -84,26 +85,36 @@ def validate(raw: bytes):
     This validates the complete stream structure and types. Decisions about
     pressure and swap increases belong to the caller.
     """
+    return _validate(raw, "phase-v1", SCHEDULES)
+
+
+def validate_rollout(raw: bytes):
+    """Validate only the single three-step rollout without a pool."""
+    return _validate(raw, "phase-rollout-v1", ROLLOUT)
+
+
+def _validate(raw, schema, schedules):
     if not raw.endswith(b"\n") or b"\r" in raw:
-        raise ValueError("phase-v1 requires LF framing and a final LF")
+        raise ValueError("phase receipt requires LF framing and a final LF")
     lines = raw.decode("utf-8").split("\n")[:-1]
     header = _record(lines[0], 1, HEADER_KEYS)
     if (
-        header["schema"] != "phase-v1"
+        header["schema"] != schema
         or not isinstance(header["commit"], str)
         or re.fullmatch(r"[0-9a-f]{40}", header["commit"]) is None
         or any(
             not _uint(header[key]) or header[key] == 0
             for key in ("pid", "registry_id", "page_bytes")
         )
-        or not _schedules_match(header["schedules"])
+        or not _schedules_match(header["schedules"], schedules)
         or type(header["pool"]) is not bool
+        or (schema == "phase-rollout-v1" and header["pool"])
     ):
-        raise ValueError("line 1: invalid phase-v1 header")
+        raise ValueError("line 1: invalid phase header")
 
-    expected = list(_expected_phases(header["pool"]))
+    expected = list(_expected_phases(header["pool"], schedules))
     if len(lines) != len(expected) + 1:
-        raise ValueError("unexpected phase-v1 row count")
+        raise ValueError("unexpected phase row count")
 
     rows = []
     previous_end = previous_peak = previous_swapouts = 0

@@ -15,8 +15,13 @@ class CompletionMismatch(ValueError):
     """A complete receipt contains a critical-pressure stop boundary."""
 
 
-def reduce_receipt(raw, *, commit, pid, registry_id, page_bytes, pool):
-    header, rows = phase_v1.validate(raw)
+def reduce_receipt(raw, *, commit, pid, registry_id, page_bytes, pool, schema="phase-v1"):
+    if schema == "phase-v1":
+        header, rows = phase_v1.validate(raw)
+    elif schema == "phase-rollout-v1":
+        header, rows = phase_v1.validate_rollout(raw)
+    else:
+        raise ValueError("unsupported receipt schema")
     expected = dict(commit=commit, pid=pid, page_bytes=page_bytes, pool=pool)
     if registry_id != "receipt-only":
         expected["registry_id"] = registry_id
@@ -83,6 +88,7 @@ def reduce_receipt(raw, *, commit, pid, registry_id, page_bytes, pool):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("receipt", type=Path)
+    parser.add_argument("--schema", choices=("phase-v1", "phase-rollout-v1"), default="phase-v1")
     parser.add_argument("--commit", required=True)
     parser.add_argument("--pid", required=True, type=int)
     parser.add_argument("--registry-id", required=True)
@@ -98,7 +104,7 @@ def main(argv=None):
             if registry_id != "receipt-only":
                 registry_id = int(registry_id)
             result = reduce_receipt(
-                args.receipt.read_bytes(), commit=args.commit, pid=args.pid,
+                args.receipt.read_bytes(), schema=args.schema, commit=args.commit, pid=args.pid,
                 registry_id=registry_id, page_bytes=args.page_bytes, pool=args.pool == "true",
             )
         except IdentityMismatch:
