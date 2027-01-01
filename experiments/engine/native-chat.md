@@ -49,10 +49,13 @@ intervals. Flush each line before starting another pass.
 
 ## Exact token prefix reuse
 
-A rendered prompt that strictly extends the committed token history can skip
-submitting those prefix positions to the decoder. The synthetic control
+The decoder skips committed token positions that match the rendered prompt
+exactly and resubmits the remaining positions. Historical Qwen assistant turns
+omit the empty thinking block used on the active turn, so the matching prefix
+can end within the previous prompt. The final position is always submitted
+to produce the next logits. The synthetic control
 compares exact prefill and step inputs across matching, changed, equal-length
-and reset prompts. It fails on a wrong suffix, missing reset or reuse of a
+and reset prompts. It fails on a wrong suffix, incorrect rewind or reset, or reuse of a
 winner the decoder never consumed. The error control injects a step failure
 and requires a reset before the error returns. This covers controller behavior
 only. Physical latency, hit rate and numerical parity remain unmeasured.

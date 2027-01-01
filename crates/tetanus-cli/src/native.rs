@@ -113,6 +113,7 @@ mod driver {
     use super::*;
     pub(super) trait Decoder {
         fn reset(&mut self);
+        fn rewind(&mut self, position: usize) -> Result<()>;
         fn prefill(&mut self, ids: &[u32]) -> Result<u32>;
         fn step(&mut self, token: u32) -> Result<u32>;
     }
@@ -259,19 +260,23 @@ mod driver {
                 output.flush()?;
                 continue;
             }
-            // Re-tokenized text can change even previously visible tokens.
-            // An equal prompt also needs a fresh prefill to produce logits.
-            if prompt.len() <= cached.len() || !prompt.starts_with(&cached) {
+            // Keep only completed rows that still match the rendered tokens.
+            // Leave at least one new position to compute the next logits.
+            let keep = cached
+                .iter()
+                .zip(&prompt[..prompt.len() - 1])
+                .take_while(|(previous, next)| previous == next)
+                .count();
+            if keep == 0 && !cached.is_empty() {
                 model.reset();
-                cached.clear();
+            } else if keep < cached.len() {
+                model.rewind(keep).map_err(io::Error::other)?;
             }
             if interactive {
                 write!(output, "Tetanus> ")?;
                 output.flush()?;
             }
-            let mut winner = model
-                .prefill(&prompt[cached.len()..])
-                .map_err(io::Error::other)?;
+            let mut winner = model.prefill(&prompt[keep..]).map_err(io::Error::other)?;
             let mut reply = String::new();
             let limit = options.generate.min(options.context - prompt.len() + 1);
             cached = prompt;
@@ -330,6 +335,9 @@ mod apple {
         fn reset(&mut self) {
             MetalSession::reset(self)
         }
+        fn rewind(&mut self, position: usize) -> Result<()> {
+            MetalSession::rewind(self, position).map_err(|e| e.to_string())
+        }
         fn prefill(&mut self, ids: &[u32]) -> Result<u32> {
             let row = MetalSession::prefill(self, ids).map_err(|e| e.to_string())?;
             winner(row)
@@ -386,13 +394,23 @@ mod tests {
         histories: Vec<Vec<(String, String)>>,
         prompts: std::collections::VecDeque<Vec<u32>>,
         fail_step: bool,
+        rewinds: Vec<usize>,
+        position: usize,
     }
     impl Decoder for Fake {
         fn reset(&mut self) {
             self.calls.push(vec![]);
+            self.position = 0;
+        }
+        fn rewind(&mut self, position: usize) -> Result<()> {
+            assert!(position < self.position);
+            self.position = position;
+            self.rewinds.push(position);
+            Ok(())
         }
         fn prefill(&mut self, ids: &[u32]) -> Result<u32> {
             self.calls.push(ids.to_vec());
+            self.position += ids.len();
             Ok(6)
         }
         fn step(&mut self, id: u32) -> Result<u32> {
@@ -400,6 +418,7 @@ mod tests {
             if self.fail_step {
                 return Err("decode failed".into());
             }
+            self.position += 1;
             Ok(id + 1)
         }
     }
@@ -479,17 +498,16 @@ mod tests {
                 vec![6],
                 vec![7, 20],
                 vec![6],
-                vec![],
-                vec![0, 1, 8, 9],
+                vec![8, 9],
                 vec![6],
-                vec![],
-                vec![0, 1, 8, 9, 6],
+                vec![6],
                 vec![6],
                 vec![],
                 vec![0, 1, 8, 9, 6, 7, 30],
                 vec![6],
             ]
         );
+        assert_eq!(model.rewinds, [2, 4]);
     }
 
     #[test]

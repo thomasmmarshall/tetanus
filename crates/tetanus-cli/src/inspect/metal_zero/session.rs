@@ -222,6 +222,16 @@ impl MetalSession {
         self.cursor.reset();
     }
 
+    /// Retain a known prefix. The next submission overwrites the stale suffix
+    /// and causal attention reads only through its current position.
+    pub(crate) fn rewind(&mut self, position: usize) -> io::Result<()> {
+        if self.cursor.failed || position > self.cursor.position {
+            return Err(invalid("cannot rewind to an uncommitted cache position"));
+        }
+        self.cursor.position = position;
+        Ok(())
+    }
+
     pub(crate) fn step(&mut self, token: u32) -> io::Result<&[f32]> {
         self.prefill(&[token])
     }

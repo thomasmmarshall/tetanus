@@ -360,7 +360,7 @@ Searched `site:arxiv.org llama.cpp on-device inference local terminal chat LLM`,
 
 ### Terminal chat KV reuse · 2027-01-01
 
-Searched `llama.cpp common prefix prompt cache KV reuse chat n_past GitHub X exact token prefix SGLang RadixAttention`, `site:arxiv.org SGLang RadixAttention prefix KV reuse` and `site:x.com llama.cpp SGLang exact prefix KV cache chat turns`. [SGLang](https://arxiv.org/abs/2312.07104) uses a radix tree to share KV across requests. [llama.cpp's server](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/server-context.cpp) reuses cached token prefixes, as discussed in [#8860](https://github.com/ggml-org/llama.cpp/discussions/8860). This CLI retains one private append-only cache and rebuilds when the newly rendered prompt fails to extend all committed tokens. Indexed X yielded no directly relevant results and authenticated X search was unavailable. No novelty claim.
+Searched `llama.cpp common prefix prompt cache KV reuse chat n_past GitHub X exact token prefix SGLang RadixAttention`, `site:arxiv.org SGLang RadixAttention prefix KV reuse` and `site:x.com llama.cpp SGLang exact prefix KV cache chat turns`. [SGLang](https://arxiv.org/abs/2312.07104) uses a radix tree to share KV across requests. [llama.cpp's server](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/server-context.cpp) reuses cached token prefixes, as discussed in [#8860](https://github.com/ggml-org/llama.cpp/discussions/8860). This CLI retains one private cache and rewinds its cursor to an exact matching token prefix before appending the rest of the rendered prompt. Indexed X yielded no directly relevant results and authenticated X search was unavailable. No novelty claim.
 
 ## Picker PTY test deadline · 2027-01-01
 
