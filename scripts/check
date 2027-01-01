@@ -31,6 +31,7 @@ python3 -B experiments/002/test_context_budget_audit.py
 python3 -B experiments/002/test_outcomes.py
 python3 -B experiments/002/test_dispatch.py
 python3 -B experiments/002/test_diagnose.py
+python3 -B experiments/002/test_inventory.py
 python3 -B experiments/002/test_development.py
 python3 -B experiments/002/harness/test_matched.py
 (
@@ -46,6 +47,7 @@ python3 -B experiments/qwen3-reference/test_gguf_oracle.py
 python3 -B experiments/qwen3-reference/test_run_gguf.py
 python3 -B experiments/qwen3-reference/test_first_token.py
 python3 -B experiments/qwen3-reference/test_block_zero.py
+python3 -B experiments/qwen3-reference/test_block_sequence.py
 python3 -B experiments/qwen3-reference/runtime/test_control.py
 python3 -B experiments/engine/e01/test_replay.py
 python3 -B experiments/engine/e01/test_adapter.py

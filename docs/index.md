@@ -34,7 +34,7 @@ The [offline schedule and analysis](../experiments/engine/e00/protocol.md) check
 
 ## 2027-01-01 · Instruct physical microbatch diagnostic
 
-[Physical microbatch 64](../experiments/002/allocation.md) retains logical batch 512 and the eight allocation barriers. Synthetic checks enforce the unchanged matched runtime. The separate diagnostic requires a fresh physical grant.
+[Physical microbatch 64](../experiments/002/allocation.md) retains logical batch 512 and the eight allocation barriers. The diagnostic recorded 21.50 MiB of Instruct Metal compute reservation, down from 172.01 MiB at microbatch 512. Pressure reached level 2 at empty-context allocation, with zero swap-out growth. The guard stopped the run before token preparation.
 
 ## 2027-01-01 · Study 002 candidate models
 
@@ -43,6 +43,10 @@ The [offline schedule and analysis](../experiments/engine/e00/protocol.md) check
 ## 2027-01-01 · Study 002 live generation adapter
 
 The [live adapter](../experiments/002/live/protocol.md) separates sampled thought, closure and exact-label generation in one fresh context per case. Scripted tests exercise the transitions and receipt accounting. The native bridge compiled and linked on the physical Mac without reading model files. Model execution remains pending.
+
+## 2027-01-01 · Study 002 native vocabulary inspection
+
+The [vocabulary-only path](../experiments/002/live/protocol.md#vocabulary-only-inspection) provides the checkpoint's native tokenizer for exact context-length inspection. Scripted checks verify the descriptor handoff and distinguish it from context allocation. The pinned bridge compiled and linked with no checkpoint reads.
 
 ## 2027-01-01 · Static GGUF inventory
 
@@ -169,6 +173,8 @@ The [synthetic activation readback oracle](../experiments/engine/forward/activat
 
 The [offline one-token fixture](../experiments/engine/synthetic-block.md) combines a serial Metal encoding helper with independent CPU values for nine taps. Host controls cover Q4_K coordinates, named Q4_K and Q6_K bindings, grouping, cache rounding and tap diagnostics. On M2 all 30 spans matched byte-for-byte across placements. The independent K cache comparison differed and remains Unchecked.
 
+The [three-position layer layout](../experiments/engine/forward/layer-layout.md) reserves stable cache bases, selected taps and full logits for 28 layers. Host tests check lifetimes and guarded writes across four partitions with tracing off and on.
+
 ## 2027-01-01 · Qwen3 residual and SwiGLU
 
 [Pointwise Metal protocol](../experiments/engine/pointwise.md) covers residual addition and the gated product for the first forward pass. All 14,434 residual sums matched their rounded references on the M2. The gated product preserved a small nonzero result with a large multiplier. General numerical acceptance remains open.
@@ -184,6 +190,10 @@ A dependency-free Rust CPU reference using invented weights matched the independ
 ### Pinned Qwen3-1.7B GGUF
 
 On the physical 8 GiB M2, the layerwise Rust reference matched an independent GGML/PyTorch graph across all 28 layers on both registered sequences. Held-out maximum errors were `2.36e-11` for activations and `1.16e-13` for logits. Rust peak RSS was 413.8 MiB with zero system swap-outs. The separate llama.cpp CPU control matched Rust's top choice in all seven positions. [GGUF parity protocol](../experiments/qwen3-reference/protocol.md#pinned-qwen3-17b-gguf-parity--2027-01-01) · [Results](../experiments/qwen3-reference/results.md#pinned-qwen3-17b-gguf--2027-01-01) · [llama.cpp control](../experiments/qwen3-reference/runtime/results.md)
+
+## 2027-01-01 · Pinned Qwen3 sequence supervisor
+
+The [three-token supervisor](../experiments/qwen3-reference/block_sequence.py) checks four partitions of `[0, 42, 42]` for exact F32 agreement within each arm and verifies K/V cache rounding. It reports nine CPU versus Metal diagnostics per position as Unchecked. Only synthetic validator tests have run for this implementation. Worker integration and physical results are pending.
 
 ## 2027-01-01 · E04 offline parity controls
 
@@ -387,6 +397,10 @@ Compare free and grammar-constrained decoding, independently add policy-neutral 
 The optional Darwin verification mode bypasses read caching during the checkpoint hash and restores it before native loading. Synthetic controls cover descriptor continuity and failure handling. Physical memory effects are unmeasured. [Prior work](prior-art.md#darwin-checkpoint-verification-cache-control--2027-01-01)
 
 The [preflight protocol](../experiments/002/preflight/protocol.md) checks both fixed-mode checkpoint identities, native single-user prompt boundaries, exact final choice paths and context reserves. Synthetic controls exercise rejection paths. Native preflight is pending. [Prior work](prior-art.md#fixed-mode-checkpoint-and-token-preflight--2027-01-01)
+
+## 2027-01-01 · Study 002 development token inventory
+
+The [vocabulary-only inventory](../experiments/002/inventory.md) checks exact native rendered lengths across the complete 324-cell development roster. Its 1024 and 1536 capacity comparisons include each arm’s full generation reserve. Synthetic checks pass. Native lengths are pending. [Prior work](prior-art.md#exact-development-token-inventory--2027-01-01)
 
 The [offline context budget audit](../experiments/002/context-budget-audit.md) checks histogram integrity, coverage and complete prompt fit against the registered reserves. Five synthetic boundary controls passed. The physical inventory aggregate is pending.
 

@@ -51,6 +51,46 @@ struct llama_model *study_model_open(int fd, bool metal) {
 
 void study_model_free(struct llama_model *model) { llama_model_free(model); }
 
+struct llama_model *study_vocabulary_open(int fd) {
+    const int copy = dup(fd);
+    if (copy < 0) return NULL;
+    FILE *stream = fdopen(copy, "rb");
+    if (!stream) {
+        close(copy);
+        return NULL;
+    }
+
+    struct llama_model_params params = llama_model_default_params();
+    ggml_backend_dev_t devices[] = {NULL};
+    params.devices = devices;
+    params.n_gpu_layers = 0;
+    params.load_mode = LLAMA_LOAD_MODE_NONE;
+    params.vocab_only = true;
+    struct llama_model *model = llama_model_load_from_file_ptr(stream, params);
+    fclose(stream);
+    if (model && llama_vocab_n_tokens(llama_model_get_vocab(model)) != STUDY_VOCAB) {
+        llama_model_free(model);
+        return NULL;
+    }
+    return model;
+}
+
+// The pinned loader skips training-context hparams in vocabulary-only mode.
+int32_t study_vocabulary_context_train(struct llama_model *model) {
+    char text[16];
+    const int32_t length = llama_model_meta_val_str(model, "qwen3.context_length", text, sizeof text);
+    if (length <= 0 || (size_t) length >= sizeof text) return -1;
+    int32_t value = 0;
+    for (int32_t index = 0; index < length; ++index) {
+        const int digit = text[index] - '0';
+        if (digit < 0 || digit > 9 || value > (INT32_MAX - digit) / 10) return -1;
+        value = value * 10 + digit;
+    }
+    return value;
+}
+
+void study_vocabulary_free(struct llama_model *model) { llama_model_free(model); }
+
 const char *study_template(struct llama_model *model) {
     return llama_model_chat_template(model, NULL);
 }

@@ -4,14 +4,14 @@ from dataclasses import dataclass, replace
 from hashlib import sha256
 from types import SimpleNamespace
 from unittest import TestCase, main
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from harness.matched import (
     Arm, Case, Checkpoint, FinalStop, ReasoningStop, Request, Settings,
     _validate_receipt, run_matched,
 )
 from live.adapter import LiveAdapter, validate_prepared
-from live.native import RuntimeSettings, _Session
+from live.native import RuntimeSettings, _Session, open_vocabulary
 
 
 INSTRUCT = Arm("instruct", Checkpoint.INSTRUCT_2507, "fake-instruct", "Q4_K_M", 0)
@@ -201,6 +201,35 @@ class AdapterTest(TestCase):
         self.assertEqual(session.effective_settings["allocated_context_capacity"], 2048)
         with self.assertRaisesRegex(RuntimeError, "template"):
             _Session(library, 1, SimpleNamespace(template_sha256="bad"), RuntimeSettings())
+
+    def test_vocabulary_uses_verified_descriptor_without_backend_or_context(self):
+        library = Mock()
+        library.study_template.return_value = b"synthetic checkpoint template"
+        library.study_vocabulary_open.return_value = 9
+        library.study_vocabulary_context_train.return_value = 2048
+        library.study_is_eog.return_value = 1
+        stream = Mock()
+        stream.fileno.return_value = 42
+        verified = SimpleNamespace(
+            model_file=stream, template_sha256=sha256(library.study_template.return_value).hexdigest())
+        with patch("live.native._bind", return_value=library):
+            with open_vocabulary("fixture", verified, RuntimeSettings()) as vocabulary:
+                self.assertFalse(hasattr(vocabulary, "open_context"))
+                self.assertTrue(vocabulary.is_eog(END))
+                self.assertEqual(vocabulary.context_size, 2048)
+            stream.seek.assert_called_once_with(0)
+            library.study_vocabulary_open.assert_called_once_with(42)
+            library.study_vocabulary_free.assert_called_once_with(9)
+            with self.assertRaisesRegex(RuntimeError, "closed"):
+                vocabulary.is_eog(END)
+            library.study_vocabulary_context_train.return_value = 1024
+            with self.assertRaisesRegex(RuntimeError, "training context"):
+                with open_vocabulary("fixture", verified, RuntimeSettings()):
+                    self.fail("invalid training context was accepted")
+            self.assertEqual(library.study_vocabulary_free.call_count, 2)
+        for call in (library.study_backend_init, library.study_model_open,
+                     library.study_context_open, library.study_append, library.study_backend_free):
+            call.assert_not_called()
 
     def test_invalid_native_settings_fail_without_loading_library(self):
         for settings in ({"metal": 1}, {"context_limit": 1}, {"threads": 0}, {"batch": 2049}):

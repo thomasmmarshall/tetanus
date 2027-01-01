@@ -46,6 +46,18 @@ layers with KQV and operator offload enabled. Use the native log to establish
 effective placement. The runtime verifies the context capacity, batch sizes
 and thread counts and reports them as effective settings after allocation.
 
+## Vocabulary-only inspection
+
+`open_vocabulary(library_path, verified, settings)` opens the verified file
+descriptor with the pinned native vocabulary-only mode. The native loader
+reads metadata and vocabulary and skips its tensor-loading path. This entry
+point selects no compute devices, initializes no backend and exposes no
+context or decode methods. It verifies the loaded template fingerprint and
+vocabulary size. The pinned loader skips training hyperparameters in this
+mode, so the bridge reads the verified GGUF's scalar context-length metadata.
+A vocabulary session can attest native token IDs and lengths. Physical context
+capacity, execution and memory validation still require the separate live path.
+
 ## Phase and stop semantics
 
 A cell decodes its full prepared prompt from absolute position zero in a new
