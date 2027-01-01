@@ -1,0 +1,27 @@
+#!/bin/sh
+set -eu
+
+hook="$PWD/.githooks/pre-commit"
+fixture=$(mktemp -d)
+trap 'rm -rf "$fixture"' EXIT
+# The enclosing commit can provide Git variables pointing at its index or worktree.
+unset $(git rev-parse --local-env-vars)
+cd "$fixture"
+git init -q
+mkdir -p experiments/phase2b scripts
+source=experiments/phase2b/mask_plan.rs
+printf 'fn main() {}\n' > "$source"
+printf '#!/bin/sh\nexit 0\n' > scripts/check
+chmod +x scripts/check
+git add -- "$source" scripts/check
+
+cp .git/index "$fixture/alternate-index"
+export GIT_INDEX_FILE="$fixture/alternate-index"
+"$hook"
+git rm -q --cached -- "$source"
+test -f "$source"
+if "$hook" > "$fixture/hook.log" 2>&1; then
+    echo 'Pre-commit accepted a staged check-input deletion hidden by the working copy' >&2
+    exit 1
+fi
+grep -Fq "Required check input is missing from the index: $source" "$fixture/hook.log"
