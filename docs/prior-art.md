@@ -23,6 +23,17 @@ Initial search of arXiv, public web, GitHub and web-indexed X results. No useful
 
 Before implementation, expand the search for causal subnetwork extraction, factual recall ablation, budgeted tool use and matched-size negative controls. Record conflicting results and exact versions used for replications.
 
+
+### Dense Qwen3 execution accounting · 2027-01-01
+
+| Scope and search terms | Nearest work | Difference or access gap |
+| --- | --- | --- |
+| Specification and literature · `GGUF format spec tensor alignment block ggml Hugging Face Qwen3 paper technical report` | [GGUF specification](https://github.com/ggml-org/ggml/blob/master/docs/gguf.md), [Small and Fast LLMs on Commodity Hardware](https://bonndoc.ulb.uni-bonn.de/xmlui/bitstream/handle/20.500.11811/13751/2025_LLM_Hardware.pdf) | Both describe storage. The execution inventory applies those rules to one explicit Qwen3 token step and reconciles bytes by role. |
+| Repository · `llama.cpp Qwen3 output tensor duplicated token embeddings GGUF ggml nb block sizes Q4_K Q6_K GitHub` | [Pinned Qwen3 loader](https://github.com/ggml-org/llama.cpp/blob/7b923e60a/src/models/qwen3.cpp), [GGML packed blocks](https://github.com/ggml-org/llama.cpp/blob/7b923e60a/ggml/src/ggml-common.h) | The loader resolves an absent output tensor to the embedding. The inventory surfaces that mapping alongside the distinct storage and logical costs. |
+| Public discussions · `GGUF quantized tensor byte stride llama.cpp discussion site:github.com ggml row size`, `site:x.com GGUF llama.cpp quantized layout Q4_K row stride tied embeddings` | [llama.cpp dimension order discussion](https://github.com/ggml-org/llama.cpp/issues/6040) | The discussion explains GGML axis order and strides. No relevant indexed X result surfaced. No direct X access was used. |
+
+This is project accounting based on existing formats and graph behavior. Novelty remains open.
+
 ## Inference systems search · 2027-01-01
 
 | Search terms | Nearest work | Difference to test |

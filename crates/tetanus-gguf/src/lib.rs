@@ -18,6 +18,7 @@ pub struct Header {
     pub expert_count: Option<u64>,
     pub expert_used_count: Option<u64>,
     pub expert_shared_count: Option<u64>,
+    pub directory_end: u64,
     pub data_offset: u64,
     pub tensors: Vec<Tensor>,
     pub integer_metadata: BTreeMap<String, u64>,
@@ -27,10 +28,19 @@ pub struct Header {
 pub struct Tensor {
     pub name: String,
     pub dimensions: Vec<u64>,
+    pub block_elements: u64,
+    pub block_bytes: u64,
     pub dtype: &'static str,
     pub elements: u64,
     pub bytes: u64,
     pub offset: u64,
+}
+
+impl Tensor {
+    /// Packed byte stride for moving one row along the second dimension.
+    pub fn row_bytes(&self) -> u64 {
+        self.dimensions[0] / self.block_elements * self.block_bytes
+    }
 }
 
 pub fn read(source: impl Read + Seek, file_bytes: u64) -> io::Result<Header> {
@@ -121,6 +131,7 @@ pub fn read(source: impl Read + Seek, file_bytes: u64) -> io::Result<Header> {
         expert_used_count: setting("expert_used_count"),
         expert_shared_count: setting("expert_shared_count"),
         architecture,
+        directory_end: reader.position,
         data_offset,
         tensors,
         integer_metadata: settings,
@@ -236,6 +247,8 @@ impl<R: Read + Seek> HeaderReader<R> {
         Ok(Tensor {
             name,
             dimensions,
+            block_elements,
+            block_bytes,
             dtype,
             elements,
             bytes,

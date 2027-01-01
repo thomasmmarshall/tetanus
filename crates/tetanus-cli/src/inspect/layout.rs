@@ -161,6 +161,8 @@ mod tests {
         let matrix = |name: &str, columns, rows| Tensor {
             name: format!("blk.0.{name}"),
             dimensions: vec![columns, rows],
+            block_elements: 1,
+            block_bytes: 2,
             dtype: "F16",
             elements: columns * rows,
             bytes: columns * rows * 2,
@@ -172,6 +174,7 @@ mod tests {
             expert_count: None,
             expert_used_count: None,
             expert_shared_count: None,
+            directory_end: 0,
             data_offset: 0,
             integer_metadata: Default::default(),
             float32_metadata: Default::default(),
