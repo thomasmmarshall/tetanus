@@ -2,6 +2,10 @@
 
 [Prior work](prior-art.md) · [Study 001](../experiments/001/protocol.md) · [Engine plan](engine.md) · [Ternary core](../experiments/engine/ternary.md)
 
+## 2027-01-01 · Development launcher
+
+[Prior work](prior-art.md#checkout-launcher--2027-01-01). A symlink to [the launcher](../scripts/tetanus) should follow local source changes and stop on build failure. [The regression test](../scripts/test-launcher) builds a synthetic Rust binary, modifies its output and introduces a compile error. Require the expected output on both successful launches, preserved arguments and working directory, default and overridden model paths, then a failing exit with no stale output. Stop at any mismatch. All cases passed locally on macOS with Rust 1.101.0. No inference or performance measurement.
+
 ## 2027-01-01 · Static GGUF inventory
 
 [E02 layout projections](../experiments/engine/layout.md) reuse this directory to count retained rows, down-projection columns, tail padding and scales at both ternary group widths. Synthetic tests passed. Model reports remain queued.
@@ -58,9 +62,17 @@ The [download manifest](../experiments/baseline-models.lock) fixes three Q4_K_M 
 
 ![Warm prompt and decode throughput](../experiments/baseline/throughput.svg)
 
+## 2027-01-01 · T02 packed ternary Metal correctness screen
+
+[Synthetic protocol and run queue](../experiments/engine/ternary-metal.md). The two host tests passed, including 21 exact dot-product fixtures and invalid input checks. The dedicated packed and expanded Metal test remains queued. No ternary GPU results or training decision yet.
+
 ## 2027-01-01 · Dense Qwen3 reference
 
 A dependency-free Rust CPU reference using invented weights matched the independent PyTorch oracle within `2.69e-8` maximum absolute logit error. Full-sequence, prefix and cached decode agreed exactly on the fixture. The [synthetic results](../experiments/qwen3-reference/results.md) and [Qwen3-1.7B parity plan](../experiments/qwen3-reference/protocol.md) document the scope and the checks still needed for model weights. The review follow-up exercised large and mixed-magnitude activations, a strongly negative SwiGLU gate and exact per-layer cache rollback. The oracle and decode comparisons met the same tolerances.
+
+## 2027-01-01 · T01 scalar ternary reference
+
+[Representation and results](../experiments/engine/t01.md). All seven synthetic tests passed at e8fc081. The independent scalar path covers group sizes 64 and 128, signed codes, scale bytes, row tails and ordered dot products. No training, timing or model comparison has been performed.
 
 ## 2027-01-01 · Apple bindings build time
 

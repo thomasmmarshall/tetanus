@@ -8,6 +8,7 @@ if [ -n "$blocked" ]; then
 fi
 scripts/check-models
 scripts/test-download
+scripts/test-launcher
 scripts/test-report
 scripts/test-pre-commit
 python3 -B experiments/001/test_pilot.py
