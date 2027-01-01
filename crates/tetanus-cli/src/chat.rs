@@ -3,7 +3,9 @@ use std::io::{self, IsTerminal, Write};
 use std::os::fd::{AsRawFd, RawFd};
 use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
-use std::process::Command;
+use std::process::{Command, Stdio};
+
+mod presentation;
 
 const TARGET_MEMORY_BYTES: u64 = 8_000_000_000;
 
@@ -31,7 +33,7 @@ pub fn run() -> Result<(), String> {
     drop(terminal);
 
     match model? {
-        Some(model) => Err(launch(&model)),
+        Some(model) => launch(&model),
         None => Ok(()),
     }
 }
@@ -113,12 +115,65 @@ fn chat_command(model: &ChatModel) -> Command {
     command
 }
 
-fn launch(model: &ChatModel) -> String {
-    let error = chat_command(model).exec();
-    if error.kind() == io::ErrorKind::NotFound {
-        "llama-cli is required on PATH; on macOS install it with 'brew install llama.cpp'".into()
+fn launch(model: &ChatModel) -> Result<(), String> {
+    let launch_error = |error: io::Error| {
+        if error.kind() == io::ErrorKind::NotFound {
+            "llama-cli is required on PATH; on macOS install it with 'brew install llama.cpp'"
+                .into()
+        } else {
+            format!("could not start llama-cli for {}: {error}", model.id)
+        }
+    };
+    let mut command = chat_command(model);
+    if std::env::var_os("TETANUS_CHAT_NATIVE").is_some_and(|value| value == "1") {
+        return Err(launch_error(command.exec()));
+    }
+    command
+        .args([
+            "--simple-io",
+            "--color",
+            "off",
+            "--no-log-jsonl",
+            "--show-timings",
+        ])
+        .stdout(Stdio::piped());
+    // Both processes receive terminal Ctrl+C. Let llama-cli handle it, including
+    // stopping a generation without ending the conversation. The caught handler
+    // is reset at exec, so the child can install its own handlers.
+    extern "C" fn handle_interrupt(_: libc::c_int) {}
+    // SAFETY: the initialized action installs a signal-safe function for SIGINT.
+    // This is the last operation of the chat command before main returns.
+    unsafe {
+        let mut action: libc::sigaction = std::mem::zeroed();
+        action.sa_sigaction = handle_interrupt as *const () as usize;
+        libc::sigemptyset(&mut action.sa_mask);
+        if libc::sigaction(libc::SIGINT, &action, std::ptr::null_mut()) == -1 {
+            return Err(format!(
+                "preparing chat interrupts: {}",
+                io::Error::last_os_error()
+            ));
+        }
+    }
+
+    let mut child = command.spawn().map_err(launch_error)?;
+    let mut stream = child.stdout.take().expect("piped chat stdout");
+    let styled = presentation::use_style(
+        std::env::var_os("NO_COLOR").as_deref(),
+        std::env::var_os("TERM").as_deref(),
+    );
+    // Keep the child's stdin and stderr attached to the terminal. Only its stdout
+    // carries model text, which must pass through the formatter before display.
+    let display = presentation::stream(&mut stream, io::stdout().lock(), styled);
+    if display.is_err() {
+        let _ = child.kill();
+    }
+    let status = child.wait();
+    display.map_err(|error| format!("displaying chat: {error}"))?;
+    let status = status.map_err(|error| format!("waiting for llama-cli: {error}"))?;
+    if status.success() {
+        Ok(())
     } else {
-        format!("could not start llama-cli for {}: {error}", model.id)
+        Err(format!("llama-cli exited with {status}"))
     }
 }
 
