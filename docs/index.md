@@ -334,6 +334,10 @@ fixtures exercise aggregation before checkpoint execution.
 
 [Launch controls](../experiments/002/execution.md) separate a no-decode token preflight from the 324-cell development run. Synthetic checks cover blocked order, approval drift, worker failure and swap accounting. The [physical preflight](../experiments/002/execution.md#2027-01-01-physical-preflight--stopped-at-post-load-pressure-guard) stopped after the first checkpoint loaded when host pressure rose from 1 to 2. Swap-out delta was zero. All 324 cells were unexecuted.
 
+## 2027-01-01 · Study 002 allocation diagnostic
+
+[Instruct allocation barriers](../experiments/002/allocation.md) separate verification, native load and empty-context lifetime. Synthetic tests check the order, acknowledgements and abort path. No token plans, generation or approvals.
+
 ## 2027-01-01 · Study 002 integrated rehearsal
 
 [Development assembly](../experiments/002/integration.md) joins 24 logic and 84 word prompts with independent keys. A scripted two-arm rehearsal preserved the registered pair denominators and caught an inverted control. No checkpoint generation.

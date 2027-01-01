@@ -397,6 +397,10 @@ Novelty remains open.
 
 Here six fixed arm orders balance sweep position, each worker holds a single checkpoint, and a separate token preflight binds generation to a reviewed plan. Nested swap samples and a full ledger preserve evidence on abort. Novelty remains open.
 
+## Study 002 memory phase boundaries · 2027-01-01
+
+Searched `site:arxiv.org inference profiling LLM model loading memory footprint phases`, `site:github.com llama.cpp issues memory pressure mac model loading context swap`, `site:github.com/ggml-org/llama.cpp/discussions macOS memory pressure swap loading models` and `site:x.com llama.cpp model loading memory pressure profiling`. [SelectInfer](https://arxiv.org/abs/2607.18081) studies selective loading. A [llama.cpp Metal issue](https://github.com/ggml-org/llama.cpp/issues/25937) discusses release without a prompt and a [Mac memory discussion](https://github.com/ggml-org/Llama-macOS/issues/58) concerns model limits. These do not diagnose the observed pressure. Here full verification and the native load remain unchanged while synchronous parent samples separate setup stages. No relevant indexed X result surfaced. Native X search was unavailable. Novelty remains open.
+
 ## Study 002 matched outcome reporting · 2027-01-01
 
 Searched `contrast sets paired evaluation NLP Gardner CheckList behavior testing GitHub paired accuracy`,
