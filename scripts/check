@@ -26,6 +26,7 @@ cargo test --locked --workspace --all-targets
 cargo build --locked --bin tetanus
 python3 -B experiments/001/test_citation_report.py
 python3 -B experiments/001/test_citation.py
+python3 -B experiments/001/test_citation_adapter.py
 mask_test=$(mktemp)
 trap 'rm -f "$mask_test"' EXIT
 rustfmt --edition 2024 --check experiments/phase2b/mask_plan.rs

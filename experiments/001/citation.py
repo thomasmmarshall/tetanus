@@ -17,11 +17,14 @@ GUIDE = (
 )
 
 
-def evaluate(action, family, world, *args, answer=""):
+def command(action, family, world, *args):
     binary = Path(os.getenv("CARGO_TARGET_DIR", "target")) / "debug" / "tetanus"
+    return [binary, "evaluate", "diagnostics", "citation", action, str(family), world, *args]
+
+
+def evaluate(action, family, world, *args, answer=""):
     return subprocess.check_output(
-        [binary, "evaluate", "diagnostics", "citation", action, str(family), world, *args],
-        input=answer, text=True,
+        command(action, family, world, *args), input=answer, text=True,
     ).strip()
 
 

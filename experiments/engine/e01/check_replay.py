@@ -48,6 +48,24 @@ def expected(manifest):
     }
 
 
+def control_settings(manifest):
+    control = manifest["llama_cpp"]
+    return {
+        "engine": "llama.cpp",
+        "build": control["build"],
+        "revision": control["revision"],
+        "workloads": {
+            name: {
+                "n_threads": control["threads"],
+                "n_threads_batch": control["threads"],
+                "n_batch": spec["n_batch"],
+                "n_ubatch": spec["n_ubatch"],
+            }
+            for name, spec in manifest["workloads"].items()
+        },
+    }
+
+
 def require_match(want, got, field):
     if type(want) is not type(got):
         raise ValueError(f"{field}: unexpected type")
@@ -107,11 +125,15 @@ def main():
         manifest = read_json(MANIFEST)
         record = expected(manifest)
         if args.command == "expand":
-            print(canonical(record))
+            print(canonical({**record, "control": control_settings(manifest)}))
             return
         if args.command == "check":
             for path in (args.first, args.second):
-                require_match(record, read_json(path), str(path))
+                observed = read_json(path)
+                if not isinstance(observed, dict) or "control" not in observed:
+                    raise ValueError(f"{path}.control: missing control settings")
+                require_match(control_settings(manifest), observed.pop("control"), f"{path}.control")
+                require_match(record, observed, str(path))
         print(canonical(summary(record)))
     except (OSError, ValueError) as error:
         parser.exit(1, f"{error}\n")
