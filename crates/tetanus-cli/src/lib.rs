@@ -8,3 +8,6 @@ pub mod metal_pointwise;
 pub mod metal_prompt;
 
 pub mod metal_norm;
+
+#[cfg(unix)]
+pub mod chat_vocab;

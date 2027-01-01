@@ -541,6 +541,13 @@ The [offline context budget audit](../experiments/002/context-budget-audit.md) c
 
 [Single-output amendment](../experiments/002/output-reserve.md) limits reserved output rows to the one full-vocabulary row requested per batch. A C fixture checks all 512 possible chunk widths. The physical Instruct compute reservation fell from 324.76 to 172.01 MiB. The preflight stopped at pressure level 2 and +1,532 swap-out pages before any of the 324 cells.
 
+## 2027-01-01 · Native CLI vocabulary bridge
+
+[Qwen3 1.7B bridge](../crates/tetanus-cli/src/chat_vocab.rs) renders prior
+user and assistant turns and disables thinking on the new turn. A local
+llama.cpp helper handles vocabulary operations only. Synthetic tests check
+multi-turn boundaries, EOG handling and split UTF-8. No inference measurement.
+
 ## 2027-01-01 · Study 002 tokenizer boundaries
 
 [Offline vocabulary controls](../experiments/002/live/token-parity.md) compare
