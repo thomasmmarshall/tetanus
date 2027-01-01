@@ -129,7 +129,13 @@ fn launch(model: &ChatModel) -> Result<(), String> {
         return Err(launch_error(command.exec()));
     }
     command
-        .args(["--simple-io", "--color", "off", "--no-log-jsonl"])
+        .args([
+            "--simple-io",
+            "--color",
+            "off",
+            "--no-log-jsonl",
+            "--show-timings",
+        ])
         .stdout(Stdio::piped());
     // Both processes receive terminal Ctrl+C. Let llama-cli handle it, including
     // stopping a generation without ending the conversation. The caught handler

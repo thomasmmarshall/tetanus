@@ -2,6 +2,7 @@ use std::ffi::OsStr;
 use std::io::{self, Read, Write};
 
 const RESET: &str = "\x1b[0m";
+const TURN_TIMINGS: &str = "[ Prompt: ";
 
 pub(super) fn use_style(no_color: Option<&OsStr>, term: Option<&OsStr>) -> bool {
     no_color.is_none_or(OsStr::is_empty)
@@ -75,8 +76,31 @@ impl Style {
 struct Renderer {
     prefix: String,
     style: Option<Style>,
-    fence: Option<char>,
-    closing_fence: bool,
+    fence: Option<Fence>,
+    fence_line: Option<FenceLine>,
+}
+
+#[derive(Clone, Copy)]
+struct Fence {
+    marker: char,
+    length: usize,
+}
+
+struct FenceLine {
+    fence: Fence,
+    suffix: bool,
+    whitespace_only: bool,
+}
+
+impl FenceLine {
+    fn push(&mut self, character: char) {
+        if !self.suffix && character == self.fence.marker {
+            self.fence.length += 1;
+        } else {
+            self.suffix = true;
+            self.whitespace_only &= matches!(character, ' ' | '\t');
+        }
+    }
 }
 
 impl Renderer {
@@ -96,21 +120,24 @@ impl Renderer {
                 set_style(&mut rendered, &mut active_style, "");
                 rendered.push_str(&self.prefix);
                 rendered.push(character);
-                if self.closing_fence {
-                    self.fence = None;
+                if let Some(line) = self.fence_line.take() {
+                    match self.fence {
+                        None => self.fence = Some(line.fence),
+                        Some(fence)
+                            if line.whitespace_only && line.fence.length >= fence.length =>
+                        {
+                            self.fence = None;
+                        }
+                        _ => {}
+                    }
                 }
-                self.closing_fence = false;
                 self.prefix.clear();
                 self.style = None;
                 continue;
             }
             if let Some(style) = self.style {
-                if self.closing_fence
-                    && Some(character) != self.fence
-                    && character != ' '
-                    && character != '\t'
-                {
-                    self.closing_fence = false;
+                if let Some(line) = &mut self.fence_line {
+                    line.push(character);
                 }
                 set_style(&mut rendered, &mut active_style, style.ansi());
                 rendered.push(character);
@@ -140,6 +167,15 @@ impl Renderer {
     }
 
     fn classify_prefix(&mut self) -> Option<Style> {
+        // llama-cli prints timings on a fresh line between the reply and the
+        // next prompt, including after an interrupted or length-limited reply.
+        if TURN_TIMINGS.starts_with(&self.prefix) {
+            if self.prefix == TURN_TIMINGS {
+                self.fence = None;
+                return Some(Style::Plain);
+            }
+            return None;
+        }
         let prefix = self.prefix.trim_start_matches(' ');
         if self.prefix.len() - prefix.len() >= 4 || prefix.starts_with('\t') {
             return Some(if self.fence.is_some() {
@@ -151,11 +187,17 @@ impl Renderer {
         let first = prefix.chars().next()?;
         if first == '`' || first == '~' {
             if prefix.len() == 3 && prefix.chars().all(|c| c == first) {
-                match self.fence {
-                    None => self.fence = Some(first),
-                    Some(marker) if marker == first => self.closing_fence = true,
-                    _ => return Some(Style::Code),
+                if self.fence.is_some_and(|fence| fence.marker != first) {
+                    return Some(Style::Code);
                 }
+                self.fence_line = Some(FenceLine {
+                    fence: Fence {
+                        marker: first,
+                        length: 3,
+                    },
+                    suffix: false,
+                    whitespace_only: true,
+                });
                 return Some(Style::Marker);
             }
             if prefix.len() < 3 && prefix.chars().all(|c| c == first) {
@@ -238,6 +280,27 @@ mod tests {
     #[test]
     fn recognizes_first_heading_after_a_backend_prompt() {
         let styled = render(b"\n> # Heading\n", true);
+        assert!(styled.contains("\x1b[1;36m# Heading\x1b[0m"));
+    }
+
+    #[test]
+    fn an_unclosed_fence_ends_before_the_next_turn() {
+        let styled = render(
+            b"> ```rust\n    example\n\n[ Prompt: 1.0 t/s | Generation: 2.0 t/s ]\n\n> # Heading\n",
+            true,
+        );
+        assert!(styled.contains("\x1b[36m    example\x1b[0m"));
+        assert!(styled.contains("\x1b[1;36m# Heading\x1b[0m"));
+    }
+
+    #[test]
+    fn a_long_fence_requires_a_long_enough_closer_without_a_suffix() {
+        let styled = render(
+            b"````markdown\n```\n# Short\n```` trailing\n# Suffix\n````` \t\n# Heading\n",
+            true,
+        );
+        assert!(styled.contains("\x1b[36m# Short\x1b[0m"));
+        assert!(styled.contains("\x1b[36m# Suffix\x1b[0m"));
         assert!(styled.contains("\x1b[1;36m# Heading\x1b[0m"));
     }
 
