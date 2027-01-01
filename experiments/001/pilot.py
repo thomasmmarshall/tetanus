@@ -35,6 +35,10 @@ class Backend(Protocol):
         ...
 
 
+class ContextLimit(Exception):
+    pass
+
+
 class Llama:
     def __init__(self, port, key):
         self.port, self.key = port, key
@@ -48,6 +52,8 @@ class Llama:
             response = conn.getresponse()
             data = json.load(response)
             if response.status != 200:
+                if data.get("error", {}).get("type") == "exceed_context_size_error":
+                    raise ContextLimit
                 raise RuntimeError(data)
             choice = data["choices"][0]
             return (choice["message"]["content"] or "", data["usage"]["completion_tokens"],
@@ -128,6 +134,12 @@ def episode(engine: Backend, row, prompt, tool=None):
                 row["failure"] = "" if row["correct"] else "recall"
             else:
                 score = evaluate("score", str(row["id"]), row["world"], answer=reply)
+                if "schema_error" in score:
+                    trimmed = re.sub(r"[ \t]+(?=\r?$)", "", reply, flags=re.MULTILINE)
+                    if trimmed != reply:
+                        check = evaluate("score", str(row["id"]), row["world"], answer=trimmed)
+                        row["trim_valid"] = "schema_error" not in check
+                        row["trim_correct"] = check.startswith("correct=true")
                 row["correct"] = score.startswith("correct=true")
                 row["failure"] = "schema" if "schema_error" in score else ",".join(
                     re.findall(r"(decision|amounts|evidence|missing)=false", score))
@@ -152,7 +164,7 @@ def timeout(*_):
 
 def run(engine, arm, i, world):
     row = dict(arm=arm, id=i, world=world, correct=False, calls=0, repeats=0,
-               errors=0, invoice=False, tokens=0)
+               errors=0, invoice=False, tokens=0, trim_valid=False, trim_correct=False)
     if arm == "recall":
         prompt = FACTS[i][0] + " Reply with just the answer, no punctuation."
         session = contextlib.nullcontext()
@@ -165,6 +177,8 @@ def run(engine, arm, i, world):
         signal.alarm(60)
         try:
             episode(engine, row, prompt, tool)
+        except ContextLimit:
+            row.update(correct=False, failure="context")
         except TimeoutError:
             row.update(correct=False, failure="timeout")
         finally:
