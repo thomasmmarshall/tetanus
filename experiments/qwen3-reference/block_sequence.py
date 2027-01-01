@@ -35,7 +35,7 @@ def position_taps(taps, position):
     }
 
 
-def compare(trace):
+def validated_baseline(trace):
     if not isinstance(trace, dict) or trace.keys() != set(PARTITIONS):
         raise ValueError(f"expected exactly the partitions {PARTITIONS}")
     baseline = validate_partition("3", trace["3"])
@@ -46,6 +46,11 @@ def compare(trace):
                 for index, (a, b) in enumerate(zip(values, baseline[arm][name])):
                     if struct.pack("<f", a) != struct.pack("<f", b):
                         raise ValueError(f"{partition}.{arm}.{name}[{index}]: F32 bits differ from 3")
+    return baseline
+
+
+def compare(trace):
+    baseline = validated_baseline(trace)
     return [
         diagnostics({arm: position_taps(taps, pos) for arm, taps in baseline.items()})
         for pos in range(len(TOKENS))
