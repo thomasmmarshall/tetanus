@@ -249,7 +249,7 @@ The [single-token supervisor](../experiments/qwen3-reference/all_layers.py) veri
 
 ## 2027-01-01 · Three-token all-layer supervisor
 
-The [Metal sequence supervisor](../experiments/qwen3-reference/layer_sequence.py) verifies the archived F64 calibration trace and receipt before dispatching one worker for `[0, 42, 42]`. The four schedules must agree within Metal. Comparisons against the three reference positions remain Unchecked. This entry covers synthetic supervisor tests only. Worker integration and physical execution are pending.
+The [Metal sequence supervisor](../experiments/qwen3-reference/layer_sequence.py) verifies the archived F64 calibration trace and receipt before dispatching one worker for `[0, 42, 42]`. The four schedules must agree within Metal. Comparisons against the three reference positions remain Unchecked. The [integrated worker protocol](../experiments/qwen3-reference/full-sequence.md) requires supervised dispatch. Physical execution remains pending.
 
 ## 2027-01-01 · Pinned Qwen3 sequence supervisor
 
