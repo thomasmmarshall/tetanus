@@ -139,7 +139,7 @@ impl MetalSession {
         // SAFETY: fresh zeroed shared allocation, unique host access before any GPU submission.
         let file =
             unsafe { std::slice::from_raw_parts_mut(image.contents().as_ptr().cast::<u8>(), size) };
-        let (fd, _) = crate::inference::read_verified_qwen(file)?;
+        let (fd, _) = crate::inference::read_verified_qwen(file, true)?;
         let header = tetanus_gguf::read(std::io::Cursor::new(&*file), size as u64)?;
         let session = Self::new(&image, file, &header, capacity)?;
         Ok((fd, session))

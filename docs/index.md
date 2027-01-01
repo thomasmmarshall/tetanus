@@ -617,3 +617,5 @@ The [four-token prompt integration](../experiments/engine/cli-pair.md#four-token
 [Shared-image startup](../experiments/engine/native-chat.md#shared-image-startup) removes duplicate weight storage before repeating the tiled CLI smoke.
 
 [Packed arithmetic and chat prefix reuse](../experiments/engine/cli-pair.md#packed-arithmetic-and-chat-prefix-reuse)
+
+[Native shared image cache control](../experiments/engine/native-chat.md#streaming-the-shared-image)

@@ -85,3 +85,15 @@ This removes the duplicate payload without establishing the cause of the stop.
 Require the same smoke controls and stops from the release binary, then the
 registered four-token battery comparison. Compare the new build as a whole.
 A change in speed cannot be attributed to tiling alone.
+
+## Streaming the shared image
+
+At 22e130a both packed kernel controls had passed on the identical shader at
+feb8771. The chat greeting completed, then the smoke supervisor stopped on
+three seconds of warning pressure with zero swap-out increase. No timings
+were collected. Apply the [existing Darwin cache control](../../docs/prior-art.md#darwin-checkpoint-verification-cache-control--2027-01-01)
+only during the CLI image read and restore the private descriptor before
+the helper receives it. The test loader retains its original behaviour.
+This may limit file cache pressure while the verified image is resident.
+Repeat the same smoke and paired controls once with this change, starting
+only at normal pressure. Report any stop. A pass cannot establish cause.
