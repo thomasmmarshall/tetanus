@@ -388,6 +388,15 @@ raises compute as a confound. The local [run registration](../experiments/002/re
 short caps, exact independent contrast scoring and a checkpoint-resident counterbalanced schedule.
 Novelty remains open.
 
+## 2027-01-01 · Study 002 physical dispatch
+
+- `site:arxiv.org LLM benchmark harness reproducibility order effects inference evaluation changing batch sizes` found [Harness-Bench](https://arxiv.org/abs/2605.27922), which studies harness effects in agent workflows.
+- `site:github.com/EleutherAI/lm-evaluation-harness/issues batch size changes results accuracy` surfaced a [reported accuracy mismatch](https://github.com/EleutherAI/lm-evaluation-harness/issues/2091). It does not establish a cause for this study.
+- `site:github.com/ggml-org/llama.cpp/discussions swap mac context memory llama` found a [discussion of server conversation memory](https://github.com/ggml-org/llama.cpp/discussions/18488).
+- `site:x.com LLM evaluation batch sizes reproducibility inference` returned no relevant indexed result. Native X search was unavailable.
+
+Here six fixed arm orders balance sweep position, each worker holds a single checkpoint, and a separate token preflight binds generation to a reviewed plan. Nested swap samples and a full ledger preserve evidence on abort. Novelty remains open.
+
 ## Study 002 matched outcome reporting · 2027-01-01
 
 Searched `contrast sets paired evaluation NLP Gardner CheckList behavior testing GitHub paired accuracy`,

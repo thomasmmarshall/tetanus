@@ -328,6 +328,10 @@ family, variant and paired counts, signed proof depths and shortcut controls. Re
 the scripted checks with `python3 -B experiments/002/test_outcomes.py`. The
 fixtures exercise aggregation before checkpoint execution.
 
+## 2027-01-01 · Study 002 physical dispatch
+
+[Launch controls](../experiments/002/execution.md) separate a no-decode token preflight from the 324-cell development run. Synthetic checks cover blocked order, approval drift, worker failure and swap accounting. No physical results.
+
 ## 2027-01-01 · Study 002 integrated rehearsal
 
 [Development assembly](../experiments/002/integration.md) joins 24 logic and 84 word prompts with independent keys. A scripted two-arm rehearsal preserved the registered pair denominators and caught an inverted control. No checkpoint generation.

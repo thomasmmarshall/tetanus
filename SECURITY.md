@@ -35,3 +35,17 @@ The optional `scripts/tetanus` development symlink builds and runs the local che
 - The E00 supervisor starts the local E01 adapter and its native child with your account's permissions. Use a trusted checkout, Python, Git, macOS system tools and inherited environment, in addition to the E01 toolchain. The supervisor uses process groups to stop its children on SIGTERM, keyboard interruption or timeout. Run only in an authorized physical-host slot. Use a trusted, new local output directory and keep the GGUF stable for the entire series. Provenance files contain local paths, toolchain details, binaries' hashes and machine configuration. Keep these files and raw logs local.
 
 - The pinned first-token harness builds a trusted local release test and verifies the size and SHA-256 of the exact in-memory bytes before parsing or decoding them. Keep the model directory, checkout, compiler, Python and macOS system tools trusted. The worker runs with host privileges and holds a full checkpoint in memory. The archived reference and its verification receipt are trusted local inputs. Keep raw logits, activations, provenance, build output and resource diagnostics under ignored local `runs/` storage.
+
+### Study 002 launch receipts
+
+Only run the reviewed launcher from a private, clean checkout with trusted
+local models, tools, Python imports, dynamic libraries and environment. Keep
+the ignored runs directory and its ancestors under your control. Preflight
+builds executable code in a private directory. Generation loads that exact
+shim after checking the separately approved receipt digest and local package
+inventory. A matching hash identifies bytes. It cannot authenticate the
+operator or protect against concurrent changes to files or loader settings.
+Keep inputs and dependencies stable between phases. Never accept another
+party's run directory, shim, receipt or worker connection. Local process
+messages use Python serialization and assume trusted workers. Keep process
+logs, token fingerprints, per-case events and raw outcomes private.

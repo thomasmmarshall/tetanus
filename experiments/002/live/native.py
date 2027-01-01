@@ -185,7 +185,7 @@ class _Session:
         self.context_live = True
         try:
             actual = self.lib.study_context_capacity(handle)
-            if self.capacity is not None and actual != self.capacity:
+            if actual != context_limit or (self.capacity is not None and actual != self.capacity):
                 raise RuntimeError("native context capacity drift")
             self.capacity = actual
             yield context

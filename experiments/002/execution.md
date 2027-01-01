@@ -1,0 +1,75 @@
+# Study 002 · Physical launch controls
+
+Offline hypothesis before testing. A fixed blocked dispatcher should export exactly 324 unique cells with identical seeds per case, reject changed exports and token plans, and retain the attempted prefix and all omitted cells on an abort. Use synthetic sessions with valid, truncated and invalid receipts, injected timeout, swap increase and counter decrease. Stop on a missing control or mismatch. No physical data collection under the offline tests. Independent development scoring, proposed public thresholds and the original invoice gate remain unchanged.
+
+## Two separate admissions
+
+Use a fresh, private, clean checkout at the exact reviewed commit. Keep the
+trusted local build environment and models stable. Only after the coordinator
+grants the preflight slot, set SHA to the approved full commit and MODELS to
+the absolute main checkout models directory. Run from the checkout root.
+
+```sh
+python3 -B experiments/002/launch.py preflight --models "$MODELS" --released-commit "$SHA" --mac-slot-granted
+shasum -a 256 "runs/002-preflight-$SHA/approval.json"
+```
+
+Reserve 35 minutes including setup. The supervised preflight has a 1,800
+second limit. It opens two verified checkpoints sequentially and allocates
+one empty context each. It never decodes. Inspect the private event log,
+including pressure, swap, template and token counts, context headroom and
+coverage. Submit the receipt digest and findings for separate approval.
+A failed preflight cannot authorize generation.
+
+Only after a fresh grant for that digest (APPROVAL) and SHA, in the same
+checkout and environment, invoke the [registered run](registration.md).
+
+```sh
+python3 -B experiments/002/launch.py run --models "$MODELS" --released-commit "$SHA" --preflight-sha256 "$APPROVAL" --mac-slot-granted
+```
+
+The supervisor verifies the receipt, shim and toolchain metadata, then
+recomputes each token fingerprint before generation. The checkpoint digest
+covers the embedded tokenizer. The library inventory hashes local llama
+and ggml package libraries. It does not establish actual placement of every
+tensor or identify all transitive system libraries.
+
+Allow four hours for the supervised run plus setup. Each cell has 120 seconds.
+Include model verification, loading and teardown in the sweep and run windows.
+A fresh spawned worker owns one checkpoint per sweep. The worker receives the
+public prompt and vocabulary, settings and token attestation. Only the parent
+has the key for independent scoring. No replacement attempts.
+
+## Local records
+
+Keep runs/002-PHASE-SHA private. The launcher refuses an existing destination.
+process.log holds native diagnostics. events.jsonl records command, provenance,
+worker setup, peak resident bytes on normal teardown, per-cell proofs, receipts
+and coverage. Swap counts are system pages. Each delta is the after count
+minus the before count. Samples also compare adjacent readings across window
+boundaries. Stop on pressure other than normal, any counter change, missing
+telemetry, deadline, token drift or backend failure. These are boundary
+samples and cannot exclude transient pressure. A failed guard withholds
+comparisons even if a receipt has already been verified. Only a completed
+generation grid yields outcomes.json. Retain all local files on failure and
+notify the coordinator as soon as the worker exits.
+
+## Synthetic evidence
+
+Run `python3 -B experiments/002/test_dispatch.py` with no weights. Seventeen
+tests passed using the checked-in manifest and all seven development exports.
+A fake two-phase launch wrote a private approval and a 324-row scored grid.
+The order fixture checked every arm, canonical index and seed. Injected
+truncations stayed in the denominator, and the all-truncated grid had zero
+correct answers. Mismatched token lengths, device changes and missing or
+ambiguous telemetry stopped execution. Startup failure after the first
+sweep preserved 18 attempts and 306 unexecuted cells. The fake worker tests
+exercise policy and serialization. They provide no evidence of physical
+compatibility, throughput or model quality.
+
+A ready socket can hold only part of a worker response. Bound the entire
+frame by the original deadline, including each subsequent read. Exercise
+partial messages with the peer still open and a full round trip using spawn.
+A cell becomes verified only after closing telemetry and the deadline check
+pass. A failing closing sample leaves a fatal attempt outside scored rows.
+Check the first allocated context against the exact limit before decoding.
