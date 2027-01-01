@@ -2,6 +2,10 @@
 
 [Prior work](prior-art.md) · [Study 001](../experiments/001/protocol.md) · [Engine plan](engine.md) · [Ternary core](../experiments/engine/ternary.md)
 
+## 2027-01-01 · E10 all-layer allocation accounting
+
+The [independent range reconciliation](../experiments/engine/forward/all-layer-high-water.md) checks all 28 layers, retained taps and outputs, reusable scratch, and guards. The traced arena reserves 2,963,472 bytes at capacity three even when only one row is active. Charging only the active logits would miss 1,215,488 bytes. The figures describe logical allocations.
+
 ## 2027-01-01 · Activation summary payload
 
 The [synthetic byte ledger](../experiments/engine/forward/activation-bytes.md) counts captures, tile storage, metadata, reduction state and session scratch. At width 257 and seven valid rows, the F64 summary reduces value payload from 7,196 to 2,056 bytes against valid-only capture. At the block-zero width of 6,144 it doubles one-row payload and lowers three-row payload while increasing peak logical tap storage in both cases. No hardware traffic or timing was measured.
