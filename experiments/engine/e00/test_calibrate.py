@@ -1,6 +1,7 @@
 import csv
 import io
 import unittest
+from pathlib import Path
 
 import calibrate
 
@@ -24,6 +25,15 @@ class Calibration(unittest.TestCase):
             self.assertEqual(stats["arm_means_ns"], [[100, 100]] * 10)
             self.assertEqual(stats["interval"], [1, 1])
             self.assertTrue(stats["ready"])
+
+    def test_percentile_ranks(self):
+        protocol = Path(__file__).with_name("protocol.md").read_text()
+        self.assertIn("one-based ranks 250 and 9750", protocol)
+        stats = calibrate.summarize([(102, 100), (98, 100)] * 5)
+        low, high = stats["interval"]
+        self.assertAlmostEqual(low, 0.9879, places=4)
+        self.assertAlmostEqual(high, 1.0119, places=4)
+        self.assertTrue(stats["resolved"])
 
     def test_bias_and_noise(self):
         for row in self.rows:
