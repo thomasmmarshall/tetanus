@@ -223,12 +223,11 @@ impl MetalObservation {
         Ok(Self { device })
     }
 
-    #[allow(dead_code)] // Used by the separately wired phase logger.
     pub(in crate::inspect) fn registry_id(&self) -> u64 {
         self.device.registryID()
     }
 
-    #[allow(dead_code)] // A zero allocation sample is valid.
+    /// A zero allocation sample is valid.
     pub(in crate::inspect) fn allocated_bytes(&self) -> u64 {
         self.device.currentAllocatedSize() as u64
     }

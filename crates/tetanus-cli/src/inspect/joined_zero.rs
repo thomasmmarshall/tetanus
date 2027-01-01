@@ -194,3 +194,59 @@ fn sequence_matrix_keeps_signed_zero_and_row_boundaries() {
     write_matrix(&mut out, &[1., -0., 2., 3., 4., 5.], 2).unwrap();
     assert_eq!(out, b"[[1.0, -0.0],[2.0, 3.0],[4.0, 5.0]]");
 }
+
+#[test]
+#[ignore = "requires a reviewed memory policy and an exclusive physical Mac slot"]
+fn observed_layer_sequence() -> Result<(), Box<dyn std::error::Error>> {
+    use super::metal_zero::all_layers::{MetalObservation, run_sequence_observed};
+    use super::phase_log::PhaseLog;
+    if cfg!(debug_assertions) || std::env::var("TETANUS_OBSERVATION_RELEASE").as_deref() != Ok("1")
+    {
+        return Err("requires explicit observation release and optimized build".into());
+    }
+    let commit = std::env::var("TETANUS_PHASE_COMMIT")?;
+    let log_path = std::env::var_os("TETANUS_PHASE_LOG").ok_or("missing phase log")?;
+    let path = std::env::var_os("TETANUS_OBSERVATION_TRACE").ok_or("missing trace destination")?;
+    let mut trace =
+        std::io::BufWriter::new(OpenOptions::new().write(true).create_new(true).open(path)?);
+    let observer = MetalObservation::new()?;
+    let mut log = PhaseLog::new(
+        std::path::Path::new(&log_path),
+        &commit,
+        observer.registry_id(),
+    )?;
+    let allocated = || observer.allocated_bytes();
+    log.record("baseline", None, None, allocated)?;
+    let (bytes, digest) = first_token_slice::pinned::verified_model()?;
+    let header = tetanus_gguf::read(Cursor::new(&bytes), bytes.len() as u64)?;
+    log.record("verified_source", None, None, allocated)?;
+    write!(trace, "{{")?;
+    for (ordinal, chunks) in [&[3_usize][..], &[1, 1, 1], &[1, 2], &[2, 1]]
+        .into_iter()
+        .enumerate()
+    {
+        let key = chunks
+            .iter()
+            .map(usize::to_string)
+            .collect::<Vec<_>>()
+            .join("+");
+        if ordinal != 0 {
+            write!(trace, ",")?;
+        }
+        write!(trace, "\"{key}\":")?;
+        {
+            let rows = run_sequence_observed(&bytes, &header, chunks, &observer, |phase, end| {
+                log.record(phase, Some(ordinal), end, allocated)
+            })?;
+            write_layer_rows(&mut trace, digest, &rows, &[0, 42, 42])?;
+            trace.flush()?;
+        }
+        log.record("serialized", Some(ordinal), None, allocated)?;
+    }
+    writeln!(trace, "}}")?;
+    trace.flush()?;
+    drop(header);
+    drop(bytes);
+    log.record("final", None, None, allocated)?;
+    Ok(())
+}

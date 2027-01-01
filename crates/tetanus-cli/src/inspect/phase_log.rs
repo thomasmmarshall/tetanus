@@ -30,9 +30,8 @@ pub(super) struct PhaseLog {
 }
 
 impl PhaseLog {
-    // The macOS worker integration follows this standalone writer.
     #[cfg(target_os = "macos")]
-    #[allow(dead_code)]
+    #[cfg_attr(not(target_arch = "aarch64"), allow(dead_code))]
     pub(super) fn new(path: &Path, commit: &str, registry_id: u64) -> io::Result<Self> {
         let page_bytes = phase_probe::page_bytes()?;
         Self::with_snapshot(path, commit, registry_id, page_bytes, phase_probe::snapshot)
